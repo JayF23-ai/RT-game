@@ -10,11 +10,11 @@
 // Lưu ý: Giữ nguyên từ khóa `export const firebaseConfig = { ... };`
 
 export const firebaseConfig = {
-  apiKey: "YOUR_API_KEY",
-  authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-  databaseURL: "https://YOUR_PROJECT_ID-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "YOUR_PROJECT_ID",
-  storageBucket: "YOUR_PROJECT_ID.firebasestorage.app",
-  messagingSenderId: "YOUR_SENDER_ID",
-  appId: "YOUR_APP_ID",
+  apiKey: "AIzaSyBIRlFkl_rcj9IReW_MmIWv7KZ3gEeI8co",
+  authDomain: "rt-game-1be0a.firebaseapp.com",
+  databaseURL: "https://rt-game-1be0a-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "rt-game-1be0a",
+  storageBucket: "rt-game-1be0a.firebasestorage.app",
+  messagingSenderId: "866412036698",
+  appId: "1:866412036698:web:6be9ff83099161ceebce63",
 };
