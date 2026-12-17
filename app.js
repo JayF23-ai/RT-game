@@ -5,6 +5,7 @@ import { RealtimeService } from './firebase-client.js';
 
 const PROFILE_STORAGE_KEY = 'vocabhub_profile_v1';
 const SESSION_PROFILE_KEY = 'vocabhub_session_profile_v1';
+const ADMIN_NICKNAMES = ['jayf23'];
 
 const AVATAR_COLORS = [
   '#2F855A',
@@ -56,6 +57,7 @@ class VocabHubApp {
     this.hasEnteredLobby = false;
     this.lobbyPlayers = {};
     this.lobbyUnsubscribe = null;
+    this.kickUnsubscribe = null;
     this.myZoneEnteredAt = 0;
 
     this.activeChallengePairId = null;
@@ -89,6 +91,7 @@ class VocabHubApp {
       hudScore: document.getElementById('hud-score'),
       hudOnlineDot: document.getElementById('hud-online-dot'),
       hudOnlineText: document.getElementById('hud-online-text'),
+      hudAdminBtn: document.getElementById('hud-admin-btn'),
       hudLeaderboardBtn: document.getElementById('hud-leaderboard-btn'),
       hudEditProfileBtn: document.getElementById('hud-edit-profile-btn'),
       lobbyHint: document.getElementById('lobby-hint'),
@@ -106,6 +109,10 @@ class VocabHubApp {
       quickChatPresets: document.getElementById('quick-chat-presets'),
       quickChatForm: document.getElementById('quick-chat-form'),
       quickChatInput: document.getElementById('quick-chat-input'),
+
+      adminModal: document.getElementById('admin-panel-modal'),
+      adminModalClose: document.getElementById('admin-modal-close'),
+      adminPlayerList: document.getElementById('admin-player-list'),
 
       soloModal: document.getElementById('solo-challenge-modal'),
       soloTitle: document.getElementById('solo-challenge-title'),
@@ -163,6 +170,7 @@ class VocabHubApp {
     this.bindNavigationEvents();
     this.bindSoloChallengeEvents();
     this.bindQuickChatEvents();
+    this.bindAdminEvents();
 
     const [, vocabLoaded] = await Promise.all([this.rt.init(), this.loadVocabData()]);
     void vocabLoaded;
@@ -318,10 +326,15 @@ class VocabHubApp {
     this.els.hudEditProfileBtn.addEventListener('click', async () => {
       await this.cancelPendingChallengeIfAny();
       this.closeChallengeSubscription();
+      this.els.adminModal.hidden = true;
       this.hasEnteredLobby = false;
       if (this.lobbyUnsubscribe) {
         this.lobbyUnsubscribe();
         this.lobbyUnsubscribe = null;
+      }
+      if (this.kickUnsubscribe) {
+        this.kickUnsubscribe();
+        this.kickUnsubscribe = null;
       }
       await this.rt.leaveLobby();
       this.navigateTo('entry');
@@ -413,13 +426,157 @@ class VocabHubApp {
   }
 
   // ==========================================================================
+  // ADMIN PANEL & KICK (`lobby/kicks/{playerId}`)
+  // ==========================================================================
+
+  isAdmin() {
+    return ADMIN_NICKNAMES.includes((this.profile.name || '').trim().toLowerCase());
+  }
+
+  bindAdminEvents() {
+    this.els.hudAdminBtn.addEventListener('click', () => {
+      if (!this.isAdmin()) return;
+      this.renderAdminPlayerList();
+      this.els.adminModal.hidden = false;
+    });
+
+    this.els.adminModalClose.addEventListener('click', () => {
+      this.els.adminModal.hidden = true;
+    });
+
+    this.els.adminModal.addEventListener('click', (e) => {
+      if (e.target === this.els.adminModal) {
+        this.els.adminModal.hidden = true;
+      }
+    });
+  }
+
+  renderAdminPlayerList() {
+    const listEl = this.els.adminPlayerList;
+    if (!listEl) return;
+    listEl.innerHTML = '';
+
+    const myId = this.rt.playerId;
+    const entries = Object.entries(this.lobbyPlayers || {})
+      .filter(([, p]) => p && typeof p === 'object')
+      .map(([id, p]) => ({ id, ...p }))
+      .sort((a, b) => {
+        if (a.id === myId) return -1;
+        if (b.id === myId) return 1;
+        return (a.name || '').localeCompare(b.name || '', 'vi');
+      });
+
+    const othersCount = entries.filter((p) => p.id !== myId).length;
+    if (othersCount === 0) {
+      const empty = document.createElement('li');
+      empty.className = 'admin-empty';
+      empty.textContent = 'Hiện chưa có người chơi nào khác trong sảnh.';
+      listEl.appendChild(empty);
+      return;
+    }
+
+    const statusLabels = {
+      online: '🟢 Đang rảnh trong sảnh',
+      waiting: '🟡 Đang chờ đấu',
+      playing: '🔴 Đang trong ván đấu',
+    };
+
+    for (const player of entries) {
+      const li = document.createElement('li');
+      li.className = 'admin-player-row';
+
+      const left = document.createElement('div');
+      left.className = 'admin-player-row__left';
+
+      const avatar = document.createElement('span');
+      avatar.className = 'mini-avatar';
+      avatar.style.setProperty('--avatar-bg', player.color || '#2563EB');
+      avatar.textContent = player.icon || '🐼';
+
+      const meta = document.createElement('div');
+      meta.className = 'admin-player-row__meta';
+
+      const nameEl = document.createElement('span');
+      nameEl.className = 'admin-player-row__name';
+      nameEl.textContent = player.id === myId ? `${player.name} (Admin)` : player.name || 'Người chơi';
+
+      const statusKey =
+        player.status || computePlayerStatus({ zone: player.zone, inMatch: player.inMatch });
+      const statusEl = document.createElement('span');
+      statusEl.className = 'admin-player-row__status';
+      statusEl.textContent = statusLabels[statusKey] || statusLabels.online;
+
+      meta.appendChild(nameEl);
+      meta.appendChild(statusEl);
+      left.appendChild(avatar);
+      left.appendChild(meta);
+      li.appendChild(left);
+
+      if (player.id === myId) {
+        const badge = document.createElement('span');
+        badge.className = 'lb-badge';
+        badge.textContent = 'Admin';
+        li.appendChild(badge);
+      } else {
+        const kickBtn = document.createElement('button');
+        kickBtn.type = 'button';
+        kickBtn.className = 'btn btn--danger';
+        kickBtn.textContent = 'Kick';
+        kickBtn.addEventListener('click', () => this.kickPlayer(player));
+        li.appendChild(kickBtn);
+      }
+
+      listEl.appendChild(li);
+    }
+  }
+
+  async kickPlayer(target) {
+    if (!this.isAdmin() || !target || !target.id || target.id === this.rt.playerId) return;
+    await this.rt.setPath(`lobby/kicks/${target.id}`, {
+      by: this.profile.name,
+      at: this.rt.getServerNow(),
+    });
+    await this.rt.removePath(`lobby/players/${target.id}`);
+    this.showToast(`🛡️ Đã mời ${target.name || 'người chơi'} ra khỏi sảnh.`);
+  }
+
+  async handleKickedFromLobby(kickData) {
+    if (!this.hasEnteredLobby) return;
+    this.hasEnteredLobby = false;
+    this.launchingMatchId = null;
+
+    if (this.lobbyUnsubscribe) {
+      this.lobbyUnsubscribe();
+      this.lobbyUnsubscribe = null;
+    }
+    if (this.kickUnsubscribe) {
+      this.kickUnsubscribe();
+      this.kickUnsubscribe = null;
+    }
+
+    await this.cancelPendingChallengeIfAny();
+    this.closeChallengeSubscription();
+    this.els.adminModal.hidden = true;
+    this.wordChain.stop();
+
+    await this.rt.removePath(`lobby/kicks/${this.rt.playerId}`);
+    await this.rt.leaveLobby();
+
+    this.navigateTo('entry');
+    this.showToast(`⚠️ Bạn đã bị quản trị viên (${kickData.by || 'JayF23'}) mời khỏi sảnh.`);
+  }
+
+  // ==========================================================================
   // SHARED 2D LOBBY PRESENCE (`lobby/players`)
   // ==========================================================================
 
-  enterSharedLobby() {
+  async enterSharedLobby() {
     this.hasEnteredLobby = true;
     const snap = this.lobby.getPlayerSnapshot();
     this.myZoneEnteredAt = snap.zone === 'word-chain' ? this.rt.getServerNow() : 0;
+
+    // Clear any stale kick signal before subscribing
+    await this.rt.removePath(`lobby/kicks/${this.rt.playerId}`);
 
     this.rt.joinOrUpdateLobby(
       {
@@ -443,6 +600,17 @@ class VocabHubApp {
         this.updateOnlineIndicator();
         this.refreshZoneActionBar();
         this.evaluateWordChainMatchmaking();
+        if (!this.els.adminModal.hidden) {
+          this.renderAdminPlayerList();
+        }
+      });
+    }
+
+    if (!this.kickUnsubscribe) {
+      this.kickUnsubscribe = this.rt.subscribePath(`lobby/kicks/${this.rt.playerId}`, (kickData) => {
+        if (kickData && kickData.at) {
+          this.handleKickedFromLobby(kickData);
+        }
       });
     }
 
@@ -485,6 +653,7 @@ class VocabHubApp {
     this.els.hudAvatar.style.setProperty('--avatar-bg', this.profile.color);
     this.els.hudNickname.textContent = this.profile.name || 'Người chơi';
     this.els.hudScore.textContent = `${this.leaderboard.getPlayerScore()} điểm`;
+    this.els.hudAdminBtn.hidden = !this.isAdmin();
     this.updateOnlineIndicator();
   }
 
@@ -917,6 +1086,7 @@ class VocabHubApp {
     if (this.currentScreen === 'lobby' && screenName !== 'lobby') {
       this.lobby.stop();
       this.els.soloModal.hidden = true;
+      this.els.adminModal.hidden = true;
       this.setQuickChatOpen(false);
     }
     if (this.currentScreen === 'wordChain' && screenName !== 'wordChain') {
