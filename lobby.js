@@ -1,8 +1,10 @@
-// 2D Gather.town-style Lobby rendered with HTML5 Canvas
+// 2D Gather.town-style Shared Lobby rendered with HTML5 Canvas
+// Supports real-time remote players (150-200ms throttled sync + smooth lerp)
 
 const WORLD_WIDTH = 1120;
 const WORLD_HEIGHT = 760;
 const WALL_PADDING = 54;
+const SYNC_INTERVAL_MS = 175; // Throttled 150–200ms Firebase sync interval
 
 export const LOBBY_ZONES = [
   {
@@ -10,15 +12,15 @@ export const LOBBY_ZONES = [
     title: 'Bàn Nối từ (Word Chain)',
     shortTitle: 'Bàn Nối từ',
     subtitle: 'Word Chain',
-    desc: 'Đấu nối từ tiếng Anh với Bot · 12 giây/lượt',
+    desc: 'Bước vào cùng bạn để Thách đấu Solo hoặc Chơi với Bot',
     icon: '🔤',
-    buttonText: 'Vào chơi Nối từ',
+    buttonText: 'Chơi với Bot',
     status: 'active',
     x: 245,
     y: 205,
     ringX: 245,
     ringY: 298,
-    ringR: 50,
+    ringR: 54,
     accent: '#2F855A',
     obstacle: { x: 155, y: 155, w: 180, h: 96 },
   },
@@ -61,7 +63,7 @@ export const LOBBY_ZONES = [
     title: 'Bảng Xếp Hạng Tổng',
     shortTitle: 'Bảng Xếp Hạng Tổng',
     subtitle: 'Vinh danh thành viên',
-    desc: 'Xem điểm tổng của bạn và cả nhóm',
+    desc: 'Xem điểm tổng thời gian thực của mọi thành viên',
     icon: '🏆',
     buttonText: 'Xem Bảng Xếp Hạng',
     status: 'active',
@@ -75,39 +77,37 @@ export const LOBBY_ZONES = [
   },
 ];
 
+// Waypoints kept outside interaction rings so background NPCs don't clutter rings
 const BOT_WAYPOINTS = [
-  { x: 375, y: 315 },
-  { x: 455, y: 240 },
-  { x: 705, y: 270 },
-  { x: 760, y: 420 },
-  { x: 675, y: 540 },
-  { x: 430, y: 540 },
-  { x: 365, y: 435 },
-  { x: 560, y: 530 },
-  { x: 845, y: 545 },
-  { x: 560, y: 205 },
+  { x: 420, y: 215 },
+  { x: 690, y: 230 },
+  { x: 750, y: 425 },
+  { x: 685, y: 560 },
+  { x: 430, y: 575 },
+  { x: 390, y: 395 },
+  { x: 845, y: 555 },
+  { x: 560, y: 190 },
 ];
 
 const BOT_PHRASES = [
-  'Nối từ không?',
+  'Vào bàn Nối từ thách đấu nào!',
   'Hello cả nhóm!',
-  'Từ vựng hôm nay hay ghê!',
-  'Thử vượt Top 1 xem!',
-  'Cùng học nào ✨',
+  'Từ vựng hôm nay thú vị ghê!',
+  'Cùng đua Top Bảng Xếp Hạng nhé ✨',
 ];
 
 export const SIMULATED_BOTS_META = [
-  { id: 'bot-minhanh', name: 'Minh Anh', color: '#E05A47', icon: '🐱', x: 410, y: 275 },
-  { id: 'bot-baonam', name: 'Bảo Nam', color: '#2563EB', icon: '🐼', x: 730, y: 380 },
-  { id: 'bot-thaovy', name: 'Thảo Vy', color: '#D97706', icon: '🦉', x: 450, y: 535 },
+  { id: 'npc-mia', name: '🤖 Bot Mia', color: '#E05A47', icon: '🐱', x: 420, y: 235 },
+  { id: 'npc-kien', name: '🤖 Bot Kiên', color: '#0D9488', icon: '🐸', x: 735, y: 420 },
 ];
 
 export class Lobby2D {
-  constructor(canvas, { onZoneChange, onZoneActivate }) {
+  constructor(canvas, { onZoneChange, onZoneActivate, onPlayerSync }) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.onZoneChange = onZoneChange;
     this.onZoneActivate = onZoneActivate;
+    this.onPlayerSync = onPlayerSync;
 
     this.running = false;
     this.rafId = null;
@@ -120,18 +120,35 @@ export class Lobby2D {
 
     this.camera = { x: 0, y: 0, zoom: 1 };
 
+    const spawnOffsetX = Math.round((Math.random() - 0.5) * 76);
+    const spawnOffsetY = Math.round((Math.random() - 0.5) * 32);
+
     this.player = {
       name: 'Người chơi',
       color: '#2F855A',
       icon: '🦊',
-      x: 560,
-      y: 545,
+      x: 560 + spawnOffsetX,
+      y: 560 + spawnOffsetY,
       radius: 21,
       speed: 235,
       moving: false,
+      dirKey: 'idle',
       walkPhase: 0,
       target: null,
     };
+
+    // Throttled Firebase network sync state
+    this.syncState = {
+      lastX: Math.round(this.player.x),
+      lastY: Math.round(this.player.y),
+      lastZone: '',
+      lastDirKey: 'idle',
+      wasMoving: false,
+      lastSentAt: 0,
+    };
+
+    // Remote real players synced from Firebase `lobby/players`
+    this.remotePlayers = new Map();
 
     this.keys = new Set();
     this.ripples = [];
@@ -139,15 +156,16 @@ export class Lobby2D {
 
     this.bots = SIMULATED_BOTS_META.map((meta, idx) => ({
       ...meta,
-      radius: 20,
-      speed: 78 + idx * 9,
+      isBot: true,
+      radius: 19,
+      speed: 74 + idx * 10,
       target: this.pickWaypoint(meta.x, meta.y),
-      pauseTimer: 1.2 + idx * 0.9,
-      walkPhase: idx * 1.4,
+      pauseTimer: 1.4 + idx * 1.1,
+      walkPhase: idx * 1.5,
       moving: false,
       bubbleText: '',
       bubbleTimer: 0,
-      nextBubbleIn: 4 + idx * 3.5,
+      nextBubbleIn: 5 + idx * 4,
     }));
 
     this.handleResize = this.handleResize.bind(this);
@@ -163,6 +181,68 @@ export class Lobby2D {
     this.player.icon = icon || '🦊';
   }
 
+  getPlayerSnapshot() {
+    return {
+      x: Math.round(this.player.x),
+      y: Math.round(this.player.y),
+      zone: this.activeZoneId || '',
+    };
+  }
+
+  setRemotePlayers(playersMap, myPlayerId) {
+    const incomingIds = new Set();
+
+    if (playersMap && typeof playersMap === 'object') {
+      for (const [id, data] of Object.entries(playersMap)) {
+        if (!data || id === myPlayerId) continue;
+        const targetX = typeof data.x === 'number' ? data.x : 560;
+        const targetY = typeof data.y === 'number' ? data.y : 560;
+        incomingIds.add(id);
+
+        const existing = this.remotePlayers.get(id);
+        if (existing) {
+          existing.name = data.name || 'Người chơi';
+          existing.color = data.color || '#2563EB';
+          existing.icon = data.icon || '🐼';
+          existing.zone = data.zone || '';
+          existing.inMatch = data.inMatch || null;
+          existing.targetX = targetX;
+          existing.targetY = targetY;
+
+          // Snap if teleported across a huge distance
+          if (Math.hypot(existing.targetX - existing.x, existing.targetY - existing.y) > 420) {
+            existing.x = targetX;
+            existing.y = targetY;
+          }
+        } else {
+          this.remotePlayers.set(id, {
+            id,
+            name: data.name || 'Người chơi',
+            color: data.color || '#2563EB',
+            icon: data.icon || '🐼',
+            zone: data.zone || '',
+            inMatch: data.inMatch || null,
+            x: targetX,
+            y: targetY,
+            targetX,
+            targetY,
+            radius: 21,
+            moving: false,
+            walkPhase: Math.random() * Math.PI * 2,
+            isRemotePlayer: true,
+          });
+        }
+      }
+    }
+
+    // Remove players that disconnected (cleaned up via onDisconnect().remove())
+    for (const existingId of this.remotePlayers.keys()) {
+      if (!incomingIds.has(existingId)) {
+        this.remotePlayers.delete(existingId);
+      }
+    }
+  }
+
   start() {
     if (this.running) return;
     this.running = true;
@@ -172,6 +252,9 @@ export class Lobby2D {
     window.addEventListener('keydown', this.handleKeyDown);
     window.addEventListener('keyup', this.handleKeyUp);
     this.canvas.addEventListener('pointerdown', this.handlePointerDown);
+
+    this.checkActiveZone();
+    this.maybeSyncPlayer(performance.now(), true);
 
     this.lastTimestamp = performance.now();
     this.rafId = requestAnimationFrame(this.loop);
@@ -185,6 +268,8 @@ export class Lobby2D {
       this.rafId = null;
     }
     this.keys.clear();
+    this.player.moving = false;
+    this.player.target = null;
     window.removeEventListener('resize', this.handleResize);
     window.removeEventListener('keydown', this.handleKeyDown);
     window.removeEventListener('keyup', this.handleKeyUp);
@@ -200,11 +285,13 @@ export class Lobby2D {
     this.canvas.width = Math.round(this.viewWidth * this.dpr);
     this.canvas.height = Math.round(this.viewHeight * this.dpr);
 
-    // Choose a pleasant zoom so mobile portrait & desktop landscape both look crisp
     if (this.viewWidth < 600) {
       this.camera.zoom = 0.82;
     } else if (this.viewWidth >= WORLD_WIDTH && this.viewHeight >= WORLD_HEIGHT) {
-      this.camera.zoom = Math.min(1.12, Math.min(this.viewWidth / WORLD_WIDTH, this.viewHeight / WORLD_HEIGHT));
+      this.camera.zoom = Math.min(
+        1.12,
+        Math.min(this.viewWidth / WORLD_WIDTH, this.viewHeight / WORLD_HEIGHT)
+      );
     } else {
       this.camera.zoom = 1;
     }
@@ -212,6 +299,10 @@ export class Lobby2D {
   }
 
   handleKeyDown(e) {
+    // Ignore movement hotkeys when a modal dialog is open
+    const openModal = document.querySelector('#screen-lobby .modal-backdrop:not([hidden])');
+    if (openModal) return;
+
     const key = e.key.toLowerCase();
     const moveKeys = ['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd'];
     if (moveKeys.includes(key)) {
@@ -262,10 +353,12 @@ export class Lobby2D {
     this.elapsed += dt;
 
     this.updatePlayer(dt);
+    this.updateRemotePlayers(dt);
     this.updateBots(dt);
     this.updateRipples(dt);
     this.updateCamera(Math.min(1, dt * 8));
     this.checkActiveZone();
+    this.maybeSyncPlayer(timestamp, false);
     this.render();
 
     this.rafId = requestAnimationFrame(this.loop);
@@ -281,11 +374,13 @@ export class Lobby2D {
     if (this.keys.has('arrowright') || this.keys.has('d')) dx += 1;
 
     if (dx !== 0 || dy !== 0) {
+      const dirKey = `kbd:${dx},${dy}`;
       const len = Math.hypot(dx, dy);
       dx = (dx / len) * this.player.speed * dt;
       dy = (dy / len) * this.player.speed * dt;
       this.moveEntityWithCollision(this.player, dx, dy);
       this.player.moving = true;
+      this.player.dirKey = dirKey;
       this.player.walkPhase += dt * 11;
     } else if (this.player.target) {
       const toX = this.player.target.x - this.player.x;
@@ -295,29 +390,93 @@ export class Lobby2D {
       if (dist <= 6) {
         this.player.target = null;
         this.player.moving = false;
+        this.player.dirKey = 'idle';
       } else {
+        const dirKey = `ptr:${Math.round(this.player.target.x)},${Math.round(this.player.target.y)}`;
         const step = Math.min(dist, this.player.speed * dt);
         const prevX = this.player.x;
         const prevY = this.player.y;
         this.moveEntityWithCollision(this.player, (toX / dist) * step, (toY / dist) * step);
         const moved = Math.hypot(this.player.x - prevX, this.player.y - prevY);
         if (moved < 0.3) {
-          // Blocked by furniture
           this.player.target = null;
           this.player.moving = false;
+          this.player.dirKey = 'idle';
         } else {
           this.player.moving = true;
+          this.player.dirKey = dirKey;
           this.player.walkPhase += dt * 11;
         }
       }
     } else {
       this.player.moving = false;
+      this.player.dirKey = 'idle';
+    }
+  }
+
+  // Linear interpolation (smooth frame-rate independent lerp) for remote players
+  updateRemotePlayers(dt) {
+    const lerpAlpha = Math.min(1, 1 - Math.exp(-12 * dt));
+    for (const actor of this.remotePlayers.values()) {
+      const dx = actor.targetX - actor.x;
+      const dy = actor.targetY - actor.y;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist > 0.45) {
+        actor.x += dx * lerpAlpha;
+        actor.y += dy * lerpAlpha;
+      } else {
+        actor.x = actor.targetX;
+        actor.y = actor.targetY;
+      }
+
+      if (dist > 1.8) {
+        actor.moving = true;
+        actor.walkPhase += dt * 10;
+      } else {
+        actor.moving = false;
+      }
+    }
+  }
+
+  // Throttled sync: every 175ms (150-200ms) while moving, or immediately on stop / direction change / zone change
+  maybeSyncPlayer(nowMs, force = false) {
+    if (!this.onPlayerSync) return;
+
+    const x = Math.round(this.player.x);
+    const y = Math.round(this.player.y);
+    const zone = this.activeZoneId || '';
+    const dirKey = this.player.dirKey;
+
+    const zoneChanged = zone !== this.syncState.lastZone;
+    const posChanged =
+      Math.abs(x - this.syncState.lastX) >= 1 || Math.abs(y - this.syncState.lastY) >= 1;
+    const justStopped = this.syncState.wasMoving && !this.player.moving;
+    const dirChanged =
+      this.player.moving &&
+      dirKey !== this.syncState.lastDirKey &&
+      nowMs - this.syncState.lastSentAt >= 65;
+    const intervalElapsed =
+      this.player.moving && nowMs - this.syncState.lastSentAt >= SYNC_INTERVAL_MS;
+
+    if (force || zoneChanged || (posChanged && (justStopped || dirChanged || intervalElapsed))) {
+      this.syncState.lastX = x;
+      this.syncState.lastY = y;
+      this.syncState.lastZone = zone;
+      this.syncState.lastDirKey = dirKey;
+      this.syncState.lastSentAt = nowMs;
+
+      this.onPlayerSync({ x, y, zone, zoneChanged });
+    }
+
+    this.syncState.wasMoving = this.player.moving;
+    if (!this.player.moving) {
+      this.syncState.lastDirKey = 'idle';
     }
   }
 
   updateBots(dt) {
     for (const bot of this.bots) {
-      // Speech bubble cadence
       if (bot.bubbleTimer > 0) {
         bot.bubbleTimer -= dt;
         if (bot.bubbleTimer <= 0) bot.bubbleText = '';
@@ -326,7 +485,7 @@ export class Lobby2D {
         if (bot.nextBubbleIn <= 0) {
           bot.bubbleText = BOT_PHRASES[Math.floor(Math.random() * BOT_PHRASES.length)];
           bot.bubbleTimer = 3.2;
-          bot.nextBubbleIn = 9 + Math.random() * 10;
+          bot.nextBubbleIn = 10 + Math.random() * 11;
         }
       }
 
@@ -342,7 +501,7 @@ export class Lobby2D {
 
       if (dist <= 8) {
         bot.target = this.pickWaypoint(bot.x, bot.y);
-        bot.pauseTimer = 1.6 + Math.random() * 2.6;
+        bot.pauseTimer = 1.8 + Math.random() * 2.6;
         bot.moving = false;
       } else {
         const step = Math.min(dist, bot.speed * dt);
@@ -434,7 +593,6 @@ export class Lobby2D {
     ctx.save();
     ctx.scale(this.dpr, this.dpr);
 
-    // Outer lush lawn backdrop
     ctx.fillStyle = '#c8e3c0';
     ctx.fillRect(0, 0, this.viewWidth, this.viewHeight);
 
@@ -446,9 +604,10 @@ export class Lobby2D {
     this.drawRipples(ctx);
     this.drawTargetMarker(ctx);
 
-    // Depth-sort avatars by Y coordinate
+    // Depth-sort background bots, remote players, and local player by Y coordinate
     const actors = [
-      ...this.bots.map((b) => ({ ...b, isPlayer: false })),
+      ...this.bots,
+      ...Array.from(this.remotePlayers.values()),
       { ...this.player, isPlayer: true },
     ].sort((a, b) => a.y - b.y);
 
@@ -460,7 +619,6 @@ export class Lobby2D {
   }
 
   drawFloorAndDecor(ctx) {
-    // Main indoor lounge courtyard
     this.roundRect(ctx, 26, 26, WORLD_WIDTH - 52, WORLD_HEIGHT - 52, 28);
     ctx.fillStyle = '#f8f4eb';
     ctx.fill();
@@ -468,7 +626,6 @@ export class Lobby2D {
     ctx.strokeStyle = '#d7ccb8';
     ctx.stroke();
 
-    // Subtle warm wood-tile grid lines
     ctx.save();
     ctx.strokeStyle = 'rgba(180, 165, 140, 0.14)';
     ctx.lineWidth = 1;
@@ -486,7 +643,6 @@ export class Lobby2D {
     }
     ctx.restore();
 
-    // Soft stone walkways connecting zones to center plaza
     ctx.save();
     ctx.strokeStyle = '#ece5d6';
     ctx.lineWidth = 54;
@@ -500,7 +656,6 @@ export class Lobby2D {
     ctx.stroke();
     ctx.restore();
 
-    // Center sunlit circular plaza under Leaderboard
     ctx.beginPath();
     ctx.arc(560, 392, 138, 0, Math.PI * 2);
     ctx.fillStyle = '#f2ead9';
@@ -509,7 +664,6 @@ export class Lobby2D {
     ctx.strokeStyle = '#e2d7c1';
     ctx.stroke();
 
-    // Decorative cozy reading nook at bottom-right
     this.roundRect(ctx, 795, 520, 225, 150, 22);
     ctx.fillStyle = '#edf5ea';
     ctx.fill();
@@ -517,7 +671,6 @@ export class Lobby2D {
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Small bookshelf & lounge label
     this.roundRect(ctx, 840, 545, 135, 32, 8);
     ctx.fillStyle = '#b9895b';
     ctx.fill();
@@ -526,7 +679,6 @@ export class Lobby2D {
     ctx.textAlign = 'center';
     ctx.fillText('🌿 Góc thư giãn', 908, 616);
 
-    // Potted plants in corners
     const plants = [
       { x: 76, y: 76 },
       { x: WORLD_WIDTH - 76, y: 76 },
@@ -554,9 +706,8 @@ export class Lobby2D {
     for (const zone of LOBBY_ZONES) {
       const isInside = this.activeZoneId === zone.id;
 
-      // Zone floor mat
       if (zone.id === 'word-chain') {
-        this.roundRect(ctx, 118, 118, 254, 215, 22);
+        this.roundRect(ctx, 118, 118, 254, 218, 22);
         ctx.fillStyle = '#e5f4ea';
         ctx.fill();
         ctx.strokeStyle = '#b7dfc5';
@@ -583,17 +734,13 @@ export class Lobby2D {
         this.drawLeaderboardFurniture(ctx, zone);
       }
 
-      // Glowing interaction ring
       this.drawInteractionRing(ctx, zone, isInside);
-
-      // Zone header label & optional "Sắp ra mắt" pill
       this.drawZoneLabel(ctx, zone);
     }
   }
 
   drawWordChainFurniture(ctx, zone) {
     const o = zone.obstacle;
-    // Chairs
     const chairs = [
       { x: o.x + 42, y: o.y - 12 },
       { x: o.x + o.w - 42, y: o.y - 12 },
@@ -610,7 +757,6 @@ export class Lobby2D {
       ctx.stroke();
     }
 
-    // Wooden study table
     this.roundRect(ctx, o.x, o.y, o.w, o.h, 16);
     ctx.fillStyle = '#d9a973';
     ctx.fill();
@@ -618,7 +764,6 @@ export class Lobby2D {
     ctx.lineWidth = 3;
     ctx.stroke();
 
-    // Letter tiles on table
     const letters = ['W', 'O', 'R', 'D'];
     letters.forEach((ch, idx) => {
       const tx = o.x + 28 + idx * 32;
@@ -639,7 +784,6 @@ export class Lobby2D {
 
   drawSpeedQuizFurniture(ctx, zone) {
     const o = zone.obstacle;
-    // Stage platform
     this.roundRect(ctx, o.x, o.y, o.w, o.h, 16);
     ctx.fillStyle = '#f5b841';
     ctx.fill();
@@ -647,12 +791,10 @@ export class Lobby2D {
     ctx.lineWidth = 3;
     ctx.stroke();
 
-    // Inner stage carpet
     this.roundRect(ctx, o.x + 12, o.y + 12, o.w - 24, o.h - 24, 10);
     ctx.fillStyle = '#fff5db';
     ctx.fill();
 
-    // Quiz buzzers / podium
     ctx.fillStyle = '#d97706';
     ctx.font = '800 22px "Be Vietnam Pro", sans-serif';
     ctx.textAlign = 'center';
@@ -662,7 +804,6 @@ export class Lobby2D {
 
   drawScrambleFurniture(ctx, zone) {
     const o = zone.obstacle;
-    // Puzzle lounge table
     this.roundRect(ctx, o.x, o.y, o.w, o.h, 18);
     ctx.fillStyle = '#a78bfa';
     ctx.fill();
@@ -670,7 +811,6 @@ export class Lobby2D {
     ctx.lineWidth = 3;
     ctx.stroke();
 
-    // Scattered tiles
     const tiles = [
       { ch: 'A', x: o.x + 34, y: o.y + 30 },
       { ch: 'C', x: o.x + 74, y: o.y + 42 },
@@ -690,7 +830,6 @@ export class Lobby2D {
 
   drawLeaderboardFurniture(ctx, zone) {
     const o = zone.obstacle;
-    // Pedestal board
     this.roundRect(ctx, o.x, o.y, o.w, o.h, 16);
     ctx.fillStyle = '#f26a4b';
     ctx.fill();
@@ -698,7 +837,6 @@ export class Lobby2D {
     ctx.lineWidth = 3;
     ctx.stroke();
 
-    // Inner trophy plaque
     this.roundRect(ctx, o.x + 10, o.y + 10, o.w - 20, o.h - 20, 10);
     ctx.fillStyle = '#fff7ed';
     ctx.fill();
@@ -710,41 +848,50 @@ export class Lobby2D {
   }
 
   drawInteractionRing(ctx, zone, isInside) {
+    let remoteInZoneCount = 0;
+    for (const rp of this.remotePlayers.values()) {
+      if (rp.zone === zone.id && !rp.inMatch) remoteInZoneCount++;
+    }
+
     const pulse = (Math.sin(this.elapsed * 3.4) + 1) * 0.5;
     const baseR = zone.ringR;
     const outerR = baseR + 4 + pulse * 6;
+    const hasSomeone = isInside || remoteInZoneCount > 0;
 
     ctx.save();
-    // Soft glowing fill
     ctx.beginPath();
     ctx.arc(zone.ringX, zone.ringY, baseR, 0, Math.PI * 2);
-    ctx.fillStyle = isInside
-      ? this.hexWithAlpha(zone.accent, 0.28)
+    ctx.fillStyle = hasSomeone
+      ? this.hexWithAlpha(zone.accent, 0.26)
       : this.hexWithAlpha(zone.accent, 0.12 + pulse * 0.06);
     ctx.fill();
 
-    // Dashed or solid glowing ring
     ctx.beginPath();
     ctx.arc(zone.ringX, zone.ringY, outerR, 0, Math.PI * 2);
-    ctx.strokeStyle = isInside
+    ctx.strokeStyle = hasSomeone
       ? zone.accent
       : this.hexWithAlpha(zone.accent, 0.55 + pulse * 0.3);
-    ctx.lineWidth = isInside ? 3.5 : 2.2;
-    if (!isInside) ctx.setLineDash([8, 6]);
+    ctx.lineWidth = hasSomeone ? 3.5 : 2.2;
+    if (!hasSomeone) ctx.setLineDash([8, 6]);
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Small floor prompt icon inside ring
     ctx.fillStyle = zone.accent;
     ctx.font = '700 11px "Be Vietnam Pro", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(isInside ? 'ĐÃ VÀO VÙNG' : 'BƯỚC VÀO ĐÂY', zone.ringX, zone.ringY);
+
+    let ringLabel = isInside ? 'ĐÃ VÀO VÙNG' : 'BƯỚC VÀO ĐÂY';
+    if (zone.id === 'word-chain' && remoteInZoneCount > 0 && !isInside) {
+      ringLabel = `⚔️ ${remoteInZoneCount}/2 CHỜ ĐẤU`;
+    }
+    ctx.fillText(ringLabel, zone.ringX, zone.ringY);
     ctx.restore();
   }
 
   drawZoneLabel(ctx, zone) {
-    const labelY = zone.id === 'word-scramble' ? zone.obstacle.y + zone.obstacle.h + 24 : zone.obstacle.y - 26;
+    const labelY =
+      zone.id === 'word-scramble' ? zone.obstacle.y + zone.obstacle.h + 24 : zone.obstacle.y - 26;
 
     ctx.save();
     ctx.font = '800 14px "Be Vietnam Pro", sans-serif';
@@ -810,18 +957,28 @@ export class Lobby2D {
     const drawY = actor.y - bob;
 
     ctx.save();
+    if (actor.inMatch) {
+      ctx.globalAlpha = 0.78;
+    }
+
     // Ground shadow
     ctx.beginPath();
     ctx.ellipse(actor.x, actor.y + actor.radius - 2, actor.radius * 0.78, 7, 0, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(30, 41, 59, 0.16)';
     ctx.fill();
 
-    // Player highlight aura
+    // Highlight aura for local or online players
     if (actor.isPlayer) {
       ctx.beginPath();
       ctx.arc(actor.x, drawY, actor.radius + 5, 0, Math.PI * 2);
       ctx.strokeStyle = 'rgba(47, 133, 90, 0.45)';
       ctx.lineWidth = 2.5;
+      ctx.stroke();
+    } else if (actor.isRemotePlayer) {
+      ctx.beginPath();
+      ctx.arc(actor.x, drawY, actor.radius + 4, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(37, 99, 235, 0.32)';
+      ctx.lineWidth = 2;
       ctx.stroke();
     }
 
@@ -843,22 +1000,40 @@ export class Lobby2D {
     // Nickname pill underneath
     const label = actor.isPlayer ? `${actor.name} (Bạn)` : actor.name;
     ctx.font = '700 12px "Be Vietnam Pro", sans-serif';
+    const dotSpace = actor.isRemotePlayer ? 12 : 0;
     const textW = ctx.measureText(label).width;
-    const pillW = textW + 16;
+    const pillW = textW + 16 + dotSpace;
     const pillH = 20;
     const pillY = actor.y + actor.radius + 14;
 
     this.roundRect(ctx, actor.x - pillW / 2, pillY - pillH / 2, pillW, pillH, 10);
-    ctx.fillStyle = actor.isPlayer ? 'rgba(30, 41, 59, 0.88)' : 'rgba(255, 255, 255, 0.92)';
+    ctx.fillStyle = actor.isPlayer
+      ? 'rgba(30, 41, 59, 0.9)'
+      : actor.isBot
+        ? 'rgba(241, 245, 249, 0.9)'
+        : 'rgba(255, 255, 255, 0.96)';
     ctx.fill();
 
-    ctx.fillStyle = actor.isPlayer ? '#ffffff' : '#1e293b';
-    ctx.fillText(label, actor.x, pillY + 0.5);
+    if (actor.isRemotePlayer) {
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1;
+      ctx.stroke();
 
-    // Optional bot speech bubble
-    if (actor.bubbleText) {
+      // Online green dot
+      ctx.beginPath();
+      ctx.arc(actor.x - pillW / 2 + 10, pillY, 3.8, 0, Math.PI * 2);
+      ctx.fillStyle = '#22c55e';
+      ctx.fill();
+    }
+
+    ctx.fillStyle = actor.isPlayer ? '#ffffff' : actor.isBot ? '#475569' : '#1e293b';
+    ctx.fillText(label, actor.x + dotSpace / 2, pillY + 0.5);
+
+    // Status or bot speech bubble
+    const bubbleText = actor.inMatch ? '🎮 Đang đấu Nối từ' : actor.bubbleText;
+    if (bubbleText) {
       ctx.font = '600 11px "Be Vietnam Pro", sans-serif';
-      const bw = ctx.measureText(actor.bubbleText).width + 18;
+      const bw = ctx.measureText(bubbleText).width + 18;
       const bh = 24;
       const by = drawY - actor.radius - 22;
 
@@ -870,7 +1045,7 @@ export class Lobby2D {
       ctx.stroke();
 
       ctx.fillStyle = '#1e293b';
-      ctx.fillText(actor.bubbleText, actor.x, by + 0.5);
+      ctx.fillText(bubbleText, actor.x, by + 0.5);
     }
 
     ctx.restore();

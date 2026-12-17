@@ -1,8 +1,13 @@
-// Mini-game: Word Chain (Nối từ Tiếng Anh) vs Simulated Bot
+// Mini-game: Word Chain (Nối từ Tiếng Anh)
+// Supports BOTH:
+// 1. Solo PvP Real-time Match (`matches/word-chain/{matchId}` on Firebase RTDB)
+// 2. Practice vs Simulated Bot (`Bot Leo`)
+
+import { toArray } from '../firebase-client.js';
 
 const TURN_DURATION_SEC = 12;
+const TURN_DURATION_MS = TURN_DURATION_SEC * 1000;
 
-// Supplementary basic English words so the bot can respond reliably across letters
 const EXTRA_BOT_WORDS = [
   { word: 'ant', meaning: 'con kiến' },
   { word: 'art', meaning: 'nghệ thuật' },
@@ -63,7 +68,8 @@ const EXTRA_BOT_WORDS = [
 ];
 
 export class WordChainGame {
-  constructor({ onScoreEarned, onExit }) {
+  constructor({ realtimeService, onScoreEarned, onExit }) {
+    this.rt = realtimeService;
     this.onScoreEarned = onScoreEarned;
     this.onExit = onExit;
 
@@ -71,13 +77,15 @@ export class WordChainGame {
     this.vocabMap = new Map();
     this.botPool = [];
 
+    this.mode = 'bot'; // 'bot' | 'pvp'
     this.playerProfile = { name: 'Bạn', color: '#2F855A', icon: '🦊' };
     this.botProfile = { name: 'Bot Leo', color: '#2563EB', icon: '🦉' };
 
+    // Shared state
     this.usedWords = new Set();
     this.currentWord = '';
     this.requiredLetter = '';
-    this.turn = 'player'; // 'player' | 'bot'
+    this.turn = 'player';
     this.isActive = false;
 
     this.playerScore = 0;
@@ -89,10 +97,24 @@ export class WordChainGame {
     this.timerInterval = null;
     this.botTimeout = null;
 
-    // Cache DOM elements
+    // Online PvP match state
+    this.matchId = null;
+    this.opponentId = null;
+    this.opponentProfile = null;
+    this.matchUnsubscribe = null;
+    this.turnDeadline = 0;
+    this.currentTurnPlayerId = null;
+    this.lastHistorySig = '';
+    this.lastTurnOwner = null;
+    this.submittingPvp = false;
+    this.timeoutTxInFlight = false;
+    this.winBonusClaimedMatches = new Set();
+    this.gameoverShownForMatch = null;
+
     this.els = {
       backBtn: document.getElementById('wc-back-btn'),
       restartTopBtn: document.getElementById('wc-restart-top-btn'),
+      modeBadge: document.getElementById('wc-mode-badge'),
       playerCard: document.getElementById('wc-player-card'),
       botCard: document.getElementById('wc-bot-card'),
       playerAvatar: document.getElementById('wc-player-avatar'),
@@ -128,14 +150,25 @@ export class WordChainGame {
   bindEvents() {
     this.els.form.addEventListener('submit', (e) => {
       e.preventDefault();
-      this.handlePlayerSubmit();
+      if (this.mode === 'pvp') {
+        this.handlePvpSubmit();
+      } else {
+        this.handleBotModeSubmit();
+      }
     });
 
     this.els.hintBtn.addEventListener('click', () => this.showHint());
-    this.els.restartTopBtn.addEventListener('click', () => this.startNewMatch());
-    this.els.playAgainBtn.addEventListener('click', () => this.startNewMatch());
+    this.els.restartTopBtn.addEventListener('click', () => {
+      if (this.mode === 'bot') this.startNewBotMatch();
+    });
+    this.els.playAgainBtn.addEventListener('click', () => {
+      if (this.mode === 'bot') this.startNewBotMatch();
+    });
 
-    const handleBack = () => {
+    const handleBack = async () => {
+      if (this.mode === 'pvp' && this.isActive && this.matchId) {
+        await this.forfeitOnlineMatch();
+      }
       this.stop();
       if (this.onExit) this.onExit();
     };
@@ -163,8 +196,41 @@ export class WordChainGame {
     }
   }
 
-  start(playerProfile) {
+  pickRandomStarter() {
+    const pool = this.vocabList.length > 0 ? this.vocabList : EXTRA_BOT_WORDS;
+    const item = pool[Math.floor(Math.random() * pool.length)];
+    return {
+      word: item.word.toLowerCase().trim(),
+      meaning: item.meaning,
+    };
+  }
+
+  pickDeterministicStarter(seed) {
+    const pool = this.vocabList.length > 0 ? this.vocabList : EXTRA_BOT_WORDS;
+    const idx = Math.abs(Number(seed) || 0) % pool.length;
+    const item = pool[idx];
+    return {
+      word: item.word.toLowerCase().trim(),
+      meaning: item.meaning,
+    };
+  }
+
+  // ==========================================================================
+  // MODE 1: PRACTICE VS BOT
+  // ==========================================================================
+
+  startBotMatch(playerProfile) {
+    this.stop();
+    this.mode = 'bot';
     this.playerProfile = { ...playerProfile };
+
+    if (this.els.modeBadge) {
+      this.els.modeBadge.textContent = 'Đấu với Bot';
+      this.els.modeBadge.classList.remove('wc-mode-badge--pvp');
+    }
+    this.els.restartTopBtn.hidden = false;
+    this.els.playAgainBtn.hidden = false;
+
     this.els.playerAvatar.textContent = this.playerProfile.icon;
     this.els.playerAvatar.style.setProperty('--avatar-bg', this.playerProfile.color);
     this.els.playerName.textContent = this.playerProfile.name;
@@ -173,26 +239,10 @@ export class WordChainGame {
     this.els.botAvatar.style.setProperty('--avatar-bg', this.botProfile.color);
     this.els.botName.textContent = this.botProfile.name;
 
-    this.startNewMatch();
+    this.startNewBotMatch();
   }
 
-  stop() {
-    this.isActive = false;
-    this.clearTimers();
-  }
-
-  clearTimers() {
-    if (this.timerInterval) {
-      clearInterval(this.timerInterval);
-      this.timerInterval = null;
-    }
-    if (this.botTimeout) {
-      clearTimeout(this.botTimeout);
-      this.botTimeout = null;
-    }
-  }
-
-  startNewMatch() {
+  startNewBotMatch() {
     this.clearTimers();
     this.usedWords.clear();
     this.playerScore = 0;
@@ -206,23 +256,22 @@ export class WordChainGame {
     this.setFeedback('');
     this.updateScoreDisplay();
 
-    // Pick a starter word from vocab-data.json
-    const starterPool = this.vocabList.length > 0 ? this.vocabList : EXTRA_BOT_WORDS;
-    const starter = starterPool[Math.floor(Math.random() * starterPool.length)];
-    const word = starter.word.toLowerCase();
+    const starter = this.pickRandomStarter();
+    this.usedWords.add(starter.word);
+    this.currentWord = starter.word;
+    this.requiredLetter = starter.word[starter.word.length - 1];
 
-    this.usedWords.add(word);
-    this.currentWord = word;
-    this.requiredLetter = word[word.length - 1];
+    this.renderSpotlight(starter.word, starter.meaning);
+    this.appendHistory(
+      'system',
+      `Từ mở đầu: ${starter.word.toUpperCase()} (${starter.meaning}) — Bắt đầu nối từ!`
+    );
 
-    this.renderSpotlight(word, starter.meaning);
-    this.appendHistory('system', `Từ mở đầu: ${word.toUpperCase()} (${starter.meaning}) — Bắt đầu nối từ!`);
-
-    this.beginTurn('player');
+    this.beginBotTurn('player');
   }
 
-  beginTurn(who) {
-    if (!this.isActive) return;
+  beginBotTurn(who) {
+    if (!this.isActive || this.mode !== 'bot') return;
     this.clearTimers();
     this.turn = who;
     this.timeLeft = TURN_DURATION_SEC;
@@ -230,7 +279,9 @@ export class WordChainGame {
     const isPlayerTurn = who === 'player';
     this.els.playerCard.classList.toggle('wc-fighter--active', isPlayerTurn);
     this.els.botCard.classList.toggle('wc-fighter--active', !isPlayerTurn);
-    this.els.turnLabel.textContent = isPlayerTurn ? 'Lượt của bạn' : `${this.botProfile.name} đang nghĩ...`;
+    this.els.turnLabel.textContent = isPlayerTurn
+      ? 'Lượt của bạn'
+      : `${this.botProfile.name} đang nghĩ...`;
 
     this.els.input.disabled = !isPlayerTurn;
     this.els.submitBtn.disabled = !isPlayerTurn;
@@ -256,9 +307,9 @@ export class WordChainGame {
       if (this.timeLeft <= 0) {
         this.clearTimers();
         if (this.turn === 'player') {
-          this.endMatch('timeout_player');
+          this.endBotMatch('timeout_player');
         } else {
-          this.endMatch('timeout_bot');
+          this.endBotMatch('timeout_bot');
         }
       }
     }, 80);
@@ -269,44 +320,12 @@ export class WordChainGame {
     }
   }
 
-  updateTimerUI() {
-    const ratio = Math.max(0, Math.min(1, this.timeLeft / TURN_DURATION_SEC));
-    this.els.timerFill.style.width = `${(ratio * 100).toFixed(1)}%`;
-    this.els.timerText.textContent = `${Math.ceil(this.timeLeft)}s`;
-
-    this.els.timerFill.classList.remove('wc-timer-fill--warn', 'wc-timer-fill--danger');
-    if (this.timeLeft <= 3) {
-      this.els.timerFill.classList.add('wc-timer-fill--danger');
-    } else if (this.timeLeft <= 5.5) {
-      this.els.timerFill.classList.add('wc-timer-fill--warn');
-    }
-  }
-
-  handlePlayerSubmit() {
+  handleBotModeSubmit() {
     if (!this.isActive || this.turn !== 'player') return;
 
-    const raw = this.els.input.value.trim().toLowerCase();
-    if (!raw) {
-      this.setFeedback(`Hãy nhập một từ bắt đầu bằng chữ "${this.requiredLetter.toUpperCase()}"!`);
-      return;
-    }
+    const raw = this.validateWordInput();
+    if (!raw) return;
 
-    if (!/^[a-z]{2,24}$/.test(raw)) {
-      this.setFeedback('Chỉ nhập 1 từ tiếng Anh hợp lệ (từ 2 chữ cái trở lên, không dấu cách).');
-      return;
-    }
-
-    if (raw[0] !== this.requiredLetter) {
-      this.setFeedback(`Chữ cái đầu phải là "${this.requiredLetter.toUpperCase()}" (trùng chữ cuối của "${this.currentWord.toUpperCase()}")!`);
-      return;
-    }
-
-    if (this.usedWords.has(raw)) {
-      this.setFeedback(`Từ "${raw.toUpperCase()}" đã được dùng rồi, hãy chọn từ khác!`);
-      return;
-    }
-
-    // Valid word!
     this.setFeedback('');
     const points = raw.length;
     const meaning = this.vocabMap.get(raw) || '';
@@ -325,12 +344,11 @@ export class WordChainGame {
     this.renderSpotlight(raw, meaning);
     this.appendHistory('player', raw, meaning, points);
 
-    // Save earned points directly to Overall Leaderboard
     if (this.onScoreEarned) {
       this.onScoreEarned(points, 1);
     }
 
-    this.beginTurn('bot');
+    this.beginBotTurn('bot');
   }
 
   performBotMove() {
@@ -341,11 +359,10 @@ export class WordChainGame {
     );
 
     if (candidates.length === 0) {
-      this.endMatch('bot_out_of_words');
+      this.endBotMatch('bot_out_of_words');
       return;
     }
 
-    // Prefer words from vocab-data.json so the player sees core vocabulary
     const coreCandidates = candidates.filter((c) => c.fromCore);
     const pool = coreCandidates.length > 0 ? coreCandidates : candidates;
     const chosen = pool[Math.floor(Math.random() * pool.length)];
@@ -360,30 +377,10 @@ export class WordChainGame {
     this.renderSpotlight(chosen.word, chosen.meaning);
     this.appendHistory('bot', chosen.word, chosen.meaning, points);
 
-    this.beginTurn('player');
+    this.beginBotTurn('player');
   }
 
-  showHint() {
-    if (!this.isActive || this.turn !== 'player') return;
-    const match = this.botPool.find(
-      (item) => item.word[0] === this.requiredLetter && !this.usedWords.has(item.word)
-    );
-
-    if (match) {
-      this.setFeedback(
-        `💡 Gợi ý: "${match.meaning}" (${match.word.length} chữ cái, bắt đầu bằng ${match.word[0].toUpperCase()}...)`,
-        true
-      );
-    } else {
-      this.setFeedback(
-        `💡 Hãy thử nghĩ một từ tiếng Anh bất kỳ bắt đầu bằng "${this.requiredLetter.toUpperCase()}"!`,
-        true
-      );
-    }
-    this.els.input.focus();
-  }
-
-  endMatch(reason) {
+  endBotMatch(reason) {
     this.isActive = false;
     this.clearTimers();
     this.els.input.disabled = true;
@@ -410,21 +407,450 @@ export class WordChainGame {
       subtitle = `Bạn đạt ${this.playerScore} điểm so với ${this.botScore} điểm của ${this.botProfile.name}.`;
     }
 
+    this.renderGameoverModal({
+      emoji,
+      title,
+      subtitle,
+      score: this.playerScore,
+      wordsCount: this.playerWordsCount,
+      longestWord: this.longestPlayerWord,
+    });
+  }
+
+  // ==========================================================================
+  // MODE 2: REAL-TIME SOLO PVP (`matches/word-chain/{matchId}`)
+  // ==========================================================================
+
+  async startOnlineMatch({ matchId, playerProfile, opponentProfile }) {
+    this.stop();
+    this.mode = 'pvp';
+    this.matchId = matchId;
+    this.playerProfile = { ...playerProfile };
+    this.opponentProfile = { ...opponentProfile };
+    this.opponentId = opponentProfile.id;
+    this.lastHistorySig = '';
+    this.lastTurnOwner = null;
+    this.submittingPvp = false;
+    this.timeoutTxInFlight = false;
+    this.gameoverShownForMatch = null;
+    this.isActive = true;
+
+    if (this.els.modeBadge) {
+      this.els.modeBadge.textContent = '⚔️ Solo Trực Tuyến';
+      this.els.modeBadge.classList.add('wc-mode-badge--pvp');
+    }
+    this.els.restartTopBtn.hidden = true;
+    this.els.playAgainBtn.hidden = true;
+    this.els.gameoverModal.hidden = true;
+    this.els.history.innerHTML = '';
+    this.setFeedback('');
+
+    this.els.playerAvatar.textContent = this.playerProfile.icon;
+    this.els.playerAvatar.style.setProperty('--avatar-bg', this.playerProfile.color);
+    this.els.playerName.textContent = this.playerProfile.name;
+
+    this.els.botAvatar.textContent = this.opponentProfile.icon;
+    this.els.botAvatar.style.setProperty('--avatar-bg', this.opponentProfile.color);
+    this.els.botName.textContent = this.opponentProfile.name;
+
+    await this.rt.registerMatchPresence(matchId);
+
+    this.matchUnsubscribe = this.rt.subscribePath(`matches/word-chain/${matchId}`, (match) => {
+      this.handleOnlineMatchSnapshot(match);
+    });
+
+    this.timerInterval = setInterval(() => {
+      this.tickOnlineTimer();
+    }, 80);
+  }
+
+  handleOnlineMatchSnapshot(match) {
+    if (!match || this.mode !== 'pvp') return;
+
+    const myId = this.rt.playerId;
+    const players = match.players || {};
+    const me = players[myId] || { score: 0, wordsCount: 0, longestWord: '' };
+    const oppId = Object.keys(players).find((id) => id !== myId) || this.opponentId;
+    this.opponentId = oppId;
+    const opp = players[oppId] || this.opponentProfile || { name: 'Đối thủ', score: 0 };
+
+    if (opp.name) this.els.botName.textContent = opp.name;
+    if (opp.icon) this.els.botAvatar.textContent = opp.icon;
+    if (opp.color) this.els.botAvatar.style.setProperty('--avatar-bg', opp.color);
+
+    this.playerScore = Number(me.score) || 0;
+    this.botScore = Number(opp.score) || 0;
+    this.playerWordsCount = Number(me.wordsCount) || 0;
+    this.longestPlayerWord = me.longestWord || '';
+    this.updateScoreDisplay();
+
+    const usedArr = toArray(match.usedWords);
+    this.usedWords = new Set(usedArr.map((w) => String(w).toLowerCase()));
+    this.currentWord = String(match.currentWord || '').toLowerCase();
+    this.requiredLetter = String(match.requiredLetter || '').toLowerCase();
+
+    if (this.currentWord) {
+      this.renderSpotlight(this.currentWord, match.currentMeaning || this.vocabMap.get(this.currentWord) || '');
+    }
+
+    // Sync history cleanly whenever snapshot content changes (handles transaction rollbacks too)
+    const historyArr = toArray(match.history);
+    const nextSig = JSON.stringify(historyArr);
+    if (nextSig !== this.lastHistorySig) {
+      this.lastHistorySig = nextSig;
+      this.els.history.innerHTML = '';
+      for (const item of historyArr) {
+        if (!item) continue;
+        if (item.type === 'system') {
+          this.appendHistory('system', item.text);
+        } else {
+          const whoType = item.playerId === myId ? 'player' : 'bot';
+          this.appendHistory(whoType, item.word, item.meaning, item.points, item.playerName);
+        }
+      }
+    }
+
+    // Detect opponent disconnect mid-game
+    if (match.status === 'playing' && opp && opp.connected === false) {
+      this.claimOpponentDisconnectWin();
+      return;
+    }
+
+    if (match.status === 'playing') {
+      this.isActive = true;
+      this.turnDeadline = Number(match.turnDeadline) || this.rt.getServerNow() + TURN_DURATION_MS;
+      this.currentTurnPlayerId = match.turn;
+
+      const isMyTurn = match.turn === myId;
+      this.turn = isMyTurn ? 'player' : 'bot';
+
+      this.els.playerCard.classList.toggle('wc-fighter--active', isMyTurn);
+      this.els.botCard.classList.toggle('wc-fighter--active', !isMyTurn);
+      this.els.turnLabel.textContent = isMyTurn ? 'Lượt của bạn' : `Lượt của ${opp.name}`;
+
+      this.els.input.disabled = !isMyTurn;
+      this.els.submitBtn.disabled = !isMyTurn;
+      this.els.hintBtn.disabled = !isMyTurn;
+
+      if (this.lastTurnOwner !== match.turn) {
+        this.lastTurnOwner = match.turn;
+        this.setFeedback('');
+        if (isMyTurn) {
+          this.els.input.value = '';
+          this.els.input.placeholder = `Nhập từ bắt đầu bằng "${this.requiredLetter.toUpperCase()}"...`;
+          setTimeout(() => this.els.input.focus(), 20);
+        } else {
+          this.els.input.value = '';
+          this.els.input.placeholder = `Đang chờ ${opp.name} nhập từ...`;
+        }
+      }
+
+      this.tickOnlineTimer();
+    } else if (match.status === 'finished') {
+      this.isActive = false;
+      this.els.input.disabled = true;
+      this.els.submitBtn.disabled = true;
+      this.els.hintBtn.disabled = true;
+
+      if (this.gameoverShownForMatch === this.matchId) return;
+      this.gameoverShownForMatch = this.matchId;
+
+      const iWon = match.winnerId === myId;
+      if (iWon && !this.winBonusClaimedMatches.has(this.matchId)) {
+        this.winBonusClaimedMatches.add(this.matchId);
+        if (this.onScoreEarned) {
+          this.onScoreEarned(10, 0);
+        }
+      }
+
+      let emoji = iWon ? '🏆' : '⏱️';
+      let title = iWon ? 'Chiến thắng Solo!' : 'Kết thúc ván Solo';
+      let subtitle = '';
+
+      if (iWon) {
+        if (match.endReason === 'forfeit' || match.endReason === 'disconnect') {
+          subtitle = `${opp.name} đã rời trận đấu! Bạn được cộng +10 điểm thưởng chiến thắng.`;
+        } else {
+          subtitle = `${opp.name} đã hết 12 giây suy nghĩ! Bạn được cộng +10 điểm thưởng chiến thắng.`;
+        }
+      } else {
+        if (match.endReason === 'forfeit') {
+          subtitle = `Bạn đã rời trận đấu. Chiến thắng thuộc về ${opp.name}.`;
+        } else {
+          subtitle = `Bạn đã hết 12 giây ở chữ cái "${this.requiredLetter.toUpperCase()}". Chiến thắng thuộc về ${opp.name}!`;
+        }
+      }
+
+      this.renderGameoverModal({
+        emoji,
+        title,
+        subtitle,
+        score: this.playerScore,
+        wordsCount: this.playerWordsCount,
+        longestWord: this.longestPlayerWord,
+      });
+    }
+  }
+
+  tickOnlineTimer() {
+    if (this.mode !== 'pvp' || !this.isActive || !this.turnDeadline) return;
+
+    const now = this.rt.getServerNow();
+    this.timeLeft = Math.max(0, (this.turnDeadline - now) / 1000);
+    this.updateTimerUI();
+
+    const myId = this.rt.playerId;
+    const graceMs = this.currentTurnPlayerId === myId ? 0 : 400;
+
+    if (now >= this.turnDeadline + graceMs && !this.timeoutTxInFlight && this.matchId) {
+      this.timeoutTxInFlight = true;
+      this.rt
+        .transactionPath(`matches/word-chain/${this.matchId}`, (cur) => {
+          if (cur === null) return null;
+          if (cur.status !== 'playing') return undefined;
+          if (this.rt.getServerNow() < Number(cur.turnDeadline)) return undefined;
+
+          const loserId = cur.turn;
+          const pIds = Object.keys(cur.players || {});
+          const winnerId = pIds.find((id) => id !== loserId) || null;
+
+          cur.status = 'finished';
+          cur.endReason = 'timeout';
+          cur.loserId = loserId;
+          cur.winnerId = winnerId;
+          if (winnerId && cur.players?.[winnerId]) {
+            cur.players[winnerId].score = (Number(cur.players[winnerId].score) || 0) + 10;
+          }
+          return cur;
+        })
+        .finally(() => {
+          this.timeoutTxInFlight = false;
+        });
+    }
+  }
+
+  async handlePvpSubmit() {
+    if (!this.isActive || this.mode !== 'pvp' || this.submittingPvp) return;
+    const myId = this.rt.playerId;
+    if (this.currentTurnPlayerId !== myId) return;
+
+    const raw = this.validateWordInput();
+    if (!raw) return;
+
+    this.submittingPvp = true;
+    this.setFeedback('');
+    const meaning = this.vocabMap.get(raw) || '';
+    const points = raw.length;
+
+    try {
+      const res = await this.rt.transactionPath(`matches/word-chain/${this.matchId}`, (cur) => {
+        if (cur === null) return null;
+        if (cur.status !== 'playing' || cur.turn !== myId) return undefined;
+
+        const used = toArray(cur.usedWords).map((w) => String(w).toLowerCase());
+        if (used.includes(raw) || raw[0] !== String(cur.requiredLetter).toLowerCase()) {
+          return undefined;
+        }
+
+        const pIds = Object.keys(cur.players || {});
+        const nextTurnId = pIds.find((id) => id !== myId) || this.opponentId;
+        const now = this.rt.getServerNow();
+
+        cur.usedWords = [...used, raw];
+        cur.currentWord = raw;
+        cur.currentMeaning = meaning;
+        cur.requiredLetter = raw[raw.length - 1];
+
+        const myStats = cur.players[myId] || {
+          id: myId,
+          name: this.playerProfile.name,
+          color: this.playerProfile.color,
+          icon: this.playerProfile.icon,
+          score: 0,
+          wordsCount: 0,
+          longestWord: '',
+          connected: true,
+        };
+        myStats.score = (Number(myStats.score) || 0) + points;
+        myStats.wordsCount = (Number(myStats.wordsCount) || 0) + 1;
+        if (raw.length > (myStats.longestWord || '').length) {
+          myStats.longestWord = raw;
+        }
+        cur.players[myId] = myStats;
+
+        const hist = toArray(cur.history);
+        hist.push({
+          type: 'move',
+          playerId: myId,
+          playerName: this.playerProfile.name,
+          word: raw,
+          meaning,
+          points,
+          ts: now,
+        });
+        cur.history = hist;
+        cur.turn = nextTurnId;
+        cur.turnDeadline = now + TURN_DURATION_MS;
+        return cur;
+      });
+
+      if (res.committed && this.onScoreEarned) {
+        this.onScoreEarned(points, 1);
+      }
+    } finally {
+      this.submittingPvp = false;
+    }
+  }
+
+  async claimOpponentDisconnectWin() {
+    if (!this.matchId || this.timeoutTxInFlight) return;
+    const myId = this.rt.playerId;
+    this.timeoutTxInFlight = true;
+    try {
+      await this.rt.transactionPath(`matches/word-chain/${this.matchId}`, (cur) => {
+        if (cur === null) return null;
+        if (cur.status !== 'playing') return undefined;
+        const pIds = Object.keys(cur.players || {});
+        const oppId = pIds.find((id) => id !== myId);
+        if (!oppId || cur.players[oppId]?.connected !== false) return undefined;
+
+        cur.status = 'finished';
+        cur.endReason = 'disconnect';
+        cur.loserId = oppId;
+        cur.winnerId = myId;
+        if (cur.players[myId]) {
+          cur.players[myId].score = (Number(cur.players[myId].score) || 0) + 10;
+        }
+        return cur;
+      });
+    } finally {
+      this.timeoutTxInFlight = false;
+    }
+  }
+
+  async forfeitOnlineMatch() {
+    if (!this.matchId) return;
+    const myId = this.rt.playerId;
+    await this.rt.transactionPath(`matches/word-chain/${this.matchId}`, (cur) => {
+      if (cur === null) return null;
+      if (cur.status !== 'playing') return undefined;
+      const pIds = Object.keys(cur.players || {});
+      const winnerId = pIds.find((id) => id !== myId) || null;
+      cur.status = 'finished';
+      cur.endReason = 'forfeit';
+      cur.loserId = myId;
+      cur.winnerId = winnerId;
+      if (winnerId && cur.players?.[winnerId]) {
+        cur.players[winnerId].score = (Number(cur.players[winnerId].score) || 0) + 10;
+      }
+      return cur;
+    });
+  }
+
+  // ==========================================================================
+  // SHARED UI & VALIDATION HELPERS
+  // ==========================================================================
+
+  validateWordInput() {
+    const raw = this.els.input.value.trim().toLowerCase();
+    if (!raw) {
+      this.setFeedback(`Hãy nhập một từ bắt đầu bằng chữ "${this.requiredLetter.toUpperCase()}"!`);
+      return null;
+    }
+
+    if (!/^[a-z]{2,24}$/.test(raw)) {
+      this.setFeedback('Chỉ nhập 1 từ tiếng Anh hợp lệ (từ 2 chữ cái trở lên, không dấu cách).');
+      return null;
+    }
+
+    if (raw[0] !== this.requiredLetter) {
+      this.setFeedback(
+        `Chữ cái đầu phải là "${this.requiredLetter.toUpperCase()}" (trùng chữ cuối của "${this.currentWord.toUpperCase()}")!`
+      );
+      return null;
+    }
+
+    if (this.usedWords.has(raw)) {
+      this.setFeedback(`Từ "${raw.toUpperCase()}" đã được dùng rồi, hãy chọn từ khác!`);
+      return null;
+    }
+
+    return raw;
+  }
+
+  showHint() {
+    if (!this.isActive || this.turn !== 'player') return;
+    const match = this.botPool.find(
+      (item) => item.word[0] === this.requiredLetter && !this.usedWords.has(item.word)
+    );
+
+    if (match) {
+      this.setFeedback(
+        `💡 Gợi ý: "${match.meaning}" (${match.word.length} chữ cái, bắt đầu bằng ${match.word[0].toUpperCase()}...)`,
+        true
+      );
+    } else {
+      this.setFeedback(
+        `💡 Hãy thử nghĩ một từ tiếng Anh bất kỳ bắt đầu bằng "${this.requiredLetter.toUpperCase()}"!`,
+        true
+      );
+    }
+    this.els.input.focus();
+  }
+
+  stop() {
+    this.isActive = false;
+    this.clearTimers();
+    if (this.matchUnsubscribe) {
+      this.matchUnsubscribe();
+      this.matchUnsubscribe = null;
+    }
+    if (this.rt && this.matchId) {
+      this.rt.clearMatchPresence();
+    }
+    this.matchId = null;
+  }
+
+  clearTimers() {
+    if (this.timerInterval) {
+      clearInterval(this.timerInterval);
+      this.timerInterval = null;
+    }
+    if (this.botTimeout) {
+      clearTimeout(this.botTimeout);
+      this.botTimeout = null;
+    }
+  }
+
+  updateTimerUI() {
+    const ratio = Math.max(0, Math.min(1, this.timeLeft / TURN_DURATION_SEC));
+    this.els.timerFill.style.width = `${(ratio * 100).toFixed(1)}%`;
+    this.els.timerText.textContent = `${Math.ceil(this.timeLeft)}s`;
+
+    this.els.timerFill.classList.remove('wc-timer-fill--warn', 'wc-timer-fill--danger');
+    if (this.timeLeft <= 3) {
+      this.els.timerFill.classList.add('wc-timer-fill--danger');
+    } else if (this.timeLeft <= 5.5) {
+      this.els.timerFill.classList.add('wc-timer-fill--warn');
+    }
+  }
+
+  renderGameoverModal({ emoji, title, subtitle, score, wordsCount, longestWord }) {
     this.els.gameoverEmoji.textContent = emoji;
     this.els.gameoverTitle.textContent = title;
     this.els.gameoverSubtitle.textContent = subtitle;
 
     this.els.gameoverStats.innerHTML = `
       <div class="lb-stat">
-        <div class="lb-stat__value">+${this.playerScore} đ</div>
+        <div class="lb-stat__value">+${score} đ</div>
         <div class="lb-stat__label">Điểm trận này</div>
       </div>
       <div class="lb-stat">
-        <div class="lb-stat__value">${this.playerWordsCount}</div>
+        <div class="lb-stat__value">${wordsCount}</div>
         <div class="lb-stat__label">Từ đã nối</div>
       </div>
       <div class="lb-stat">
-        <div class="lb-stat__value">${this.longestPlayerWord ? this.longestPlayerWord.toUpperCase() : '—'}</div>
+        <div class="lb-stat__value">${longestWord ? longestWord.toUpperCase() : '—'}</div>
         <div class="lb-stat__label">Từ dài nhất</div>
       </div>
     `;
@@ -438,11 +864,13 @@ export class WordChainGame {
     const tail = upper.slice(-1);
 
     this.els.currentWord.innerHTML = `${head}<span class="last-char">${tail}</span>`;
-    this.els.currentMeaning.textContent = meaning ? `Nghĩa tiếng Việt: ${meaning}` : 'Từ tiếng Anh hợp lệ';
+    this.els.currentMeaning.textContent = meaning
+      ? `Nghĩa tiếng Việt: ${meaning}`
+      : 'Từ tiếng Anh hợp lệ';
     this.els.requiredLetter.textContent = tail;
   }
 
-  appendHistory(type, wordOrText, meaning = '', points = 0) {
+  appendHistory(type, wordOrText, meaning = '', points = 0, authorName = '') {
     const row = document.createElement('div');
     row.className = `wc-msg wc-msg--${type}`;
 
@@ -459,6 +887,11 @@ export class WordChainGame {
         const meanSpan = document.createElement('span');
         meanSpan.className = 'wc-msg__meaning';
         meanSpan.textContent = `(${meaning})`;
+        left.appendChild(meanSpan);
+      } else if (authorName && this.mode === 'pvp') {
+        const meanSpan = document.createElement('span');
+        meanSpan.className = 'wc-msg__meaning';
+        meanSpan.textContent = `· ${authorName}`;
         left.appendChild(meanSpan);
       }
 

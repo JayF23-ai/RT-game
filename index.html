@@ -80,17 +80,23 @@
 
       <!-- Top HUD -->
       <header class="lobby-hud">
-        <div class="hud-player" id="hud-player-pill">
-          <span id="hud-avatar" class="mini-avatar" aria-hidden="true">🦊</span>
-          <div class="hud-player__meta">
-            <span id="hud-nickname" class="hud-player__name">Người chơi</span>
-            <span id="hud-score" class="hud-player__score">0 điểm</span>
+        <div class="hud-left">
+          <div class="hud-player" id="hud-player-pill">
+            <span id="hud-avatar" class="mini-avatar" aria-hidden="true">🦊</span>
+            <div class="hud-player__meta">
+              <span id="hud-nickname" class="hud-player__name">Người chơi</span>
+              <span id="hud-score" class="hud-player__score">0 điểm</span>
+            </div>
+          </div>
+          <div class="hud-online-pill" id="hud-online-pill">
+            <span id="hud-online-dot" class="online-dot"></span>
+            <span id="hud-online-text">1 người trong sảnh</span>
           </div>
         </div>
 
         <div class="hud-actions">
           <button type="button" id="hud-leaderboard-btn" class="btn btn--surface btn--sm">
-            🏆 <span>Bảng Xếp Hạng</span>
+            🏆 <span class="hide-xs">Bảng Xếp Hạng</span>
           </button>
           <button type="button" id="hud-edit-profile-btn" class="btn btn--surface btn--sm" title="Đổi nhân vật">
             ⚙️ <span class="hide-xs">Đổi hồ sơ</span>
@@ -113,9 +119,42 @@
               <div id="zone-action-desc" class="zone-action-card__desc">Đấu Nối từ tiếng Anh với Bot</div>
             </div>
           </div>
-          <button type="button" id="zone-action-btn" class="btn btn--primary">
-            Vào chơi Nối từ
-          </button>
+          <div class="zone-action-card__actions">
+            <button type="button" id="zone-secondary-btn" class="btn btn--surface" hidden>
+              Chơi với Bot
+            </button>
+            <button type="button" id="zone-action-btn" class="btn btn--primary">
+              Chơi với Bot
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Solo Matchmaking Challenge Modal -->
+      <div id="solo-challenge-modal" class="modal-backdrop" hidden>
+        <div class="modal-card solo-modal-card" role="dialog" aria-modal="true" aria-labelledby="solo-challenge-title">
+          <div class="modal-card__emoji" aria-hidden="true">⚔️</div>
+          <h3 id="solo-challenge-title" class="modal-card__title">Thách đấu Solo: A vs B</h3>
+          <div class="solo-vs-row">
+            <div class="solo-fighter" id="solo-fighter-a">
+              <span id="solo-avatar-a" class="solo-avatar" aria-hidden="true">🦊</span>
+              <span id="solo-name-a" class="solo-fighter__name">Người chơi A</span>
+              <span id="solo-ready-a" class="solo-fighter__status">Đang chờ...</span>
+            </div>
+            <div class="solo-vs-badge" aria-hidden="true">VS</div>
+            <div class="solo-fighter" id="solo-fighter-b">
+              <span id="solo-avatar-b" class="solo-avatar" aria-hidden="true">🐼</span>
+              <span id="solo-name-b" class="solo-fighter__name">Người chơi B</span>
+              <span id="solo-ready-b" class="solo-fighter__status">Đang chờ...</span>
+            </div>
+          </div>
+          <p id="solo-challenge-status" class="modal-card__subtitle">
+            Cả 2 cùng bấm Đồng ý để bắt đầu ván Nối từ thời gian thực (12 giây/lượt).
+          </p>
+          <div class="modal-card__actions">
+            <button type="button" id="solo-accept-btn" class="btn btn--primary">Đồng ý</button>
+            <button type="button" id="solo-cancel-btn" class="btn btn--surface">Hủy</button>
+          </div>
         </div>
       </div>
     </section>
@@ -148,7 +187,7 @@
             ← Quay lại Sảnh Chờ
           </button>
           <div class="game-header__title">
-            <h2>🔤 Nối từ (Word Chain)</h2>
+            <h2>🔤 Nối từ <span id="wc-mode-badge" class="wc-mode-badge">Đấu với Bot</span></h2>
           </div>
           <button type="button" id="wc-restart-top-btn" class="btn btn--ghost btn--sm">
             Chơi mới

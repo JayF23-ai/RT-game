@@ -1,75 +1,124 @@
-// Overall Leaderboard module with localStorage persistence
+// Real-time Overall Leaderboard synced with Firebase Realtime Database (`leaderboard`)
 
-const STORAGE_KEY = 'vocabhub_leaderboard_v1';
-
-const DEFAULT_MEMBERS = [
-  { id: 'bot-thaovy', name: 'Thảo Vy', color: '#D97706', icon: '🦉', score: 68, wordsPlayed: 11, isPlayer: false },
-  { id: 'bot-minhanh', name: 'Minh Anh', color: '#E05A47', icon: '🐱', score: 52, wordsPlayed: 9, isPlayer: false },
-  { id: 'bot-baonam', name: 'Bảo Nam', color: '#2563EB', icon: '🐼', score: 34, wordsPlayed: 6, isPlayer: false },
-  { id: 'member-giahuy', name: 'Gia Huy', color: '#7C3AED', icon: '🚀', score: 21, wordsPlayed: 4, isPlayer: false },
-  { id: 'member-khanhlinh', name: 'Khánh Linh', color: '#0D9488', icon: '🐸', score: 12, wordsPlayed: 2, isPlayer: false },
-];
+import { nicknameToKey } from './firebase-client.js';
 
 export class LeaderboardStore {
-  constructor() {
-    this.entries = this.load();
+  constructor(realtimeService, { onUpdate } = {}) {
+    this.rt = realtimeService;
+    this.onUpdate = onUpdate;
+    this.entries = [];
+    this.activeNicknameKey = '';
+    this.unsubscribe = null;
   }
 
-  load() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed;
-        }
+  startListening() {
+    if (this.unsubscribe) return;
+    this.unsubscribe = this.rt.subscribePath('leaderboard', (data) => {
+      if (data && typeof data === 'object') {
+        this.entries = Object.entries(data)
+          .filter(([, val]) => val && typeof val === 'object' && val.name)
+          .map(([key, val]) => ({
+            key: val.key || key,
+            name: String(val.name),
+            color: val.color || '#2F855A',
+            icon: val.icon || '🦊',
+            score: Number(val.score) || 0,
+            wordsPlayed: Number(val.wordsPlayed) || 0,
+            updatedAt: Number(val.updatedAt) || 0,
+          }));
+      } else {
+        this.entries = [];
       }
-    } catch {
-      // Ignore storage errors and use default seed
-    }
-    return DEFAULT_MEMBERS.map((m) => ({ ...m }));
+
+      if (this.onUpdate) {
+        this.onUpdate(this.entries);
+      }
+    });
   }
 
-  save() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.entries));
-    } catch {
-      // Ignore storage quota errors
+  stopListening() {
+    if (this.unsubscribe) {
+      this.unsubscribe();
+      this.unsubscribe = null;
     }
   }
 
-  ensurePlayer(profile) {
-    let playerEntry = this.entries.find((e) => e.isPlayer);
-    if (!playerEntry) {
-      playerEntry = {
-        id: 'local-player',
+  setActiveProfile(profile) {
+    this.activeNicknameKey = nicknameToKey(profile?.name || '');
+  }
+
+  async ensurePlayer(profile) {
+    const key = nicknameToKey(profile?.name || '');
+    if (!key) return null;
+    this.activeNicknameKey = key;
+
+    const now = this.rt.getServerNow();
+    const res = await this.rt.transactionPath(`leaderboard/${key}`, (cur) => {
+      if (cur === null) {
+        return {
+          key,
+          name: profile.name,
+          color: profile.color,
+          icon: profile.icon,
+          score: 0,
+          wordsPlayed: 0,
+          updatedAt: now,
+        };
+      }
+      return {
+        ...cur,
+        key,
         name: profile.name,
         color: profile.color,
         icon: profile.icon,
-        score: 0,
-        wordsPlayed: 0,
-        isPlayer: true,
+        score: Number(cur.score) || 0,
+        wordsPlayed: Number(cur.wordsPlayed) || 0,
+        updatedAt: now,
       };
-      this.entries.push(playerEntry);
-    } else {
-      playerEntry.name = profile.name;
-      playerEntry.color = profile.color;
-      playerEntry.icon = profile.icon;
-    }
-    this.save();
-    return playerEntry;
+    });
+
+    return res.value;
   }
 
-  addPlayerPoints(profile, pointsDelta, wordsDelta = 0) {
-    const entry = this.ensurePlayer(profile);
-    entry.score += Math.max(0, pointsDelta);
-    entry.wordsPlayed += Math.max(0, wordsDelta);
-    this.save();
-    return entry;
+  async addPlayerPoints(profile, pointsDelta, wordsDelta = 0) {
+    const key = nicknameToKey(profile?.name || '');
+    if (!key) return null;
+    this.activeNicknameKey = key;
+
+    const safePoints = Math.max(0, Number(pointsDelta) || 0);
+    const safeWords = Math.max(0, Number(wordsDelta) || 0);
+    const now = this.rt.getServerNow();
+
+    const res = await this.rt.transactionPath(`leaderboard/${key}`, (cur) => {
+      if (cur === null) {
+        return {
+          key,
+          name: profile.name,
+          color: profile.color,
+          icon: profile.icon,
+          score: safePoints,
+          wordsPlayed: safeWords,
+          updatedAt: now,
+        };
+      }
+      return {
+        ...cur,
+        key,
+        name: profile.name,
+        color: profile.color,
+        icon: profile.icon,
+        score: (Number(cur.score) || 0) + safePoints,
+        wordsPlayed: (Number(cur.wordsPlayed) || 0) + safeWords,
+        updatedAt: now,
+      };
+    });
+
+    return res.value;
   }
 
   getPlayerEntry() {
-    return this.entries.find((e) => e.isPlayer) || null;
+    if (!this.activeNicknameKey) return null;
+    return this.entries.find((e) => e.key === this.activeNicknameKey) || null;
   }
 
   getPlayerScore() {
@@ -80,13 +129,14 @@ export class LeaderboardStore {
   getSortedEntries() {
     return [...this.entries].sort((a, b) => {
       if (b.score !== a.score) return b.score - a.score;
-      return b.wordsPlayed - a.wordsPlayed;
+      if (b.wordsPlayed !== a.wordsPlayed) return b.wordsPlayed - a.wordsPlayed;
+      return a.name.localeCompare(b.name, 'vi');
     });
   }
 
   render(listEl, summaryEl) {
     const sorted = this.getSortedEntries();
-    const myIndex = sorted.findIndex((e) => e.isPlayer);
+    const myIndex = sorted.findIndex((e) => e.key === this.activeNicknameKey);
     const myEntry = myIndex >= 0 ? sorted[myIndex] : null;
 
     if (summaryEl) {
@@ -113,9 +163,18 @@ export class LeaderboardStore {
     if (!listEl) return;
     listEl.innerHTML = '';
 
+    if (sorted.length === 0) {
+      const emptyLi = document.createElement('li');
+      emptyLi.className = 'lb-row';
+      emptyLi.textContent = 'Chưa có dữ liệu xếp hạng. Hãy chơi một ván Nối từ để ghi điểm đầu tiên!';
+      listEl.appendChild(emptyLi);
+      return;
+    }
+
     sorted.forEach((member, idx) => {
+      const isMe = member.key === this.activeNicknameKey;
       const li = document.createElement('li');
-      li.className = `lb-row${member.isPlayer ? ' lb-row--me' : ''}`;
+      li.className = `lb-row${isMe ? ' lb-row--me' : ''}`;
 
       const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
 
@@ -135,7 +194,7 @@ export class LeaderboardStore {
       nameRow.className = 'lb-name';
       nameRow.textContent = member.name;
 
-      if (member.isPlayer) {
+      if (isMe) {
         const badge = document.createElement('span');
         badge.className = 'lb-badge';
         badge.textContent = 'Bạn';
