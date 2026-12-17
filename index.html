@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="description" content="VocabHub — Web app Game Hub học từ vựng Tiếng Anh theo nhóm với sảnh chờ 2D và mini-game Nối từ." />
+  <title>VocabHub — Game Hub Học Từ Vựng Tiếng Anh</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%232F855A'/><text x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='800' font-size='28'>VH</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- ========== 1. ENTRY SCREEN ========== -->
+    <section id="screen-entry" class="screen screen--active" aria-label="Màn hình vào sảnh">
+      <div class="entry-shell">
+        <header class="entry-header">
+          <div class="brand-mark" aria-hidden="true">VH</div>
+          <div>
+            <h1 class="brand-title">VocabHub</h1>
+            <p class="brand-subtitle">Sảnh học từ vựng Tiếng Anh theo nhóm</p>
+          </div>
+        </header>
+
+        <div class="entry-card">
+          <div class="avatar-stage">
+            <div id="avatar-preview" class="avatar-preview" style="--avatar-bg: #2F855A;">
+              <span id="avatar-preview-icon" class="avatar-preview__icon" aria-hidden="true">🦊</span>
+            </div>
+            <div id="avatar-preview-name" class="avatar-preview__tag">Người chơi</div>
+          </div>
+
+          <form id="entry-form" class="entry-form" novalidate>
+            <div class="field">
+              <label for="nickname-input" class="field__label">Nickname của bạn</label>
+              <div class="input-row">
+                <input
+                  id="nickname-input"
+                  name="nickname"
+                  type="text"
+                  maxlength="16"
+                  autocomplete="off"
+                  placeholder="Ví dụ: Minh Khoa, Linh..."
+                  required
+                />
+                <button type="button" id="random-name-btn" class="btn btn--ghost btn--icon" title="Gợi ý tên ngẫu nhiên" aria-label="Gợi ý tên ngẫu nhiên">
+                  🎲
+                </button>
+              </div>
+              <p id="nickname-error" class="field__error" role="alert" hidden></p>
+            </div>
+
+            <div class="field">
+              <span class="field__label">Chọn màu nhân vật</span>
+              <div id="color-picker" class="picker-grid picker-grid--colors" role="radiogroup" aria-label="Màu nhân vật"></div>
+            </div>
+
+            <div class="field">
+              <span class="field__label">Chọn biểu tượng avatar</span>
+              <div id="icon-picker" class="picker-grid picker-grid--icons" role="radiogroup" aria-label="Biểu tượng avatar"></div>
+            </div>
+
+            <button type="submit" id="enter-lobby-btn" class="btn btn--primary btn--lg btn--full">
+              Vào Sảnh Chờ
+            </button>
+          </form>
+        </div>
+
+        <p class="entry-footnote">
+          Chơi mượt trên điện thoại và máy tính · Di chuyển bằng phím mũi tên, WASD hoặc chạm vào bản đồ
+        </p>
+      </div>
+    </section>
+
+    <!-- ========== 2. 2D LOBBY SCREEN ========== -->
+    <section id="screen-lobby" class="screen" aria-label="Sảnh chờ 2D" hidden>
+      <canvas id="lobby-canvas" aria-label="Bản đồ sảnh chờ 2D"></canvas>
+
+      <!-- Top HUD -->
+      <header class="lobby-hud">
+        <div class="hud-player" id="hud-player-pill">
+          <span id="hud-avatar" class="mini-avatar" aria-hidden="true">🦊</span>
+          <div class="hud-player__meta">
+            <span id="hud-nickname" class="hud-player__name">Người chơi</span>
+            <span id="hud-score" class="hud-player__score">0 điểm</span>
+          </div>
+        </div>
+
+        <div class="hud-actions">
+          <button type="button" id="hud-leaderboard-btn" class="btn btn--surface btn--sm">
+            🏆 <span>Bảng Xếp Hạng</span>
+          </button>
+          <button type="button" id="hud-edit-profile-btn" class="btn btn--surface btn--sm" title="Đổi nhân vật">
+            ⚙️ <span class="hide-xs">Đổi hồ sơ</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Subtle control hint -->
+      <div id="lobby-hint" class="lobby-hint" aria-live="polite">
+        Dùng phím mũi tên / WASD hoặc click / chạm lên bản đồ để di chuyển
+      </div>
+
+      <!-- Floating Zone Action Button (appears when player steps into a glowing zone ring) -->
+      <div id="zone-action-bar" class="zone-action-bar" hidden>
+        <div class="zone-action-card">
+          <div class="zone-action-card__info">
+            <span id="zone-action-icon" class="zone-action-card__icon" aria-hidden="true">🔤</span>
+            <div>
+              <div id="zone-action-title" class="zone-action-card__title">Bàn Nối từ</div>
+              <div id="zone-action-desc" class="zone-action-card__desc">Đấu Nối từ tiếng Anh với Bot</div>
+            </div>
+          </div>
+          <button type="button" id="zone-action-btn" class="btn btn--primary">
+            Vào chơi Nối từ
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 3. LEADERBOARD SCREEN ========== -->
+    <section id="screen-leaderboard" class="screen" aria-label="Bảng Xếp Hạng Tổng" hidden>
+      <div class="panel-shell">
+        <header class="panel-header">
+          <button type="button" id="leaderboard-back-btn" class="btn btn--surface btn--sm">
+            ← Quay lại Sảnh Chờ
+          </button>
+          <h2 class="panel-title">🏆 Bảng Xếp Hạng Tổng</h2>
+          <div class="panel-header__spacer"></div>
+        </header>
+
+        <div class="panel-card">
+          <div id="leaderboard-summary" class="lb-summary"></div>
+          <div class="lb-table-wrap">
+            <ul id="leaderboard-list" class="lb-list" aria-label="Danh sách xếp hạng"></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 4. WORD CHAIN MINI-GAME SCREEN ========== -->
+    <section id="screen-word-chain" class="screen" aria-label="Trò chơi Nối từ" hidden>
+      <div class="game-shell">
+        <header class="game-header">
+          <button type="button" id="wc-back-btn" class="btn btn--surface btn--sm">
+            ← Quay lại Sảnh Chờ
+          </button>
+          <div class="game-header__title">
+            <h2>🔤 Nối từ (Word Chain)</h2>
+          </div>
+          <button type="button" id="wc-restart-top-btn" class="btn btn--ghost btn--sm">
+            Chơi mới
+          </button>
+        </header>
+
+        <!-- Scoreboard & Turn Timer -->
+        <div class="wc-status-bar">
+          <div class="wc-fighter wc-fighter--player" id="wc-player-card">
+            <span id="wc-player-avatar" class="mini-avatar" aria-hidden="true">🦊</span>
+            <div class="wc-fighter__meta">
+              <span id="wc-player-name" class="wc-fighter__name">Bạn</span>
+              <span id="wc-player-score" class="wc-fighter__score">0 đ</span>
+            </div>
+          </div>
+
+          <div class="wc-timer-box">
+            <div id="wc-turn-label" class="wc-turn-label">Lượt của bạn</div>
+            <div class="wc-timer-track" role="progressbar" aria-valuemin="0" aria-valuemax="12" aria-valuenow="12">
+              <div id="wc-timer-fill" class="wc-timer-fill"></div>
+            </div>
+            <div id="wc-timer-text" class="wc-timer-text">12s</div>
+          </div>
+
+          <div class="wc-fighter wc-fighter--bot" id="wc-bot-card">
+            <div class="wc-fighter__meta wc-fighter__meta--right">
+              <span id="wc-bot-name" class="wc-fighter__name">Bot Leo</span>
+              <span id="wc-bot-score" class="wc-fighter__score">0 đ</span>
+            </div>
+            <span id="wc-bot-avatar" class="mini-avatar" style="--avatar-bg: #2563EB;" aria-hidden="true">🦉</span>
+          </div>
+        </div>
+
+        <!-- Current Word Spotlight -->
+        <div class="wc-spotlight">
+          <div class="wc-spotlight__label">Từ hiện tại</div>
+          <div id="wc-current-word" class="wc-current-word">—</div>
+          <div id="wc-current-meaning" class="wc-current-meaning">Bắt đầu bằng một từ tiếng Anh bất kỳ</div>
+          <div id="wc-next-letter-badge" class="wc-next-letter">
+            Chữ cái tiếp theo: <strong id="wc-required-letter">?</strong>
+          </div>
+        </div>
+
+        <!-- Word Chain History -->
+        <div id="wc-history" class="wc-history" aria-live="polite" aria-label="Lịch sử nối từ"></div>
+
+        <!-- Player Input Bar -->
+        <form id="wc-form" class="wc-input-area" autocomplete="off">
+          <p id="wc-feedback" class="wc-feedback" role="alert" aria-live="assertive"></p>
+          <div class="wc-input-row">
+            <input
+              id="wc-word-input"
+              type="text"
+              inputmode="text"
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
+              placeholder="Nhập từ tiếng Anh..."
+              maxlength="24"
+            />
+            <button type="button" id="wc-hint-btn" class="btn btn--surface" title="Gợi ý một từ trong kho từ vựng">
+              💡 Gợi ý
+            </button>
+            <button type="submit" id="wc-submit-btn" class="btn btn--primary">
+              Gửi
+            </button>
+          </div>
+        </form>
+
+        <!-- End-of-game Overlay -->
+        <div id="wc-gameover" class="modal-backdrop" hidden>
+          <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="wc-gameover-title">
+            <div id="wc-gameover-emoji" class="modal-card__emoji" aria-hidden="true">🎉</div>
+            <h3 id="wc-gameover-title" class="modal-card__title">Hết giờ!</h3>
+            <p id="wc-gameover-subtitle" class="modal-card__subtitle"></p>
+            <div id="wc-gameover-stats" class="modal-stats"></div>
+            <p class="modal-card__saved">✅ Điểm đã được tự động lưu vào Bảng Xếp Hạng Tổng.</p>
+            <div class="modal-card__actions">
+              <button type="button" id="wc-play-again-btn" class="btn btn--primary">Chơi lại</button>
+              <button type="button" id="wc-gameover-lobby-btn" class="btn btn--surface">Quay lại Sảnh Chờ</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
