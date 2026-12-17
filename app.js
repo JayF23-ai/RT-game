@@ -1,4 +1,4 @@
-import { Lobby2D } from './lobby.js';
+import { Lobby2D, computePlayerStatus } from './lobby.js';
 import { LeaderboardStore } from './leaderboard.js';
 import { WordChainGame } from './games/word-chain.js';
 import { RealtimeService } from './firebase-client.js';
@@ -100,6 +100,13 @@ class VocabHubApp {
       zoneActionBtn: document.getElementById('zone-action-btn'),
       zoneSecondaryBtn: document.getElementById('zone-secondary-btn'),
 
+      quickChatToggle: document.getElementById('quick-chat-toggle'),
+      quickChatPanel: document.getElementById('quick-chat-panel'),
+      quickChatClose: document.getElementById('quick-chat-close'),
+      quickChatPresets: document.getElementById('quick-chat-presets'),
+      quickChatForm: document.getElementById('quick-chat-form'),
+      quickChatInput: document.getElementById('quick-chat-input'),
+
       soloModal: document.getElementById('solo-challenge-modal'),
       soloTitle: document.getElementById('solo-challenge-title'),
       soloAvatarA: document.getElementById('solo-avatar-a'),
@@ -142,7 +149,9 @@ class VocabHubApp {
       onExit: () => {
         this.launchingMatchId = null;
         if (this.hasEnteredLobby) {
-          this.rt.joinOrUpdateLobby({ inMatch: null }, false);
+          const snap = this.lobby.getPlayerSnapshot();
+          const nextStatus = computePlayerStatus({ zone: snap.zone, inMatch: null });
+          this.rt.joinOrUpdateLobby({ inMatch: null, status: nextStatus }, false);
         }
         this.navigateTo('lobby');
       },
@@ -153,6 +162,7 @@ class VocabHubApp {
     this.setupEntryUI();
     this.bindNavigationEvents();
     this.bindSoloChallengeEvents();
+    this.bindQuickChatEvents();
 
     const [, vocabLoaded] = await Promise.all([this.rt.init(), this.loadVocabData()]);
     void vocabLoaded;
@@ -350,6 +360,58 @@ class VocabHubApp {
     });
   }
 
+  bindQuickChatEvents() {
+    this.els.quickChatToggle.addEventListener('click', () => {
+      const isOpen = !this.els.quickChatPanel.hidden;
+      this.setQuickChatOpen(!isOpen);
+    });
+
+    this.els.quickChatClose.addEventListener('click', () => {
+      this.setQuickChatOpen(false);
+    });
+
+    this.els.quickChatPresets.addEventListener('click', (e) => {
+      const btn = e.target.closest('.quick-chat__chip');
+      if (!btn) return;
+      const phrase = btn.dataset.phrase || btn.textContent;
+      this.sendQuickChat(phrase);
+    });
+
+    this.els.quickChatForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const text = this.els.quickChatInput.value.trim();
+      if (!text) return;
+      this.sendQuickChat(text);
+      this.els.quickChatInput.value = '';
+    });
+  }
+
+  setQuickChatOpen(open) {
+    this.els.quickChatPanel.hidden = !open;
+    this.els.quickChatToggle.setAttribute('aria-expanded', String(open));
+    if (open) {
+      setTimeout(() => this.els.quickChatInput.focus(), 30);
+    }
+  }
+
+  sendQuickChat(rawText) {
+    const text = String(rawText || '').trim().slice(0, 30);
+    if (!text) return;
+
+    this.lobby.showLocalChatBubble(text);
+    this.setQuickChatOpen(false);
+
+    if (this.hasEnteredLobby) {
+      this.rt.joinOrUpdateLobby(
+        {
+          chatText: text,
+          chatAt: this.rt.getServerNow(),
+        },
+        false
+      );
+    }
+  }
+
   // ==========================================================================
   // SHARED 2D LOBBY PRESENCE (`lobby/players`)
   // ==========================================================================
@@ -367,6 +429,7 @@ class VocabHubApp {
         x: snap.x,
         y: snap.y,
         zone: snap.zone,
+        status: snap.status,
         zoneEnteredAt: this.myZoneEnteredAt,
         inMatch: null,
       },
@@ -376,7 +439,7 @@ class VocabHubApp {
     if (!this.lobbyUnsubscribe) {
       this.lobbyUnsubscribe = this.rt.subscribePath('lobby/players', (playersMap) => {
         this.lobbyPlayers = playersMap && typeof playersMap === 'object' ? playersMap : {};
-        this.lobby.setRemotePlayers(this.lobbyPlayers, this.rt.playerId);
+        this.lobby.setRemotePlayers(this.lobbyPlayers, this.rt.playerId, this.rt.getServerNow());
         this.updateOnlineIndicator();
         this.refreshZoneActionBar();
         this.evaluateWordChainMatchmaking();
@@ -387,7 +450,7 @@ class VocabHubApp {
     this.navigateTo('lobby');
   }
 
-  handleLocalPlayerSync({ x, y, zone, zoneChanged }) {
+  handleLocalPlayerSync({ x, y, zone, status, zoneChanged }) {
     if (!this.hasEnteredLobby) return;
     const payload = {
       name: this.profile.name,
@@ -396,6 +459,7 @@ class VocabHubApp {
       x,
       y,
       zone,
+      status: status || computePlayerStatus({ zone, inMatch: null }),
     };
     if (zoneChanged) {
       this.myZoneEnteredAt = zone === 'word-chain' ? this.rt.getServerNow() : 0;
@@ -502,6 +566,7 @@ class VocabHubApp {
     const zone = this.activeZone;
     if (!zone) {
       this.els.zoneActionBar.hidden = true;
+      this.screens.lobby.classList.remove('lobby--zone-open');
       this.els.lobbyHint.style.opacity = '1';
       return;
     }
@@ -528,6 +593,7 @@ class VocabHubApp {
     }
 
     this.els.zoneActionBar.hidden = false;
+    this.screens.lobby.classList.add('lobby--zone-open');
     this.els.lobbyHint.style.opacity = '0';
   }
 
@@ -550,7 +616,7 @@ class VocabHubApp {
     this.cancelPendingChallengeIfAny();
     this.closeChallengeSubscription();
     if (this.hasEnteredLobby) {
-      this.rt.joinOrUpdateLobby({ inMatch: 'bot' }, false);
+      this.rt.joinOrUpdateLobby({ inMatch: 'bot', status: 'playing' }, false);
     }
     this.navigateTo('wordChain', { mode: 'bot' });
   }
@@ -832,7 +898,7 @@ class VocabHubApp {
       matchId,
     });
 
-    await this.rt.joinOrUpdateLobby({ inMatch: matchId }, false);
+    await this.rt.joinOrUpdateLobby({ inMatch: matchId, status: 'playing' }, false);
     this.closeChallengeSubscription();
 
     const opponentProfile = p1.id === this.rt.playerId ? p2 : p1;
@@ -851,6 +917,7 @@ class VocabHubApp {
     if (this.currentScreen === 'lobby' && screenName !== 'lobby') {
       this.lobby.stop();
       this.els.soloModal.hidden = true;
+      this.setQuickChatOpen(false);
     }
     if (this.currentScreen === 'wordChain' && screenName !== 'wordChain') {
       this.wordChain.stop();

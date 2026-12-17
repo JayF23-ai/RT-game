@@ -130,6 +130,44 @@
         </div>
       </div>
 
+      <!-- Quick Chat Floating Widget -->
+      <div id="quick-chat-widget" class="quick-chat" aria-label="Chat nhanh">
+        <div id="quick-chat-panel" class="quick-chat__panel" hidden>
+          <div class="quick-chat__header">
+            <span class="quick-chat__title">💬 Chat nhanh</span>
+            <button type="button" id="quick-chat-close" class="quick-chat__close" aria-label="Đóng chat nhanh">✕</button>
+          </div>
+          <div class="quick-chat__presets" id="quick-chat-presets">
+            <button type="button" class="quick-chat__chip" data-phrase="Chào cả nhà!">Chào cả nhà!</button>
+            <button type="button" class="quick-chat__chip" data-phrase="Solo Nối từ không?">Solo Nối từ không?</button>
+            <button type="button" class="quick-chat__chip" data-phrase="Đợi tí nhé!">Đợi tí nhé!</button>
+            <button type="button" class="quick-chat__chip" data-phrase="GG!">GG!</button>
+          </div>
+          <form id="quick-chat-form" class="quick-chat__form" autocomplete="off">
+            <input
+              id="quick-chat-input"
+              type="text"
+              maxlength="30"
+              placeholder="Nhắn ngắn (tối đa 30 ký tự)..."
+              aria-label="Nhập tin nhắn nhanh"
+            />
+            <button type="submit" id="quick-chat-send-btn" class="btn btn--primary btn--sm">Gửi</button>
+          </form>
+        </div>
+
+        <button
+          type="button"
+          id="quick-chat-toggle"
+          class="quick-chat__toggle"
+          aria-expanded="false"
+          aria-controls="quick-chat-panel"
+          title="Chat nhanh trong sảnh"
+        >
+          <span aria-hidden="true">💬</span>
+          <span class="hide-xs">Chat nhanh</span>
+        </button>
+      </div>
+
       <!-- Solo Matchmaking Challenge Modal -->
       <div id="solo-challenge-modal" class="modal-backdrop" hidden>
         <div class="modal-card solo-modal-card" role="dialog" aria-modal="true" aria-labelledby="solo-challenge-title">
