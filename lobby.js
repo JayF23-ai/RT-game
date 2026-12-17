@@ -588,8 +588,14 @@ export class Lobby2D {
     this.viewHeight = Math.max(320, rect.height);
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-    this.canvas.width = Math.round(this.viewWidth * this.dpr);
-    this.canvas.height = Math.round(this.viewHeight * this.dpr);
+    const nextW = Math.round(this.viewWidth * this.dpr);
+    const nextH = Math.round(this.viewHeight * this.dpr);
+    const sizeChanged = this.canvas.width !== nextW || this.canvas.height !== nextH;
+
+    if (sizeChanged) {
+      this.canvas.width = nextW;
+      this.canvas.height = nextH;
+    }
 
     if (this.viewWidth < 600) {
       this.camera.zoom = 0.86;
@@ -602,6 +608,10 @@ export class Lobby2D {
       this.camera.zoom = 1;
     }
     this.updateCamera(1);
+
+    if (sizeChanged && this.running) {
+      this.render(performance.now());
+    }
   }
 
   handleKeyDown(e) {
@@ -635,6 +645,14 @@ export class Lobby2D {
   }
 
   handlePointerDown(e) {
+    if (e.isPrimary === false) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+    // Prevent mobile browsers from firing synthetic click/tap-highlight/scroll after touch
+    if (e.cancelable) {
+      e.preventDefault();
+    }
+
     const rect = this.canvas.getBoundingClientRect();
     const screenX = e.clientX - rect.left;
     const screenY = e.clientY - rect.top;
