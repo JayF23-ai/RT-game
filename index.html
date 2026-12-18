@@ -334,6 +334,98 @@
       </div>
     </section>
 
+    <!-- ========== 5. WORD SCRAMBLE MINI-GAME SCREEN ========== -->
+    <section id="screen-word-scramble" class="screen" aria-label="Trò chơi Xếp chữ" hidden>
+      <div class="game-shell ws-shell">
+        <header class="game-header">
+          <button type="button" id="ws-back-btn" class="btn btn--surface btn--sm">
+            ← Quay lại Sảnh Chờ
+          </button>
+          <div class="game-header__title">
+            <h2>🧩 Xếp chữ <span id="ws-mode-badge" class="wc-mode-badge">Đấu với Bot</span></h2>
+          </div>
+          <button type="button" id="ws-restart-top-btn" class="btn btn--ghost btn--sm">
+            Chơi mới
+          </button>
+        </header>
+
+        <!-- Scoreboard & 15s Timer -->
+        <div class="wc-status-bar">
+          <div class="wc-fighter wc-fighter--player" id="ws-player-card">
+            <span id="ws-player-avatar" class="mini-avatar" aria-hidden="true">🧥</span>
+            <div class="wc-fighter__meta">
+              <span id="ws-player-name" class="wc-fighter__name">Bạn</span>
+              <span id="ws-player-score" class="wc-fighter__score">0 đ</span>
+              <span id="ws-player-state" class="ws-fighter-state">Đang xếp...</span>
+            </div>
+          </div>
+
+          <div class="wc-timer-box">
+            <div id="ws-round-pill" class="ws-round-pill">Câu 1/5</div>
+            <div class="wc-timer-track" role="progressbar" aria-valuemin="0" aria-valuemax="15" aria-valuenow="15">
+              <div id="ws-timer-fill" class="wc-timer-fill"></div>
+            </div>
+            <div id="ws-timer-text" class="wc-timer-text">15s</div>
+          </div>
+
+          <div class="wc-fighter wc-fighter--bot" id="ws-opponent-card">
+            <div class="wc-fighter__meta wc-fighter__meta--right">
+              <span id="ws-opponent-name" class="wc-fighter__name">Bot Leo</span>
+              <span id="ws-opponent-score" class="wc-fighter__score">0 đ</span>
+              <span id="ws-opponent-state" class="ws-fighter-state">Bot đang nghĩ...</span>
+            </div>
+            <span id="ws-opponent-avatar" class="mini-avatar" style="--avatar-bg: #2563EB;" aria-hidden="true">🦉</span>
+          </div>
+        </div>
+
+        <!-- Hint & Scramble Board -->
+        <div class="ws-board">
+          <div class="ws-hint-card">
+            <div class="wc-spotlight__label">Gợi ý nghĩa tiếng Việt</div>
+            <div id="ws-meaning-text" class="ws-meaning-text">quả táo (n)</div>
+            <div id="ws-word-meta" class="ws-word-meta">Gồm 5 chữ cái · Bấm ô chữ hoặc gõ bàn phím</div>
+          </div>
+
+          <!-- Answer Slots -->
+          <div id="ws-answer-slots" class="ws-answer-slots" aria-label="Ô đáp án"></div>
+
+          <!-- Feedback line -->
+          <p id="ws-feedback" class="ws-feedback" role="status" aria-live="polite"></p>
+
+          <!-- Scrambled Letter Tiles Pool -->
+          <div id="ws-letter-pool" class="ws-letter-pool" aria-label="Các chữ cái bị xáo trộn"></div>
+
+          <!-- Thumb-friendly Control Buttons -->
+          <div class="ws-actions">
+            <button type="button" id="ws-backspace-btn" class="btn btn--surface ws-action-btn">
+              ⌫ Xóa
+            </button>
+            <button type="button" id="ws-shuffle-btn" class="btn btn--surface ws-action-btn">
+              🔀 Đổi chỗ
+            </button>
+            <button type="button" id="ws-clear-btn" class="btn btn--ghost ws-action-btn">
+              🧹 Xóa hết
+            </button>
+          </div>
+        </div>
+
+        <!-- End-of-game Overlay -->
+        <div id="ws-gameover" class="modal-backdrop" hidden>
+          <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="ws-gameover-title">
+            <div id="ws-gameover-emoji" class="modal-card__emoji" aria-hidden="true">🏆</div>
+            <h3 id="ws-gameover-title" class="modal-card__title">Hoàn thành!</h3>
+            <p id="ws-gameover-subtitle" class="modal-card__subtitle"></p>
+            <div id="ws-gameover-stats" class="modal-stats"></div>
+            <p class="modal-card__saved">✅ Điểm đã được tự động lưu vào Bảng Xếp Hạng Tổng.</p>
+            <div class="modal-card__actions">
+              <button type="button" id="ws-play-again-btn" class="btn btn--primary">Chơi lại</button>
+              <button type="button" id="ws-gameover-lobby-btn" class="btn btn--surface">Quay lại Sảnh Chờ</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- Toast Notification -->
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   </div>

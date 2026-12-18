@@ -7,11 +7,13 @@ import {
 } from './lobby.js';
 import { LeaderboardStore } from './leaderboard.js';
 import { WordChainGame } from './games/word-chain.js';
+import { WordScrambleGame } from './games/word-scramble.js';
 import { RealtimeService } from './firebase-client.js';
 
 const PROFILE_STORAGE_KEY = 'vocabhub_profile_v1';
 const SESSION_PROFILE_KEY = 'vocabhub_session_profile_v1';
 const ADMIN_NICKNAMES = ['jayf23'];
+const MATCHMAKING_ZONES = new Set(['word-chain', 'word-scramble']);
 
 const AVATAR_COLORS = [
   '#2F855A',
@@ -66,6 +68,7 @@ class VocabHubApp {
     this.kickUnsubscribe = null;
     this.myZoneEnteredAt = 0;
 
+    this.activeChallengeZone = null;
     this.activeChallengePairId = null;
     this.activeChallengeData = null;
     this.challengeUnsubscribe = null;
@@ -78,6 +81,7 @@ class VocabHubApp {
       lobby: document.getElementById('screen-lobby'),
       leaderboard: document.getElementById('screen-leaderboard'),
       wordChain: document.getElementById('screen-word-chain'),
+      wordScramble: document.getElementById('screen-word-scramble'),
     };
 
     this.els = {
@@ -169,6 +173,22 @@ class VocabHubApp {
         this.navigateTo('lobby');
       },
     });
+
+    this.wordScramble = new WordScrambleGame({
+      realtimeService: this.rt,
+      onScoreEarned: (points, solvedCount) => {
+        this.leaderboard.addPlayerPoints(this.profile, points, solvedCount);
+      },
+      onExit: () => {
+        this.launchingMatchId = null;
+        if (this.hasEnteredLobby) {
+          const snap = this.lobby.getPlayerSnapshot();
+          const nextStatus = computePlayerStatus({ zone: snap.zone, inMatch: null });
+          this.rt.joinOrUpdateLobby({ inMatch: null, status: nextStatus }, false);
+        }
+        this.navigateTo('lobby');
+      },
+    });
   }
 
   async init() {
@@ -182,6 +202,7 @@ class VocabHubApp {
     void vocabLoaded;
 
     this.wordChain.setVocabData(this.vocabData);
+    this.wordScramble.setVocabData(this.vocabData);
     this.leaderboard.startListening();
 
     this.rt.onConnectionChange(() => {
@@ -384,17 +405,21 @@ class VocabHubApp {
     this.els.zoneSecondaryBtn.addEventListener('click', () => {
       if (this.activeZone?.id === 'word-chain') {
         this.startBotWordChain();
+      } else if (this.activeZone?.id === 'word-scramble') {
+        this.startBotWordScramble();
       }
     });
   }
 
   bindSoloChallengeEvents() {
     this.els.soloAcceptBtn.addEventListener('click', async () => {
-      if (!this.activeChallengePairId || !this.activeChallengeData) return;
+      if (!this.activeChallengePairId || !this.activeChallengeZone || !this.activeChallengeData) {
+        return;
+      }
       const myId = this.rt.playerId;
       this.els.soloAcceptBtn.disabled = true;
       await this.rt.setPath(
-        `lobby/challenges/word-chain/${this.activeChallengePairId}/accepted/${myId}`,
+        `lobby/challenges/${this.activeChallengeZone}/${this.activeChallengePairId}/accepted/${myId}`,
         true
       );
     });
@@ -589,6 +614,7 @@ class VocabHubApp {
     this.closeChallengeSubscription();
     this.els.adminModal.hidden = true;
     this.wordChain.stop();
+    this.wordScramble.stop();
 
     await this.rt.removePath(`lobby/kicks/${this.rt.playerId}`);
     await this.rt.leaveLobby();
@@ -604,7 +630,7 @@ class VocabHubApp {
   async enterSharedLobby() {
     this.hasEnteredLobby = true;
     const snap = this.lobby.getPlayerSnapshot();
-    this.myZoneEnteredAt = snap.zone === 'word-chain' ? this.rt.getServerNow() : 0;
+    this.myZoneEnteredAt = MATCHMAKING_ZONES.has(snap.zone) ? this.rt.getServerNow() : 0;
 
     // Clear any stale kick signal before subscribing
     await this.rt.removePath(`lobby/kicks/${this.rt.playerId}`);
@@ -631,7 +657,7 @@ class VocabHubApp {
         this.lobby.setRemotePlayers(this.lobbyPlayers, this.rt.playerId, this.rt.getServerNow());
         this.updateOnlineIndicator();
         this.refreshZoneActionBar();
-        this.evaluateWordChainMatchmaking();
+        this.evaluateZoneMatchmaking();
         if (!this.els.adminModal.hidden) {
           this.renderAdminPlayerList();
         }
@@ -663,7 +689,7 @@ class VocabHubApp {
       status: status || computePlayerStatus({ zone, inMatch: null }),
     };
     if (zoneChanged) {
-      this.myZoneEnteredAt = zone === 'word-chain' ? this.rt.getServerNow() : 0;
+      this.myZoneEnteredAt = MATCHMAKING_ZONES.has(zone) ? this.rt.getServerNow() : 0;
       payload.zoneEnteredAt = this.myZoneEnteredAt;
     }
     this.rt.joinOrUpdateLobby(payload, false);
@@ -691,44 +717,47 @@ class VocabHubApp {
   }
 
   // ==========================================================================
-  // ZONE INTERACTION & SOLO MATCHMAKING AT WORD CHAIN
+  // ZONE INTERACTION & SOLO MATCHMAKING (WORD CHAIN & WORD SCRAMBLE)
   // ==========================================================================
 
   handleZoneChange(zone) {
     const prevZoneId = this.activeZone?.id || null;
+    const nextZoneId = zone?.id || null;
     this.activeZone = zone;
 
-    if (prevZoneId === 'word-chain' && zone?.id !== 'word-chain') {
+    if (MATCHMAKING_ZONES.has(prevZoneId) && nextZoneId !== prevZoneId) {
       this.myZoneEnteredAt = 0;
       this.cancelPendingChallengeIfAny();
       this.closeChallengeSubscription();
-    } else if (zone?.id === 'word-chain' && prevZoneId !== 'word-chain') {
+    }
+    if (MATCHMAKING_ZONES.has(nextZoneId) && prevZoneId !== nextZoneId) {
       this.myZoneEnteredAt = this.rt.getServerNow();
     }
 
     this.refreshZoneActionBar();
-    this.evaluateWordChainMatchmaking();
+    this.evaluateZoneMatchmaking();
   }
 
-  getEligibleWordChainPartner() {
+  getEligibleZonePartner(zoneId) {
+    if (!MATCHMAKING_ZONES.has(zoneId)) return null;
     const myId = this.rt.playerId;
     const snap = this.lobby.getPlayerSnapshot();
 
     const candidatesMap = new Map();
     for (const [id, p] of Object.entries(this.lobbyPlayers || {})) {
-      if (!p || p.zone !== 'word-chain' || p.inMatch) continue;
+      if (!p || p.zone !== zoneId || p.inMatch) continue;
       candidatesMap.set(id, {
         id,
         name: p.name || 'Người chơi',
         color: p.color || '#2563EB',
-        icon: p.icon || '🐼',
+        icon: p.icon || '🧥',
         zoneEnteredAt: Number(p.zoneEnteredAt) || 1,
       });
     }
 
     if (
       this.currentScreen === 'lobby' &&
-      (this.activeZone?.id === 'word-chain' || snap.zone === 'word-chain') &&
+      (this.activeZone?.id === zoneId || snap.zone === zoneId) &&
       !this.launchingMatchId
     ) {
       candidatesMap.set(myId, {
@@ -754,7 +783,6 @@ class VocabHubApp {
     const myIdx = sorted.findIndex((c) => c.id === myId);
     if (myIdx < 0) return null;
 
-    // Pair sequentially: (0,1), (2,3), ...
     const partnerIdx = myIdx % 2 === 0 ? myIdx + 1 : myIdx - 1;
     if (partnerIdx < 0 || partnerIdx >= sorted.length) return null;
 
@@ -777,11 +805,12 @@ class VocabHubApp {
     this.els.zoneActionTitle.textContent = zone.title;
     this.els.zoneSecondaryBtn.hidden = true;
 
-    if (zone.id === 'word-chain') {
-      const pairing = this.getEligibleWordChainPartner();
+    if (MATCHMAKING_ZONES.has(zone.id)) {
+      const pairing = this.getEligibleZonePartner(zone.id);
       if (pairing) {
-        this.els.zoneActionDesc.textContent = `${pairing.partner.name} đang đứng cùng bạn tại Bàn Nối từ!`;
-        this.els.zoneActionBtn.textContent = '⚔️ Thách đấu Solo';
+        this.els.zoneActionDesc.textContent = `${pairing.partner.name} đang đứng cùng bạn tại ${zone.shortTitle}!`;
+        this.els.zoneActionBtn.textContent =
+          zone.id === 'word-scramble' ? '⚔️ Solo Xếp chữ' : '⚔️ Thách đấu Solo';
         this.els.zoneSecondaryBtn.textContent = 'Chơi với Bot';
         this.els.zoneSecondaryBtn.hidden = false;
       } else {
@@ -801,11 +830,18 @@ class VocabHubApp {
 
   activateZone(zone) {
     if (zone.id === 'word-chain') {
-      const pairing = this.getEligibleWordChainPartner();
+      const pairing = this.getEligibleZonePartner('word-chain');
       if (pairing) {
-        this.sendManualSoloChallenge(pairing.me, pairing.partner);
+        this.sendManualSoloChallenge('word-chain', pairing.me, pairing.partner);
       } else {
         this.startBotWordChain();
+      }
+    } else if (zone.id === 'word-scramble') {
+      const pairing = this.getEligibleZonePartner('word-scramble');
+      if (pairing) {
+        this.sendManualSoloChallenge('word-scramble', pairing.me, pairing.partner);
+      } else {
+        this.startBotWordScramble();
       }
     } else if (zone.id === 'leaderboard') {
       this.navigateTo('leaderboard');
@@ -818,28 +854,38 @@ class VocabHubApp {
     this.cancelPendingChallengeIfAny();
     this.closeChallengeSubscription();
     if (this.hasEnteredLobby) {
-      this.rt.joinOrUpdateLobby({ inMatch: 'bot', status: 'playing' }, false);
+      this.rt.joinOrUpdateLobby({ inMatch: 'bot-wc', status: 'playing' }, false);
     }
     this.navigateTo('wordChain', { mode: 'bot' });
   }
 
-  evaluateWordChainMatchmaking() {
+  startBotWordScramble() {
+    this.cancelPendingChallengeIfAny();
+    this.closeChallengeSubscription();
+    if (this.hasEnteredLobby) {
+      this.rt.joinOrUpdateLobby({ inMatch: 'bot-ws', status: 'playing' }, false);
+    }
+    this.navigateTo('wordScramble', { mode: 'bot' });
+  }
+
+  evaluateZoneMatchmaking() {
+    const zoneId = this.activeZone?.id;
     if (
       this.currentScreen !== 'lobby' ||
-      this.activeZone?.id !== 'word-chain' ||
+      !MATCHMAKING_ZONES.has(zoneId) ||
       this.launchingMatchId
     ) {
       return;
     }
 
-    const pairing = this.getEligibleWordChainPartner();
+    const pairing = this.getEligibleZonePartner(zoneId);
     if (!pairing) {
       if (this.activeChallengePairId) {
         const wasPending =
           this.activeChallengeData?.status === 'pending' && !this.els.soloModal.hidden;
         this.closeChallengeSubscription();
         if (wasPending) {
-          this.showToast('Người chơi kia đã rời khỏi vòng sáng Bàn Nối từ.');
+          this.showToast(`Người chơi kia đã rời khỏi vòng sáng ${this.activeZone.shortTitle}.`);
         }
       }
       return;
@@ -848,10 +894,10 @@ class VocabHubApp {
     const [p1, p2] = [pairing.me, pairing.partner].sort((a, b) => a.id.localeCompare(b.id));
     const pairId = `${p1.id}__${p2.id}`;
     const visitKey = `${p1.zoneEnteredAt}_${p2.zoneEnteredAt}`;
-    const dismissToken = `${pairId}::${visitKey}`;
+    const dismissToken = `${zoneId}::${pairId}::${visitKey}`;
 
-    if (this.activeChallengePairId !== pairId) {
-      this.subscribeToChallenge(pairId);
+    if (this.activeChallengePairId !== pairId || this.activeChallengeZone !== zoneId) {
+      this.subscribeToChallenge(zoneId, pairId);
     }
 
     if (
@@ -860,14 +906,14 @@ class VocabHubApp {
     ) {
       this.ensuringChallengeKey = dismissToken;
       this.rt
-        .transactionPath(`lobby/challenges/word-chain/${pairId}`, (cur) => {
+        .transactionPath(`lobby/challenges/${zoneId}/${pairId}`, (cur) => {
           if (cur && cur.visitKey === visitKey) {
             return undefined;
           }
           return {
             pairId,
             visitKey,
-            zone: 'word-chain',
+            zone: zoneId,
             p1: { id: p1.id, name: p1.name, color: p1.color, icon: p1.icon },
             p2: { id: p2.id, name: p2.name, color: p2.color, icon: p2.icon },
             accepted: {
@@ -888,19 +934,19 @@ class VocabHubApp {
     }
   }
 
-  async sendManualSoloChallenge(me, partner) {
+  async sendManualSoloChallenge(zoneId, me, partner) {
     const [p1, p2] = [me, partner].sort((a, b) => a.id.localeCompare(b.id));
     const pairId = `${p1.id}__${p2.id}`;
     const visitKey = `manual_${this.rt.getServerNow()}`;
 
-    if (this.activeChallengePairId !== pairId) {
-      this.subscribeToChallenge(pairId);
+    if (this.activeChallengePairId !== pairId || this.activeChallengeZone !== zoneId) {
+      this.subscribeToChallenge(zoneId, pairId);
     }
 
-    await this.rt.setPath(`lobby/challenges/word-chain/${pairId}`, {
+    await this.rt.setPath(`lobby/challenges/${zoneId}/${pairId}`, {
       pairId,
       visitKey,
-      zone: 'word-chain',
+      zone: zoneId,
       p1: { id: p1.id, name: p1.name, color: p1.color, icon: p1.icon },
       p2: { id: p2.id, name: p2.name, color: p2.color, icon: p2.icon },
       accepted: {
@@ -914,11 +960,12 @@ class VocabHubApp {
     });
   }
 
-  subscribeToChallenge(pairId) {
+  subscribeToChallenge(zoneId, pairId) {
     this.closeChallengeSubscription();
+    this.activeChallengeZone = zoneId;
     this.activeChallengePairId = pairId;
     this.challengeUnsubscribe = this.rt.subscribePath(
-      `lobby/challenges/word-chain/${pairId}`,
+      `lobby/challenges/${zoneId}/${pairId}`,
       (challenge) => {
         this.handleChallengeSnapshot(challenge);
       }
@@ -930,23 +977,25 @@ class VocabHubApp {
       this.challengeUnsubscribe();
       this.challengeUnsubscribe = null;
     }
+    this.activeChallengeZone = null;
     this.activeChallengePairId = null;
     this.activeChallengeData = null;
     this.els.soloModal.hidden = true;
   }
 
   async cancelPendingChallengeIfAny() {
-    if (!this.activeChallengePairId || !this.activeChallengeData) {
+    if (!this.activeChallengePairId || !this.activeChallengeZone || !this.activeChallengeData) {
       this.els.soloModal.hidden = true;
       return;
     }
     const ch = this.activeChallengeData;
-    const dismissToken = `${ch.pairId}::${ch.visitKey}`;
+    const zoneId = ch.zone || this.activeChallengeZone;
+    const dismissToken = `${zoneId}::${ch.pairId}::${ch.visitKey}`;
     this.dismissedChallengeVisitKeys.add(dismissToken);
     this.els.soloModal.hidden = true;
 
     if (ch.status === 'pending') {
-      await this.rt.updatePath(`lobby/challenges/word-chain/${this.activeChallengePairId}`, {
+      await this.rt.updatePath(`lobby/challenges/${zoneId}/${this.activeChallengePairId}`, {
         status: 'cancelled',
         cancelledBy: this.profile.name || 'Người chơi',
       });
@@ -961,9 +1010,10 @@ class VocabHubApp {
     }
 
     const { p1, p2, status, accepted = {}, pairId, visitKey } = challenge;
+    const zoneId = challenge.zone || this.activeChallengeZone || 'word-chain';
     if (!p1 || !p2) return;
 
-    const dismissToken = `${pairId}::${visitKey}`;
+    const dismissToken = `${zoneId}::${pairId}::${visitKey}`;
 
     if (status === 'cancelled') {
       const wasOpen = !this.els.soloModal.hidden;
@@ -984,33 +1034,46 @@ class VocabHubApp {
       this.renderSoloChallengeModal(challenge);
 
       if (accepted[p1.id] === true && accepted[p2.id] === true) {
-        const deterministicMatchId = `wc_${challenge.createdAt}_${p1.id.slice(-4)}_${p2.id.slice(-4)}`;
-        this.launchOnlineWordChainMatch(challenge, deterministicMatchId);
+        const prefix = zoneId === 'word-scramble' ? 'ws' : 'wc';
+        const deterministicMatchId = `${prefix}_${challenge.createdAt}_${p1.id.slice(-4)}_${p2.id.slice(-4)}`;
+        if (zoneId === 'word-scramble') {
+          this.launchOnlineWordScrambleMatch(challenge, deterministicMatchId);
+        } else {
+          this.launchOnlineWordChainMatch(challenge, deterministicMatchId);
+        }
       }
       return;
     }
 
     if (status === 'matched' && challenge.matchId) {
       if (!this.dismissedChallengeVisitKeys.has(dismissToken)) {
-        this.launchOnlineWordChainMatch(challenge, challenge.matchId);
+        if (zoneId === 'word-scramble') {
+          this.launchOnlineWordScrambleMatch(challenge, challenge.matchId);
+        } else {
+          this.launchOnlineWordChainMatch(challenge, challenge.matchId);
+        }
       }
     }
   }
 
   renderSoloChallengeModal(challenge) {
     const { p1, p2, accepted = {} } = challenge;
+    const zoneId = challenge.zone || this.activeChallengeZone || 'word-chain';
     const myId = this.rt.playerId;
 
-    this.els.soloTitle.textContent = `Thách đấu Solo: ${p1.name} vs ${p2.name}`;
+    this.els.soloTitle.textContent =
+      zoneId === 'word-scramble'
+        ? `Solo Xếp chữ: ${p1.name} vs ${p2.name}`
+        : `Thách đấu Solo: ${p1.name} vs ${p2.name}`;
 
-    this.els.soloAvatarA.textContent = p1.icon || '🦊';
+    this.els.soloAvatarA.textContent = p1.icon || '🧥';
     this.els.soloAvatarA.style.setProperty('--avatar-bg', p1.color || '#2F855A');
     this.els.soloNameA.textContent = p1.id === myId ? `${p1.name} (Bạn)` : p1.name;
     const p1Ready = accepted[p1.id] === true;
     this.els.soloReadyA.textContent = p1Ready ? '✓ Đã Đồng ý' : 'Đang chờ...';
     this.els.soloReadyA.classList.toggle('solo-fighter__status--ready', p1Ready);
 
-    this.els.soloAvatarB.textContent = p2.icon || '🐼';
+    this.els.soloAvatarB.textContent = p2.icon || '🧥';
     this.els.soloAvatarB.style.setProperty('--avatar-bg', p2.color || '#2563EB');
     this.els.soloNameB.textContent = p2.id === myId ? `${p2.name} (Bạn)` : p2.name;
     const p2Ready = accepted[p2.id] === true;
@@ -1028,6 +1091,9 @@ class VocabHubApp {
       this.els.soloStatus.textContent = `Bạn đã sẵn sàng! Đang chờ ${partnerObj.name} bấm Đồng ý...`;
     } else if (!iAccepted && partnerAccepted) {
       this.els.soloStatus.textContent = `${partnerObj.name} đã Đồng ý! Bấm Đồng ý để vào ván đấu ngay.`;
+    } else if (zoneId === 'word-scramble') {
+      this.els.soloStatus.textContent =
+        'Cả 2 cùng bấm Đồng ý để đua Xếp chữ 5 câu (15 giây/câu, xếp càng nhanh điểm càng cao!).';
     } else {
       this.els.soloStatus.textContent =
         'Cả 2 cùng bấm Đồng ý để bắt đầu ván Nối từ thời gian thực (12 giây/lượt).';
@@ -1040,7 +1106,7 @@ class VocabHubApp {
     if (this.launchingMatchId === matchId) return;
     this.launchingMatchId = matchId;
 
-    const dismissToken = `${challenge.pairId}::${challenge.visitKey}`;
+    const dismissToken = `word-chain::${challenge.pairId}::${challenge.visitKey}`;
     this.dismissedChallengeVisitKeys.add(dismissToken);
     this.els.soloModal.hidden = true;
 
@@ -1111,6 +1177,67 @@ class VocabHubApp {
     });
   }
 
+  async launchOnlineWordScrambleMatch(challenge, matchId) {
+    if (this.launchingMatchId === matchId) return;
+    this.launchingMatchId = matchId;
+
+    const dismissToken = `word-scramble::${challenge.pairId}::${challenge.visitKey}`;
+    this.dismissedChallengeVisitKeys.add(dismissToken);
+    this.els.soloModal.hidden = true;
+
+    const rounds = this.wordScramble.buildRoundsForMatch(challenge.createdAt);
+    const now = this.rt.getServerNow();
+    const { p1, p2 } = challenge;
+
+    await this.rt.transactionPath(`matches/word-scramble/${matchId}`, (cur) => {
+      if (cur !== null) return cur;
+      return {
+        matchId,
+        status: 'playing',
+        rounds,
+        currentRound: 0,
+        roundDeadline: now + 15000,
+        roundSubmissions: {},
+        createdAt: now,
+        winnerId: null,
+        endReason: null,
+        players: {
+          [p1.id]: {
+            id: p1.id,
+            name: p1.name,
+            color: p1.color,
+            icon: p1.icon,
+            score: 0,
+            solvedCount: 0,
+          },
+          [p2.id]: {
+            id: p2.id,
+            name: p2.name,
+            color: p2.color,
+            icon: p2.icon,
+            score: 0,
+            solvedCount: 0,
+          },
+        },
+      };
+    });
+
+    await this.rt.updatePath(`lobby/challenges/word-scramble/${challenge.pairId}`, {
+      status: 'matched',
+      matchId,
+    });
+
+    await this.rt.joinOrUpdateLobby({ inMatch: matchId, status: 'playing' }, false);
+    this.closeChallengeSubscription();
+
+    const opponentProfile = p1.id === this.rt.playerId ? p2 : p1;
+    this.navigateTo('wordScramble', {
+      mode: 'pvp',
+      matchId,
+      opponentProfile,
+    });
+  }
+
   // ==========================================================================
   // SCREEN NAVIGATION
   // ==========================================================================
@@ -1125,6 +1252,9 @@ class VocabHubApp {
     if (this.currentScreen === 'wordChain' && screenName !== 'wordChain') {
       this.wordChain.stop();
     }
+    if (this.currentScreen === 'wordScramble' && screenName !== 'wordScramble') {
+      this.wordScramble.stop();
+    }
 
     Object.entries(this.screens).forEach(([key, el]) => {
       el.hidden = key !== screenName;
@@ -1137,7 +1267,7 @@ class VocabHubApp {
       this.lobby.setPlayerProfile(this.profile);
       this.lobby.start();
       this.refreshZoneActionBar();
-      this.evaluateWordChainMatchmaking();
+      this.evaluateZoneMatchmaking();
     } else if (screenName === 'leaderboard') {
       this.leaderboard.setActiveProfile(this.profile);
       this.leaderboard.render(this.els.leaderboardList, this.els.leaderboardSummary);
@@ -1150,6 +1280,16 @@ class VocabHubApp {
         });
       } else {
         this.wordChain.startBotMatch(this.profile);
+      }
+    } else if (screenName === 'wordScramble') {
+      if (options.mode === 'pvp' && options.matchId) {
+        this.wordScramble.startOnlineMatch({
+          matchId: options.matchId,
+          playerProfile: this.profile,
+          opponentProfile: options.opponentProfile,
+        });
+      } else {
+        this.wordScramble.startBotMatch(this.profile);
       }
     }
   }

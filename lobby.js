@@ -103,11 +103,11 @@ export const LOBBY_ZONES = [
     id: 'word-scramble',
     title: 'Góc Xếp chữ (Word Scramble)',
     shortTitle: 'Góc Xếp chữ',
-    subtitle: 'Sắp ra mắt',
-    desc: 'Sắp xếp chữ cái thành từ đúng · Đang phát triển',
+    subtitle: 'Word Scramble',
+    desc: 'Bước vào cùng bạn để Solo Xếp chữ (5 câu) hoặc Chơi với Bot',
     icon: '🧩',
-    buttonText: 'Xếp chữ (Sắp ra mắt)',
-    status: 'soon',
+    buttonText: 'Chơi với Bot',
+    status: 'active',
     x: 245,
     y: 575,
     ringX: 245,
@@ -2695,7 +2695,11 @@ export class Lobby2D {
 
     // Compact floor prompt badge at bottom arc of ring
     let ringLabel = isInside ? '✨ SẴN SÀNG' : 'BƯỚC VÀO';
-    if (zone.id === 'word-chain' && remoteInZoneCount > 0 && !isInside) {
+    if (
+      (zone.id === 'word-chain' || zone.id === 'word-scramble') &&
+      remoteInZoneCount > 0 &&
+      !isInside
+    ) {
       ringLabel = `⚔️ ${remoteInZoneCount}/2 CHỜ ĐẤU`;
     }
 

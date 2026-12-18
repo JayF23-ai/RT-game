@@ -1696,5 +1696,236 @@ input[type="text"]:focus {
   color: var(--ink-muted);
 }
 
+/* ========== WORD SCRAMBLE MINI-GAME SCREEN ========== */
+#screen-word-scramble {
+  background: var(--bg-page);
+  padding: 12px;
+  overflow-y: auto;
+}
+
+.ws-shell {
+  max-width: 720px;
+}
+
+.ws-round-pill {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #6d28d9;
+  background: #ede9fe;
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+}
+
+.ws-fighter-state {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.ws-board {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  background: var(--bg-surface);
+  border: 1.5px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+  padding: 18px 16px;
+  box-shadow: var(--shadow-md);
+}
+
+.ws-hint-card {
+  text-align: center;
+  background: #faf8f4;
+  border: 1.5px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  padding: 14px 12px;
+}
+
+.ws-meaning-text {
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: var(--ink-primary);
+  margin-top: 4px;
+  line-height: 1.25;
+}
+
+.ws-word-meta {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  margin-top: 4px;
+}
+
+.ws-answer-slots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  min-height: 58px;
+  align-items: center;
+  padding: 6px 2px;
+}
+
+.ws-slots--shake {
+  animation: wsShake 0.34s ease;
+}
+
+@keyframes wsShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-7px); }
+  40% { transform: translateX(7px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(5px); }
+}
+
+.ws-slot {
+  width: 50px;
+  height: 54px;
+  border-radius: 13px;
+  border: 2px dashed #c4b5fd;
+  background: #f5f3ff;
+  color: #4c1d95;
+  font-family: inherit;
+  font-size: 1.38rem;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.14s ease, border-color 0.14s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ws-slot--filled {
+  border-style: solid;
+  border-color: #7c3aed;
+  background: #ffffff;
+  box-shadow: 0 4px 0 #c4b5fd;
+}
+
+.ws-slot--filled:active:not(:disabled) {
+  transform: translateY(2px);
+}
+
+.ws-slot--correct {
+  border-color: var(--brand-primary);
+  background: var(--brand-primary-soft);
+  color: var(--brand-primary-dark);
+  box-shadow: 0 4px 0 #86c9a5;
+}
+
+.ws-feedback {
+  margin: 0;
+  min-height: 22px;
+  text-align: center;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+}
+
+.ws-feedback--success {
+  color: var(--brand-primary);
+}
+
+.ws-feedback--error {
+  color: var(--danger);
+}
+
+.ws-feedback--info {
+  color: #92400e;
+}
+
+.ws-letter-pool {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  padding: 6px 2px;
+}
+
+.ws-tile {
+  width: 54px;
+  height: 56px;
+  border-radius: 14px;
+  border: 2px solid #7c3aed;
+  background: #8b5cf6;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 1.42rem;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: 0 4px 0 #5b21b6;
+  transition: transform 0.1s ease, opacity 0.15s ease, box-shadow 0.1s ease;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ws-tile:hover:not(:disabled) {
+  background: #7c3aed;
+}
+
+.ws-tile:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #5b21b6;
+}
+
+.ws-tile--used {
+  opacity: 0.24;
+  transform: scale(0.92);
+  box-shadow: none;
+  cursor: default;
+}
+
+.ws-actions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.ws-action-btn {
+  min-height: 46px;
+  padding: 10px 8px;
+  font-size: 0.9rem;
+}
+
+@media (max-width: 640px) {
+  .ws-board {
+    padding: 14px 12px;
+    gap: 12px;
+  }
+
+  .ws-meaning-text {
+    font-size: 1.28rem;
+  }
+
+  .ws-slot {
+    width: 42px;
+    height: 46px;
+    font-size: 1.2rem;
+    border-radius: 11px;
+  }
+
+  .ws-tile {
+    width: 48px;
+    height: 50px;
+    font-size: 1.3rem;
+    border-radius: 12px;
+  }
+
+  .ws-actions {
+    gap: 8px;
+  }
+
+  .ws-action-btn {
+    min-height: 48px;
+    font-size: 0.84rem;
+  }
+}
+
+
 
 
