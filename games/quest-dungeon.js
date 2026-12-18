@@ -2,24 +2,142 @@
 // Lazy-loads 5 chapters from chapters/chapters-index.json, persists detailed progress in localStorage
 // per Nickname, and syncs milestone summaries to Firebase RTDB `dungeonLeaderboard/{playerKey}`.
 
-import { nicknameToKey } from '../firebase-client.js?v=20261220';
+import { nicknameToKey } from '../firebase-client.js?v=20261221';
 import {
   RARITY_META,
   drawEquippedCharacter,
   renderEquippedPreview,
-} from '../utils/character-renderer.js?v=20261220';
+} from '../utils/character-renderer.js?v=20261221';
 
 const BASE_HP = 100;
 const BASE_ATK = 22;
 const BASE_CRIT = 10;
 const BASE_HINT_COST = 12;
 const DUNGEON_LB_CACHE_KEY = 'vocabhub_dungeon_lb_cache_v1';
+const SFX_MUTE_KEY = 'vocabhub_qd_muted_v1';
 
 const SLOT_LABELS = {
   weapon: '⚔️ Vũ khí',
   shield: '🛡️ Khiên / Giáp',
   charm: '✨ Phụ kiện',
 };
+
+// Lightweight zero-asset Web Audio synthesizer for combat & 3-step Gacha chest
+class DungeonSfx {
+  constructor() {
+    this.ctx = null;
+    this.muted = false;
+    try {
+      this.muted = localStorage.getItem(SFX_MUTE_KEY) === '1';
+    } catch {
+      this.muted = false;
+    }
+  }
+
+  toggleMute() {
+    this.muted = !this.muted;
+    try {
+      localStorage.setItem(SFX_MUTE_KEY, this.muted ? '1' : '0');
+    } catch {
+      // Ignore storage errors
+    }
+    if (!this.muted) this.playClick();
+    return this.muted;
+  }
+
+  ensureCtx() {
+    if (this.muted || typeof window === 'undefined') return null;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!this.ctx) {
+      this.ctx = new AudioCtx();
+    }
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+    return this.ctx;
+  }
+
+  tone(freq, duration = 0.12, type = 'sine', gainVal = 0.08, delay = 0, slideTo = null) {
+    const ctx = this.ensureCtx();
+    if (!ctx) return;
+    try {
+      const t0 = ctx.currentTime + delay;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, t0);
+      if (slideTo) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), t0 + duration);
+      }
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.exponentialRampToValueAtTime(gainVal, t0 + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + duration + 0.02);
+    } catch {
+      // Ignore audio errors
+    }
+  }
+
+  playClick() {
+    this.tone(540, 0.06, 'triangle', 0.05);
+  }
+
+  playHit(isCrit = false) {
+    if (isCrit) {
+      this.tone(520, 0.1, 'sawtooth', 0.07, 0, 880);
+      this.tone(880, 0.16, 'triangle', 0.08, 0.07, 1180);
+    } else {
+      this.tone(360, 0.09, 'triangle', 0.06, 0, 520);
+    }
+  }
+
+  playHurt(isParry = false) {
+    if (isParry) {
+      this.tone(680, 0.1, 'triangle', 0.07, 0, 420);
+    } else {
+      this.tone(180, 0.16, 'sawtooth', 0.07, 0, 95);
+    }
+  }
+
+  playHeal() {
+    this.tone(440, 0.12, 'sine', 0.06, 0);
+    this.tone(554, 0.12, 'sine', 0.06, 0.08);
+    this.tone(660, 0.16, 'sine', 0.07, 0.16);
+  }
+
+  playBossPhase() {
+    this.tone(220, 0.18, 'sawtooth', 0.07, 0, 330);
+    this.tone(330, 0.22, 'sawtooth', 0.07, 0.14, 165);
+  }
+
+  playChestShake() {
+    this.tone(240, 0.08, 'triangle', 0.05, 0, 290);
+    this.tone(290, 0.08, 'triangle', 0.05, 0.1, 260);
+  }
+
+  playChestCharge(rarity) {
+    const top = rarity === 'legendary' ? 980 : rarity === 'epic' ? 820 : rarity === 'rare' ? 680 : 540;
+    this.tone(280, 0.55, 'sine', 0.07, 0, top);
+  }
+
+  playChestReveal(rarity) {
+    const notes =
+      rarity === 'legendary'
+        ? [523, 659, 784, 1046, 1318]
+        : rarity === 'epic'
+          ? [494, 622, 740, 988]
+          : rarity === 'rare'
+            ? [440, 554, 659, 880]
+            : [392, 494, 587];
+    notes.forEach((f, idx) => {
+      this.tone(f, 0.22, 'triangle', 0.08, idx * 0.07);
+    });
+  }
+}
 
 function normalizeAnswerText(str) {
   return String(str || '')
@@ -67,14 +185,18 @@ export class QuestDungeonGame {
     this.selectedChapterData = null;
 
     // Battle state
+    this.sfx = new DungeonSfx();
     this.battleActive = false;
     this.battleRafId = null;
     this.battleElapsed = 0;
     this.battleLastTs = 0;
     this.currentStageNum = 1; // 1..5 or 6 (Boss)
     this.isBossStage = false;
+    this.bossPhase = 1; // 1..3 for Boss stages
     this.stageQuestions = [];
     this.questionIdx = 0;
+    this.learnedQuestionIds = new Set();
+    this.requiredLearnCount = 6;
     this.encounteredQuestions = [];
     this.stageScore = 0;
     this.combo = 0;
@@ -82,11 +204,12 @@ export class QuestDungeonGame {
     this.potionsLeft = 2;
     this.hintUsedOnCurrentQ = false;
     this.answeringLocked = false;
+    this.chestTimers = [];
 
     this.heroHp = BASE_HP;
     this.heroMaxHp = BASE_HP;
-    this.enemyHp = 80;
-    this.enemyMaxHp = 80;
+    this.enemyHp = 180;
+    this.enemyMaxHp = 180;
     this.enemyMeta = { name: 'Quái vật', icon: '👾', atk: 12 };
 
     // Battle Canvas VFX state
@@ -101,6 +224,7 @@ export class QuestDungeonGame {
     // Cache DOM elements
     this.els = {
       backLobbyBtn: document.getElementById('qd-back-lobby-btn'),
+      soundBtn: document.getElementById('qd-sound-btn'),
       gearBtn: document.getElementById('qd-gear-btn'),
       lbBtn: document.getElementById('qd-lb-btn'),
 
@@ -117,11 +241,13 @@ export class QuestDungeonGame {
 
       battleExitBtn: document.getElementById('qd-battle-exit-btn'),
       battleStageTrack: document.getElementById('qd-stage-track'),
+      bossPhaseBadge: document.getElementById('qd-boss-phase-badge'),
       battleCombo: document.getElementById('qd-combo-badge'),
       battleScore: document.getElementById('qd-battle-score'),
       battleCanvas: document.getElementById('qd-battle-canvas'),
 
       qDirection: document.getElementById('qd-q-direction'),
+      learnedBadge: document.getElementById('qd-learned-badge'),
       qProgress: document.getElementById('qd-q-progress'),
       qPrompt: document.getElementById('qd-q-prompt'),
       qChoices: document.getElementById('qd-q-choices'),
@@ -162,6 +288,7 @@ export class QuestDungeonGame {
     return {
       clearedStages: {}, // { workplace: [1,2,3] } (6 = Boss)
       wrongQuestions: {}, // { workplace: ['wp_1_2'] }
+      hintedQuestions: {}, // { workplace: ['wp_1_3'] }
       bestScore: 0,
       inventory: {}, // { itemId: { level: 1, count: 1 } }
       equipped: { weapon: null, shield: null, charm: null },
@@ -175,7 +302,7 @@ export class QuestDungeonGame {
 
   async loadItemsData() {
     try {
-      const res = await fetch('./items-data.json?v=20261220');
+      const res = await fetch('./items-data.json?v=20261221');
       if (!res.ok) throw new Error('HTTP error');
       const data = await res.json();
       if (Array.isArray(data)) {
@@ -192,7 +319,7 @@ export class QuestDungeonGame {
 
   async loadChaptersIndex() {
     try {
-      const res = await fetch('./chapters/chapters-index.json?v=20261220');
+      const res = await fetch('./chapters/chapters-index.json?v=20261221');
       if (!res.ok) throw new Error('HTTP error');
       const data = await res.json();
       if (Array.isArray(data)) {
@@ -207,7 +334,7 @@ export class QuestDungeonGame {
     if (this.chapterCache.has(chapterMeta.id)) {
       return this.chapterCache.get(chapterMeta.id);
     }
-    const res = await fetch(`./${chapterMeta.file}?v=20261220`);
+    const res = await fetch(`./${chapterMeta.file}?v=20261221`);
     if (!res.ok) throw new Error(`Không tải được ${chapterMeta.file}`);
     const data = await res.json();
     this.chapterCache.set(chapterMeta.id, data);
@@ -232,6 +359,7 @@ export class QuestDungeonGame {
         this.saveData = {
           clearedStages: parsed.clearedStages && typeof parsed.clearedStages === 'object' ? parsed.clearedStages : {},
           wrongQuestions: parsed.wrongQuestions && typeof parsed.wrongQuestions === 'object' ? parsed.wrongQuestions : {},
+          hintedQuestions: parsed.hintedQuestions && typeof parsed.hintedQuestions === 'object' ? parsed.hintedQuestions : {},
           bestScore: Number(parsed.bestScore) || 0,
           inventory: parsed.inventory && typeof parsed.inventory === 'object' ? parsed.inventory : {},
           equipped: {
@@ -320,7 +448,7 @@ export class QuestDungeonGame {
       this.chaptersIndex.length > 0
         ? this.chaptersIndex.map((c) => c.id)
         : Object.keys(this.saveData.clearedStages || {});
-    const totalChapters = Math.max(5, this.chaptersIndex.length || 5);
+    const totalChapters = Math.max(1, this.chaptersIndex.length || 9);
     const totalStages = totalChapters * 6;
 
     let stagesCleared = 0;
@@ -347,7 +475,7 @@ export class QuestDungeonGame {
     const rawName = String(val.nickname || val.name || '').trim();
     if (!rawName) return null;
 
-    const totalChapters = Math.max(5, this.chaptersIndex.length || 5);
+    const totalChapters = Math.max(1, this.chaptersIndex.length || 9);
     const totalStages = totalChapters * 6;
     const chaptersCleared = Math.max(0, Number(val.chaptersCleared) || 0);
     const stagesCleared = Math.max(0, Number(val.stagesCleared) || 0);
@@ -622,6 +750,14 @@ export class QuestDungeonGame {
   // ==========================================================================
 
   bindEvents() {
+    this.updateSoundBtnUI();
+    if (this.els.soundBtn) {
+      this.els.soundBtn.addEventListener('click', () => {
+        this.sfx.toggleMute();
+        this.updateSoundBtnUI();
+      });
+    }
+
     this.els.backLobbyBtn.addEventListener('click', () => {
       this.stop();
       if (this.onExit) this.onExit();
@@ -667,6 +803,7 @@ export class QuestDungeonGame {
     this.els.potionBtn.addEventListener('click', () => this.usePotion());
 
     this.els.resultBackBtn.addEventListener('click', () => {
+      this.clearChestTimers();
       this.els.resultModal.hidden = true;
       this.stopBattleLoop();
       this.renderStagesList();
@@ -674,8 +811,24 @@ export class QuestDungeonGame {
     });
   }
 
+  updateSoundBtnUI() {
+    if (!this.els.soundBtn) return;
+    this.els.soundBtn.textContent = this.sfx.muted ? '🔇' : '🔊';
+    this.els.soundBtn.setAttribute('aria-pressed', String(!this.sfx.muted));
+    this.els.soundBtn.title = this.sfx.muted ? 'Đang tắt âm thanh (Bấm để bật)' : 'Đang bật âm thanh (Bấm để tắt)';
+  }
+
+  clearChestTimers() {
+    for (const id of this.chestTimers) {
+      clearTimeout(id);
+    }
+    this.chestTimers = [];
+  }
+
   start(profile) {
     this.loadProfileProgress(profile);
+    this.clearChestTimers();
+    this.updateSoundBtnUI();
     this.els.gearModal.hidden = true;
     this.els.resultModal.hidden = true;
     this.els.dungeonLbModal.hidden = true;
@@ -683,6 +836,7 @@ export class QuestDungeonGame {
   }
 
   stop() {
+    this.clearChestTimers();
     this.stopBattleLoop();
     this.els.gearModal.hidden = true;
     this.els.resultModal.hidden = true;
@@ -781,7 +935,7 @@ export class QuestDungeonGame {
           <span class="qd-stage-icon">${st.monster.icon}</span>
           <div>
             <div class="qd-stage-title">${this.escapeHtml(st.title)}</div>
-            <div class="qd-stage-sub">${this.escapeHtml(st.monster.name)} · ❤️ ${st.monster.hp} HP · Rương Bạc 🥈</div>
+            <div class="qd-stage-sub">${this.escapeHtml(st.monster.name)} · ${st.questions.length} từ · ❤️ ${st.monster.hp} HP · Rương Bạc 🥈</div>
           </div>
         </div>
         <button type="button" class="btn ${isCleared ? 'btn--surface' : 'btn--primary'} btn--sm" ${
@@ -808,7 +962,7 @@ export class QuestDungeonGame {
         <span class="qd-stage-icon">${ch.boss.icon}</span>
         <div>
           <div class="qd-stage-title">👑 BOSS: ${this.escapeHtml(ch.boss.name)}</div>
-          <div class="qd-stage-sub">Tổng hợp từ/câu cả chương (ưu tiên câu từng sai) · Rương Vàng 🏆</div>
+          <div class="qd-stage-sub">3 Pha · 14 câu tổng hợp (ưu tiên câu sai/gợi ý) · ❤️ ${ch.boss.hp} HP · Rương Vàng 🏆</div>
         </div>
       </div>
       <button type="button" class="btn ${bossCleared ? 'btn--surface' : 'btn--primary'} btn--sm" ${
@@ -833,16 +987,21 @@ export class QuestDungeonGame {
 
     this.currentStageNum = stageNum;
     this.isBossStage = stageNum === 6;
+    this.bossPhase = 1;
 
     const stats = this.getTotalStats();
+    // Scale enemy HP smoothly with player powerScore so gear feels strong without 2-word clears
+    const powerScale = Math.min(1.85, 1 + Math.max(0, (stats.powerScore - 230) / 420) * 0.45);
+
     this.heroMaxHp = stats.maxHp;
     this.heroHp = stats.maxHp;
     this.stageScore = 0;
     this.combo = 0;
-    this.hintsLeft = 2;
-    this.potionsLeft = 2;
+    this.hintsLeft = this.isBossStage ? 3 : 2;
+    this.potionsLeft = this.isBossStage ? 3 : 2;
     this.answeringLocked = false;
     this.encounteredQuestions = [];
+    this.learnedQuestionIds = new Set();
     this.floatingTexts = [];
     this.heroAnim = 'idle';
     this.enemyAnim = 'idle';
@@ -851,19 +1010,23 @@ export class QuestDungeonGame {
 
     if (this.isBossStage) {
       this.enemyMeta = { ...ch.boss };
-      this.enemyMaxHp = ch.boss.hp;
-      this.enemyHp = ch.boss.hp;
+      const scaledBossHp = Math.round((Number(ch.boss.hp) || 520) * powerScale);
+      this.enemyMaxHp = scaledBossHp;
+      this.enemyHp = scaledBossHp;
       this.stageQuestions = this.buildBossQuestionDeck(ch);
     } else {
       const stageData = ch.stages.find((s) => s.stage === stageNum);
       if (!stageData) return;
       this.enemyMeta = { ...stageData.monster };
-      this.enemyMaxHp = stageData.monster.hp;
-      this.enemyHp = stageData.monster.hp;
+      const scaledHp = Math.round((Number(stageData.monster.hp) || 200) * powerScale);
+      this.enemyMaxHp = scaledHp;
+      this.enemyHp = scaledHp;
       this.stageQuestions = [...stageData.questions];
     }
 
+    this.requiredLearnCount = this.stageQuestions.length;
     this.questionIdx = 0;
+    this.clearChestTimers();
     this.els.resultModal.hidden = true;
     this.showSubView('battle');
     this.renderBattleTrack();
@@ -874,12 +1037,9 @@ export class QuestDungeonGame {
 
   buildBossQuestionDeck(chapterData) {
     const allQs = chapterData.stages.flatMap((s) => s.questions);
-    const wrongIds = new Set(this.saveData.wrongQuestions[chapterData.id] || []);
+    const wrongIds = new Set(this.saveData.wrongQuestions?.[chapterData.id] || []);
+    const hintedIds = new Set(this.saveData.hintedQuestions?.[chapterData.id] || []);
 
-    const prioritized = allQs.filter((q) => wrongIds.has(q.id));
-    const others = allQs.filter((q) => !wrongIds.has(q.id));
-
-    // Shuffle both pools
     const shuffle = (arr) => {
       const copy = [...arr];
       for (let i = copy.length - 1; i > 0; i--) {
@@ -889,7 +1049,21 @@ export class QuestDungeonGame {
       return copy;
     };
 
-    return [...shuffle(prioritized), ...shuffle(others)].slice(0, 7);
+    // Priority: (1) previously answered wrong, (2) previously used Hint, (3) remaining chapter vocab
+    const priorityWrong = allQs.filter((q) => wrongIds.has(q.id));
+    const priorityHinted = allQs.filter((q) => !wrongIds.has(q.id) && hintedIds.has(q.id));
+    const others = allQs.filter((q) => !wrongIds.has(q.id) && !hintedIds.has(q.id));
+
+    const targetCount = Math.min(allQs.length, 14); // 12-16 questions for 3-phase Boss
+    return [...shuffle(priorityWrong), ...shuffle(priorityHinted), ...shuffle(others)].slice(0, targetCount);
+  }
+
+  computeBossPhase() {
+    if (!this.isBossStage || this.enemyMaxHp <= 0) return 1;
+    const ratio = this.enemyHp / this.enemyMaxHp;
+    if (ratio <= 0.34) return 3;
+    if (ratio <= 0.67) return 2;
+    return 1;
   }
 
   renderBattleTrack() {
@@ -910,8 +1084,24 @@ export class QuestDungeonGame {
 
   updateBattleHud() {
     const stats = this.getTotalStats();
+    this.els.battleCombo.hidden = this.combo < 2;
     this.els.battleCombo.textContent = `🔥 x${this.combo}`;
     this.els.battleScore.textContent = `${this.stageScore} đ`;
+
+    if (this.els.learnedBadge) {
+      this.els.learnedBadge.textContent = `Đã học: ${this.learnedQuestionIds.size}/${this.requiredLearnCount} từ`;
+    }
+    if (this.els.bossPhaseBadge) {
+      if (this.isBossStage) {
+        this.els.bossPhaseBadge.hidden = false;
+        const phaseLabels = { 1: 'Pha 1/3', 2: '🔥 Pha 2/3', 3: '⚡ Pha 3/3' };
+        this.els.bossPhaseBadge.textContent = phaseLabels[this.bossPhase] || 'Pha 1/3';
+        this.els.bossPhaseBadge.dataset.phase = String(this.bossPhase);
+      } else {
+        this.els.bossPhaseBadge.hidden = true;
+      }
+    }
+
     this.els.hintBtn.textContent = `💡 Gợi ý (-${stats.hintCost}đ · ${this.hintsLeft})`;
     this.els.hintBtn.disabled = this.hintsLeft <= 0 || this.hintUsedOnCurrentQ || this.answeringLocked;
     this.els.potionBtn.textContent = `🧪 Hồi máu (${this.potionsLeft})`;
@@ -930,7 +1120,7 @@ export class QuestDungeonGame {
     this.hintUsedOnCurrentQ = false;
     this.els.qDirection.textContent =
       q.direction === 'vi-to-en' ? '🇻🇳 → 🇬🇧 Dịch sang Tiếng Anh' : '🇬🇧 → 🇻🇳 Dịch sang Tiếng Việt';
-    this.els.qProgress.textContent = `Câu ${this.questionIdx + 1}/${this.stageQuestions.length}`;
+    this.els.qProgress.textContent = `Câu ${(this.questionIdx % this.stageQuestions.length) + 1}/${this.stageQuestions.length}`;
     this.els.qPrompt.textContent = q.prompt;
     this.els.qInput.value = '';
     this.els.qInput.disabled = false;
@@ -980,18 +1170,38 @@ export class QuestDungeonGame {
 
     if (isCorrect) {
       this.combo += 1;
+      this.learnedQuestionIds.add(q.id);
       const isCrit = Math.random() * 100 < stats.crit;
-      const comboMult = 1 + Math.min(0.6, (this.combo - 1) * 0.15);
-      const damage = Math.round(stats.atk * comboMult * (isCrit ? 1.65 : 1));
+      const comboMult = 1 + Math.min(0.55, (this.combo - 1) * 0.12);
+      // Pace damage so clearing a stage requires learning the full stage deck (no 2-word early clear)
+      const baseExpectedHit = Math.max(
+        stats.atk,
+        Math.ceil(this.enemyMaxHp / Math.max(1, this.requiredLearnCount))
+      );
+      const damage = Math.round(
+        Math.min(baseExpectedHit * 1.35, stats.atk * comboMult * (isCrit ? 1.55 : 1))
+      );
       const pts = Math.round(15 + this.combo * 5 + (isCrit ? 10 : 0));
 
       this.stageScore += pts;
-      this.enemyHp = Math.max(0, this.enemyHp - damage);
+      const allWordsLearned = this.learnedQuestionIds.size >= this.requiredLearnCount;
+      let nextEnemyHp = Math.max(0, this.enemyHp - damage);
+      if (!allWordsLearned && nextEnemyHp <= 0) {
+        // Hold enemy at 1 HP until player completes all required words in this stage
+        nextEnemyHp = 1;
+      } else if (allWordsLearned && nextEnemyHp > 0 && this.questionIdx + 1 >= this.requiredLearnCount) {
+        // Finishing blow once every word in the stage is learned
+        nextEnemyHp = 0;
+      }
+
+      const prevPhase = this.bossPhase;
+      this.enemyHp = nextEnemyHp;
       this.heroAnim = 'attack';
       this.heroAnimTimer = 0.42;
       this.enemyAnim = 'hurt';
       this.enemyAnimTimer = 0.4;
       this.shakeTimer = isCrit ? 0.28 : 0.14;
+      this.sfx.playHit(isCrit);
 
       this.spawnFloatingText(
         isCrit ? `CRIT! -${damage}` : `-${damage}`,
@@ -1001,13 +1211,34 @@ export class QuestDungeonGame {
         isCrit ? 18 : 15
       );
 
-      // Remove from wrongQuestions if mastered
-      if (Array.isArray(this.saveData.wrongQuestions[chId])) {
-        this.saveData.wrongQuestions[chId] = this.saveData.wrongQuestions[chId].filter(
-          (id) => id !== q.id
-        );
-        this.persistSave();
+      // 3-Phase Boss transition check
+      if (this.isBossStage && this.enemyHp > 0) {
+        const nextPhase = this.computeBossPhase();
+        if (nextPhase > prevPhase) {
+          this.bossPhase = nextPhase;
+          this.shakeTimer = 0.36;
+          this.sfx.playBossPhase();
+          const phaseBanner =
+            nextPhase === 2 ? '🔥 PHA 2: CUỒNG NỘ!' : '⚡ PHA 3: TUYỆT KỸ CUỐI!';
+          this.spawnFloatingText(phaseBanner, 180, 48, '#FBBF24', 15);
+        }
       }
+
+      // Remove from wrongQuestions & hintedQuestions if mastered without hint
+      let saveDirty = false;
+      if (Array.isArray(this.saveData.wrongQuestions?.[chId]) && this.saveData.wrongQuestions[chId].includes(q.id)) {
+        this.saveData.wrongQuestions[chId] = this.saveData.wrongQuestions[chId].filter((id) => id !== q.id);
+        saveDirty = true;
+      }
+      if (
+        !this.hintUsedOnCurrentQ &&
+        Array.isArray(this.saveData.hintedQuestions?.[chId]) &&
+        this.saveData.hintedQuestions[chId].includes(q.id)
+      ) {
+        this.saveData.hintedQuestions[chId] = this.saveData.hintedQuestions[chId].filter((id) => id !== q.id);
+        saveDirty = true;
+      }
+      if (saveDirty) this.persistSave();
 
       this.els.qFeedback.textContent = `✅ Chính xác! ${q.meaning} — ${q.explanation}`;
       this.els.qFeedback.className = 'qd-q-feedback qd-q-feedback--ok';
@@ -1022,10 +1253,11 @@ export class QuestDungeonGame {
         this.persistSave();
       }
 
-      // Shield gives a 25% PARRY chance halving incoming damage
+      // Shield gives a 25% PARRY chance halving incoming damage; Boss Phase 2/3 hits slightly harder
       const hasShield = Boolean(this.saveData.equipped.shield);
       const isParry = hasShield && Math.random() < 0.25;
-      const rawDmg = Number(this.enemyMeta.atk) || 12;
+      const phaseAtkBonus = this.isBossStage ? (this.bossPhase - 1) * 3 : 0;
+      const rawDmg = (Number(this.enemyMeta.atk) || 12) + phaseAtkBonus;
       const takenDmg = isParry ? Math.max(3, Math.round(rawDmg * 0.5)) : rawDmg;
 
       this.heroHp = Math.max(0, this.heroHp - takenDmg);
@@ -1035,6 +1267,7 @@ export class QuestDungeonGame {
       this.heroAnimTimer = 0.45;
       this.shakeTimer = 0.26;
       this.redFlashAlpha = 0.42;
+      this.sfx.playHurt(isParry);
 
       this.spawnFloatingText(
         isParry ? `PARRY! -${takenDmg}` : `-${takenDmg}`,
@@ -1052,17 +1285,16 @@ export class QuestDungeonGame {
 
     setTimeout(() => {
       if (!this.battleActive) return;
-      if (this.enemyHp <= 0) {
+      if (this.enemyHp <= 0 && this.learnedQuestionIds.size >= this.requiredLearnCount) {
         this.handleStageVictory();
       } else if (this.heroHp <= 0) {
         this.handleStageDefeat();
       } else {
         this.questionIdx += 1;
-        // Loop deck cleanly if monster still has HP after all questions
         this.answeringLocked = false;
         this.renderCurrentQuestion();
       }
-    }, 1200);
+    }, 1050);
   }
 
   useHint() {
@@ -1074,6 +1306,22 @@ export class QuestDungeonGame {
     this.hintsLeft -= 1;
     this.hintUsedOnCurrentQ = true;
     this.stageScore = Math.max(0, this.stageScore - stats.hintCost);
+    this.sfx.playClick();
+
+    // Record hinted question for Boss priority
+    const chId = this.selectedChapterData?.id;
+    if (chId) {
+      if (!this.saveData.hintedQuestions || typeof this.saveData.hintedQuestions !== 'object') {
+        this.saveData.hintedQuestions = {};
+      }
+      if (!Array.isArray(this.saveData.hintedQuestions[chId])) {
+        this.saveData.hintedQuestions[chId] = [];
+      }
+      if (!this.saveData.hintedQuestions[chId].includes(q.id)) {
+        this.saveData.hintedQuestions[chId].push(q.id);
+        this.persistSave();
+      }
+    }
 
     // Eliminate 2 wrong choice buttons
     const correctNorm = normalizeAnswerText(q.displayAnswer);
@@ -1096,6 +1344,7 @@ export class QuestDungeonGame {
     this.potionsLeft -= 1;
     const healAmt = Math.round(this.heroMaxHp * 0.35);
     this.heroHp = Math.min(this.heroMaxHp, this.heroHp + healAmt);
+    this.sfx.playHeal();
     this.spawnFloatingText(`+${healAmt} HP`, 96, 68, '#22C55E', 16);
     this.updateBattleHud();
   }
@@ -1172,15 +1421,15 @@ export class QuestDungeonGame {
     const roll = Math.random();
     let rarity = 'common';
     if (chestType === 'gold') {
-      // Rương Vàng: tối thiểu bậc Hiếm (Rare)
-      if (roll < 0.1) rarity = 'legendary';
-      else if (roll < 0.45) rarity = 'epic';
+      // Rương Vàng (Boss): Thường 0%, Hiếm 72%, Sử thi 23%, Huyền thoại 5%
+      if (roll < 0.05) rarity = 'legendary';
+      else if (roll < 0.28) rarity = 'epic';
       else rarity = 'rare';
     } else {
-      // Rương Bạc
-      if (roll < 0.02) rarity = 'legendary';
-      else if (roll < 0.14) rarity = 'epic';
-      else if (roll < 0.48) rarity = 'rare';
+      // Rương Bạc (màn thường): Thường 82%, Hiếm 15%, Sử thi 2.5%, Huyền thoại 0.5%
+      if (roll < 0.005) rarity = 'legendary';
+      else if (roll < 0.03) rarity = 'epic';
+      else if (roll < 0.18) rarity = 'rare';
       else rarity = 'common';
     }
 
@@ -1213,51 +1462,22 @@ export class QuestDungeonGame {
   }
 
   renderVictoryModal({ chestType, reward, totalEarned }) {
-    const rMeta = RARITY_META[reward.item.rarity] || RARITY_META.common;
-    const resolved = this.getResolvedItem(reward.item.id);
+    this.clearChestTimers();
 
     this.els.resultEmoji.textContent = this.isBossStage ? '👑' : '🎉';
     this.els.resultTitle.textContent = this.isBossStage
       ? `Hạ gục Boss ${this.enemyMeta.name}!`
       : `Vượt qua Màn ${this.currentStageNum}!`;
-    this.els.resultSubtitle.textContent = `Điểm màn này: +${totalEarned} đ · Kỷ lục cá nhân: ${this.saveData.bestScore} đ`;
+    this.els.resultSubtitle.textContent = `Đã học: ${this.learnedQuestionIds.size}/${this.requiredLearnCount} từ · Điểm màn này: +${totalEarned} đ · Kỷ lục: ${this.saveData.bestScore} đ`;
 
-    // Animated rarity chest reveal card
-    this.els.chestBox.hidden = false;
-    this.els.chestBox.style.setProperty('--rarity-color', rMeta.color);
-    this.els.chestBox.style.setProperty('--rarity-bg', rMeta.bg);
-    const statLine = [
-      resolved.atk > 0 ? `+${resolved.atk} ATK` : '',
-      resolved.hp > 0 ? `+${resolved.hp} HP` : '',
-      resolved.crit > 0 ? `+${resolved.crit}% CRIT` : '',
-      resolved.hintDiscount > 0 ? `-${resolved.hintDiscount}đ Gợi ý` : '',
-    ]
-      .filter(Boolean)
-      .join(' · ');
-
-    this.els.chestBox.innerHTML = `
-      <div class="qd-chest-header">
-        <span>${chestType === 'gold' ? '🏆 Rương Vàng' : '🥈 Rương Bạc'}</span>
-        <span class="qd-rarity-tag" style="background:${rMeta.color};">${rMeta.label}</span>
-      </div>
-      <div class="qd-chest-item-name">${this.escapeHtml(reward.item.name)} (Lv.${reward.newLevel})</div>
-      <div class="qd-chest-item-stats">${SLOT_LABELS[reward.item.slot]} · ${statLine}</div>
-      <div class="qd-chest-item-note">
-        ${
-          reward.upgraded
-            ? '⬆️ Trùng trang bị — Tự động nâng cấp +1 tăng chỉ số!'
-            : reward.autoEquipped
-              ? '✨ Đã tự động trang bị vào ô trống!'
-              : '🎒 Đã cất vào kho trang bị.'
-        }
-      </div>
-    `;
+    // 3-Step Animated Gacha Chest Reveal
+    this.startChestRevealSequence(chestType, reward);
 
     // Boss Vocabulary Recap Table
     if (this.isBossStage && this.encounteredQuestions.length > 0) {
       this.els.bossRecap.hidden = false;
       this.els.bossRecap.innerHTML = `
-        <div class="qd-recap-title">📖 Tổng kết từ/câu đã gặp trong trận Boss:</div>
+        <div class="qd-recap-title">📖 Tổng kết ${this.encounteredQuestions.length} từ/câu đã gặp trong trận Boss:</div>
         <ul class="qd-recap-list">
           ${this.encounteredQuestions
             .map(
@@ -1276,6 +1496,7 @@ export class QuestDungeonGame {
       this.els.resultPrimaryBtn.textContent =
         this.currentStageNum === 5 ? '⚔️ Thách đấu BOSS' : `Màn tiếp theo (Màn ${this.currentStageNum + 1})`;
       this.els.resultPrimaryBtn.onclick = () => {
+        this.clearChestTimers();
         this.els.resultModal.hidden = true;
         this.startStageBattle(this.currentStageNum + 1);
       };
@@ -1283,6 +1504,7 @@ export class QuestDungeonGame {
       this.els.resultSubtitle.textContent = `👑 MAX · Hoàn thành 100% Dungeon! Điểm màn này: +${totalEarned} đ · Kỷ lục: ${this.saveData.bestScore} đ`;
       this.els.resultPrimaryBtn.textContent = '🏆 Xem BXH Dungeon';
       this.els.resultPrimaryBtn.onclick = () => {
+        this.clearChestTimers();
         this.els.resultModal.hidden = true;
         this.showSubView('chapters');
         this.renderDungeonLeaderboard(this.els.dungeonLbList, this.els.dungeonLbSummary);
@@ -1291,6 +1513,7 @@ export class QuestDungeonGame {
     } else {
       this.els.resultPrimaryBtn.textContent = '🎒 Xem Trang bị';
       this.els.resultPrimaryBtn.onclick = () => {
+        this.clearChestTimers();
         this.els.resultModal.hidden = true;
         this.renderStagesList();
         this.showSubView('stages');
@@ -1299,6 +1522,136 @@ export class QuestDungeonGame {
     }
 
     this.els.resultModal.hidden = false;
+  }
+
+  startChestRevealSequence(chestType, reward) {
+    const rMeta = RARITY_META[reward.item.rarity] || RARITY_META.common;
+    const isGold = chestType === 'gold';
+    const chestLabel = isGold ? '🏆 Rương Vàng' : '🥈 Rương Bạc';
+    const chestIcon = isGold ? '🎁' : '🧰';
+
+    this.els.chestBox.hidden = false;
+    this.els.chestBox.style.setProperty('--rarity-color', rMeta.color);
+    this.els.chestBox.style.setProperty('--rarity-bg', rMeta.bg);
+
+    // STEP 1: Chest drops in & shakes gently (click to open or auto-open after 1.2s)
+    this.els.chestBox.className = 'qd-chest-box qd-chest-box--step1';
+    this.els.chestBox.innerHTML = `
+      <div class="qd-chest-stage">
+        <div class="qd-chest-header"><span>${chestLabel}</span></div>
+        <button type="button" class="qd-chest-trigger" id="qd-chest-open-trigger" aria-label="Chạm để mở rương">
+          <span class="qd-chest-icon qd-chest-icon--shake">${chestIcon}</span>
+          <span class="qd-chest-cta">✨ Chạm để mở (hoặc tự mở...)</span>
+        </button>
+      </div>
+    `;
+    this.sfx.playChestShake();
+
+    let triggered = false;
+    const goStep2 = () => {
+      if (triggered) return;
+      triggered = true;
+      this.clearChestTimers();
+
+      // STEP 2: Charge-up glow in upcoming rarity color
+      this.els.chestBox.className = 'qd-chest-box qd-chest-box--step2';
+      this.els.chestBox.innerHTML = `
+        <div class="qd-chest-stage">
+          <div class="qd-chest-header">
+            <span>${chestLabel}</span>
+            <span class="qd-rarity-tag" style="background:${rMeta.color};color:#fff;">Đang mở...</span>
+          </div>
+          <div class="qd-chest-charge-wrap">
+            <div class="qd-chest-aura"></div>
+            <span class="qd-chest-icon qd-chest-icon--charge">${chestIcon}</span>
+          </div>
+          <div class="qd-chest-cta">Ánh sáng bậc ${rMeta.label} đang bùng lên!</div>
+        </div>
+      `;
+      this.sfx.playChestCharge(reward.item.rarity);
+
+      // STEP 3: Burst open with light rays + sparkles + item stat card + Mặc ngay button
+      const tReveal = setTimeout(() => {
+        this.renderChestRevealStep3(chestType, reward);
+      }, 650);
+      this.chestTimers.push(tReveal);
+    };
+
+    const triggerBtn = this.els.chestBox.querySelector('#qd-chest-open-trigger');
+    if (triggerBtn) {
+      triggerBtn.addEventListener('click', goStep2);
+    }
+
+    const tAuto = setTimeout(goStep2, 1200);
+    this.chestTimers.push(tAuto);
+  }
+
+  renderChestRevealStep3(chestType, reward) {
+    const rMeta = RARITY_META[reward.item.rarity] || RARITY_META.common;
+    const resolved = this.getResolvedItem(reward.item.id);
+    const isGold = chestType === 'gold';
+    const isEquipped = this.saveData.equipped[reward.item.slot] === reward.item.id;
+
+    const statLine = [
+      resolved.atk > 0 ? `+${resolved.atk} ATK` : '',
+      resolved.hp > 0 ? `+${resolved.hp} HP` : '',
+      resolved.crit > 0 ? `+${resolved.crit}% CRIT` : '',
+      resolved.hintDiscount > 0 ? `-${resolved.hintDiscount}đ Gợi ý` : '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
+
+    this.els.chestBox.className = 'qd-chest-box qd-chest-box--step3';
+    this.els.chestBox.innerHTML = `
+      <div class="qd-chest-rays" aria-hidden="true"></div>
+      <div class="qd-chest-sparkles" aria-hidden="true">✨ ⭐ ✨</div>
+      <div class="qd-chest-header">
+        <span>${isGold ? '🏆 Rương Vàng' : '🥈 Rương Bạc'}</span>
+        <span class="qd-rarity-tag" style="background:${rMeta.color};color:#fff;">${rMeta.label}</span>
+      </div>
+      <div class="qd-chest-item-name" style="color:${rMeta.color};">${this.escapeHtml(reward.item.name)} (Lv.${reward.newLevel})</div>
+      <div class="qd-chest-item-stats">${SLOT_LABELS[reward.item.slot]} · ${statLine}</div>
+      <div class="qd-chest-item-note">
+        ${
+          reward.upgraded
+            ? '⬆️ Trùng trang bị — Tự động cường hóa +1 tăng chỉ số!'
+            : reward.autoEquipped
+              ? '✨ Đã tự động trang bị vào ô trống!'
+              : '🎒 Đã cất vào kho trang bị.'
+        }
+      </div>
+      <div class="qd-chest-equip-row">
+        <button type="button" id="qd-chest-equip-btn" class="btn ${isEquipped ? 'btn--surface' : 'btn--primary'} btn--sm" ${
+      isEquipped ? 'disabled' : ''
+    }>
+          ${isEquipped ? '✅ Đang mặc' : '⚡ Mặc ngay'}
+        </button>
+      </div>
+      <div class="qd-chest-rates-mini">
+        ${
+          isGold
+            ? 'Tỉ lệ Rương Vàng: Hiếm 72% · Sử thi 23% · Huyền thoại 5%'
+            : 'Tỉ lệ Rương Bạc: Thường 82% · Hiếm 15% · Sử thi 2.5% · Huyền thoại 0.5%'
+        }
+      </div>
+    `;
+    this.sfx.playChestReveal(reward.item.rarity);
+
+    const equipBtn = this.els.chestBox.querySelector('#qd-chest-equip-btn');
+    if (equipBtn && !isEquipped) {
+      equipBtn.addEventListener('click', () => {
+        this.saveData.equipped[reward.item.slot] = reward.item.id;
+        this.persistSave();
+        this.sfx.playClick();
+        if (this.onEquipmentChange) {
+          this.onEquipmentChange(this.getCompactEquippedPayload());
+        }
+        this.syncDungeonLeaderboardMilestone();
+        equipBtn.textContent = '✅ Đã mặc!';
+        equipBtn.disabled = true;
+        equipBtn.className = 'btn btn--surface btn--sm';
+      });
+    }
   }
 
   // ==========================================================================

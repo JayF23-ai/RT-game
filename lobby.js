@@ -13,7 +13,7 @@ import {
   normalizeOutfit,
   drawEquippedCharacter,
   renderEquippedPreview,
-} from './utils/character-renderer.js?v=20261220';
+} from './utils/character-renderer.js?v=20261221';
 
 export { AVATAR_OUTFITS, normalizeOutfit };
 

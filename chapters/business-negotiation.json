@@ -1,0 +1,668 @@
+{
+  "id": "business-negotiation",
+  "title": "Chương 6: Đàm phán & Kinh doanh",
+  "boss": {
+    "name": "Trùm Thương Lượng",
+    "icon": "🎩",
+    "hp": 580,
+    "atk": 21,
+    "taunt": "Chứng minh bản lĩnh thương thuyết bằng tiếng Anh để chốt hợp đồng!"
+  },
+  "stages": [
+    {
+      "stage": 1,
+      "title": "Màn 1: Đề xuất & Báo giá",
+      "monster": {
+        "name": "Golem Báo Giá",
+        "icon": "🧾",
+        "hp": 195,
+        "atk": 12
+      },
+      "questions": [
+        {
+          "id": "bn_1_1",
+          "direction": "en-to-vi",
+          "prompt": "proposal",
+          "displayAnswer": "bản đề xuất",
+          "acceptedAnswers": [
+            "bản đề xuất",
+            "ban de xuat",
+            "đề xuất",
+            "de xuat"
+          ],
+          "choices": [
+            "bản đề xuất",
+            "hóa đơn",
+            "biên lai",
+            "khiếu nại"
+          ],
+          "meaning": "proposal = bản đề xuất",
+          "explanation": "Business proposal = bản đề xuất hợp tác kinh doanh."
+        },
+        {
+          "id": "bn_1_2",
+          "direction": "en-to-vi",
+          "prompt": "quotation",
+          "displayAnswer": "bảng báo giá",
+          "acceptedAnswers": [
+            "bảng báo giá",
+            "bang bao gia",
+            "báo giá",
+            "bao gia"
+          ],
+          "choices": [
+            "bảng báo giá",
+            "bản hợp đồng",
+            "danh thiếp",
+            "lịch giao hàng"
+          ],
+          "meaning": "quotation = bảng báo giá",
+          "explanation": "Request a quotation = yêu cầu gửi bảng báo giá."
+        },
+        {
+          "id": "bn_1_3",
+          "direction": "vi-to-en",
+          "prompt": "ngân sách",
+          "displayAnswer": "budget",
+          "acceptedAnswers": [
+            "budget",
+            "financial plan"
+          ],
+          "choices": [
+            "budget",
+            "profit",
+            "margin",
+            "invoice"
+          ],
+          "meaning": "budget = ngân sách",
+          "explanation": "Stay within budget = giữ chi phí trong phạm vi ngân sách."
+        },
+        {
+          "id": "bn_1_4",
+          "direction": "en-to-vi",
+          "prompt": "estimate",
+          "displayAnswer": "ước tính chi phí",
+          "acceptedAnswers": [
+            "ước tính chi phí",
+            "uoc tinh chi phi",
+            "ước tính",
+            "dự toán",
+            "uoc tinh",
+            "du toan"
+          ],
+          "choices": [
+            "ước tính chi phí",
+            "thanh toán",
+            "hoàn thuế",
+            "giảm giá"
+          ],
+          "meaning": "estimate = ước tính chi phí",
+          "explanation": "Cost estimate = bản dự toán chi phí sơ bộ."
+        },
+        {
+          "id": "bn_1_5",
+          "direction": "vi-to-en",
+          "prompt": "khách hàng doanh nghiệp",
+          "displayAnswer": "client",
+          "acceptedAnswers": [
+            "client",
+            "customer"
+          ],
+          "choices": [
+            "client",
+            "vendor",
+            "partner",
+            "founder"
+          ],
+          "meaning": "client = khách hàng doanh nghiệp",
+          "explanation": "Key client = khách hàng trọng điểm."
+        },
+        {
+          "id": "bn_1_6",
+          "direction": "en-to-vi",
+          "prompt": "deliverable",
+          "displayAnswer": "sản phẩm bàn giao",
+          "acceptedAnswers": [
+            "sản phẩm bàn giao",
+            "san pham ban giao",
+            "hạng mục bàn giao",
+            "hang muc ban giao"
+          ],
+          "choices": [
+            "sản phẩm bàn giao",
+            "chi phí phát sinh",
+            "điều khoản phạt",
+            "bảo hành"
+          ],
+          "meaning": "deliverable = sản phẩm bàn giao",
+          "explanation": "Project deliverables = các đầu mục sản phẩm cần bàn giao."
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "title": "Màn 2: Thương lượng & Nhượng bộ",
+      "monster": {
+        "name": "Kỵ Sĩ Mặc Cả",
+        "icon": "⚖️",
+        "hp": 210,
+        "atk": 13
+      },
+      "questions": [
+        {
+          "id": "bn_2_1",
+          "direction": "en-to-vi",
+          "prompt": "negotiate",
+          "displayAnswer": "đàm phán",
+          "acceptedAnswers": [
+            "đàm phán",
+            "dam phan",
+            "thương lượng",
+            "thuong luong"
+          ],
+          "choices": [
+            "đàm phán",
+            "từ chối",
+            "đầu tư",
+            "kiểm toán"
+          ],
+          "meaning": "negotiate = đàm phán",
+          "explanation": "Negotiate better terms = đàm phán các điều khoản có lợi hơn."
+        },
+        {
+          "id": "bn_2_2",
+          "direction": "en-to-vi",
+          "prompt": "compromise",
+          "displayAnswer": "thỏa hiệp",
+          "acceptedAnswers": [
+            "thỏa hiệp",
+            "thoa hiep",
+            "nhượng bộ lẫn nhau",
+            "nhuong bo lan nhau"
+          ],
+          "choices": [
+            "thỏa hiệp",
+            "tranh chấp",
+            "độc quyền",
+            "phá sản"
+          ],
+          "meaning": "compromise = thỏa hiệp",
+          "explanation": "Reach a compromise = đạt được sự thỏa hiệp giữa hai bên."
+        },
+        {
+          "id": "bn_2_3",
+          "direction": "vi-to-en",
+          "prompt": "đề xuất ngược lại",
+          "displayAnswer": "counteroffer",
+          "acceptedAnswers": [
+            "counteroffer",
+            "counter offer"
+          ],
+          "choices": [
+            "counteroffer",
+            "discount",
+            "deposit",
+            "commission"
+          ],
+          "meaning": "counteroffer = đề xuất ngược lại",
+          "explanation": "Make a counteroffer = đưa ra mức giá/điều kiện đề xuất lại."
+        },
+        {
+          "id": "bn_2_4",
+          "direction": "en-to-vi",
+          "prompt": "leverage",
+          "displayAnswer": "lợi thế đàm phán",
+          "acceptedAnswers": [
+            "lợi thế đàm phán",
+            "loi the dam phan",
+            "đòn bẩy",
+            "lợi thế",
+            "don bay",
+            "loi the"
+          ],
+          "choices": [
+            "lợi thế đàm phán",
+            "rủi ro",
+            "khoản nợ",
+            "thiệt hại"
+          ],
+          "meaning": "leverage = lợi thế đàm phán",
+          "explanation": "Have strong leverage = nắm giữ lợi thế mạnh trên bàn đàm phán."
+        },
+        {
+          "id": "bn_2_5",
+          "direction": "vi-to-en",
+          "prompt": "đôi bên cùng có lợi",
+          "displayAnswer": "win-win",
+          "acceptedAnswers": [
+            "win-win",
+            "win win",
+            "mutually beneficial"
+          ],
+          "choices": [
+            "win-win",
+            "one-sided",
+            "break-even",
+            "short-term"
+          ],
+          "meaning": "win-win = đôi bên cùng có lợi",
+          "explanation": "A win-win solution = giải pháp đôi bên cùng có lợi."
+        },
+        {
+          "id": "bn_2_6",
+          "direction": "en-to-vi",
+          "prompt": "concession",
+          "displayAnswer": "sự nhượng bộ",
+          "acceptedAnswers": [
+            "sự nhượng bộ",
+            "su nhuong bo",
+            "nhượng bộ",
+            "nhuong bo"
+          ],
+          "choices": [
+            "sự nhượng bộ",
+            "yêu sách",
+            "điều kiện tiên quyết",
+            "khiếu kiện"
+          ],
+          "meaning": "concession = sự nhượng bộ",
+          "explanation": "Make a small concession = nhượng bộ một phần nhỏ để chốt deal."
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "title": "Màn 3: Hợp đồng & Điều khoản",
+      "monster": {
+        "name": "Rồng Điều Khoản",
+        "icon": "📜",
+        "hp": 225,
+        "atk": 14
+      },
+      "questions": [
+        {
+          "id": "bn_3_1",
+          "direction": "en-to-vi",
+          "prompt": "clause",
+          "displayAnswer": "điều khoản hợp đồng",
+          "acceptedAnswers": [
+            "điều khoản hợp đồng",
+            "dieu khoan hop dong",
+            "điều khoản",
+            "dieu khoan"
+          ],
+          "choices": [
+            "điều khoản hợp đồng",
+            "chữ ký",
+            "phụ lục",
+            "tiêu đề"
+          ],
+          "meaning": "clause = điều khoản hợp đồng",
+          "explanation": "Confidentiality clause = điều khoản bảo mật thông tin."
+        },
+        {
+          "id": "bn_3_2",
+          "direction": "en-to-vi",
+          "prompt": "binding",
+          "displayAnswer": "có tính ràng buộc pháp lý",
+          "acceptedAnswers": [
+            "có tính ràng buộc pháp lý",
+            "co tinh rang buoc phap ly",
+            "ràng buộc",
+            "rang buoc"
+          ],
+          "choices": [
+            "có tính ràng buộc pháp lý",
+            "tạm thời",
+            "tự nguyện",
+            "vô hiệu"
+          ],
+          "meaning": "binding = có tính ràng buộc pháp lý",
+          "explanation": "A legally binding agreement = thỏa thuận có giá trị ràng buộc pháp lý."
+        },
+        {
+          "id": "bn_3_3",
+          "direction": "vi-to-en",
+          "prompt": "gia hạn hợp đồng",
+          "displayAnswer": "renew",
+          "acceptedAnswers": [
+            "renew",
+            "extend"
+          ],
+          "choices": [
+            "renew",
+            "terminate",
+            "revoke",
+            "suspend"
+          ],
+          "meaning": "renew = gia hạn hợp đồng",
+          "explanation": "Renew the annual contract = gia hạn hợp đồng thường niên."
+        },
+        {
+          "id": "bn_3_4",
+          "direction": "en-to-vi",
+          "prompt": "terminate",
+          "displayAnswer": "chấm dứt hợp đồng",
+          "acceptedAnswers": [
+            "chấm dứt hợp đồng",
+            "cham dut hop dong",
+            "chấm dứt",
+            "hủy bỏ",
+            "cham dut",
+            "huy bo"
+          ],
+          "choices": [
+            "chấm dứt hợp đồng",
+            "ký kết",
+            "phê duyệt",
+            "chuyển nhượng"
+          ],
+          "meaning": "terminate = chấm dứt hợp đồng",
+          "explanation": "Terminate the agreement early = chấm dứt hợp đồng trước thời hạn."
+        },
+        {
+          "id": "bn_3_5",
+          "direction": "vi-to-en",
+          "prompt": "bảo mật / kín",
+          "displayAnswer": "confidential",
+          "acceptedAnswers": [
+            "confidential",
+            "secret",
+            "classified"
+          ],
+          "choices": [
+            "confidential",
+            "public",
+            "optional",
+            "flexible"
+          ],
+          "meaning": "confidential = bảo mật / kín",
+          "explanation": "Non-disclosure / confidential info = thông tin bảo mật."
+        },
+        {
+          "id": "bn_3_6",
+          "direction": "en-to-vi",
+          "prompt": "liability",
+          "displayAnswer": "trách nhiệm pháp lý",
+          "acceptedAnswers": [
+            "trách nhiệm pháp lý",
+            "trach nhiem phap ly",
+            "nghĩa vụ pháp lý",
+            "khoản nợ",
+            "nghia vu phap ly",
+            "khoan no"
+          ],
+          "choices": [
+            "trách nhiệm pháp lý",
+            "tài sản ròng",
+            "lợi nhuận gộp",
+            "cổ tức"
+          ],
+          "meaning": "liability = trách nhiệm pháp lý",
+          "explanation": "Limited liability = trách nhiệm hữu hạn."
+        }
+      ]
+    },
+    {
+      "stage": 4,
+      "title": "Màn 4: Doanh thu & Lợi nhuận",
+      "monster": {
+        "name": "Quái Vật Lợi Nhuận",
+        "icon": "💹",
+        "hp": 240,
+        "atk": 15
+      },
+      "questions": [
+        {
+          "id": "bn_4_1",
+          "direction": "en-to-vi",
+          "prompt": "revenue",
+          "displayAnswer": "doanh thu",
+          "acceptedAnswers": [
+            "doanh thu",
+            "tổng doanh thu",
+            "tong doanh thu"
+          ],
+          "choices": [
+            "doanh thu",
+            "chi phí",
+            "thuế thu nhập",
+            "tiền lương"
+          ],
+          "meaning": "revenue = doanh thu",
+          "explanation": "Annual revenue = doanh thu hàng năm."
+        },
+        {
+          "id": "bn_4_2",
+          "direction": "en-to-vi",
+          "prompt": "profit margin",
+          "displayAnswer": "biên lợi nhuận",
+          "acceptedAnswers": [
+            "biên lợi nhuận",
+            "bien loi nhuan",
+            "tỷ suất lợi nhuận",
+            "ty suat loi nhuan"
+          ],
+          "choices": [
+            "biên lợi nhuận",
+            "vốn điều lệ",
+            "lãi suất vay",
+            "tồn kho"
+          ],
+          "meaning": "profit margin = biên lợi nhuận",
+          "explanation": "Improve our profit margin = cải thiện biên lợi nhuận."
+        },
+        {
+          "id": "bn_4_3",
+          "direction": "vi-to-en",
+          "prompt": "hòa vốn",
+          "displayAnswer": "break even",
+          "acceptedAnswers": [
+            "break even",
+            "break-even"
+          ],
+          "choices": [
+            "break even",
+            "go bankrupt",
+            "cash out",
+            "scale up"
+          ],
+          "meaning": "break even = hòa vốn",
+          "explanation": "Reach the break-even point = đạt điểm hòa vốn."
+        },
+        {
+          "id": "bn_4_4",
+          "direction": "en-to-vi",
+          "prompt": "stakeholder",
+          "displayAnswer": "bên liên quan",
+          "acceptedAnswers": [
+            "bên liên quan",
+            "ben lien quan",
+            "các bên liên quan",
+            "cac ben lien quan"
+          ],
+          "choices": [
+            "bên liên quan",
+            "đối thủ cạnh tranh",
+            "nhà cung cấp",
+            "người tiêu dùng"
+          ],
+          "meaning": "stakeholder = bên liên quan",
+          "explanation": "Key stakeholders = những bên có quyền lợi liên quan đến dự án."
+        },
+        {
+          "id": "bn_4_5",
+          "direction": "vi-to-en",
+          "prompt": "thị phần",
+          "displayAnswer": "market share",
+          "acceptedAnswers": [
+            "market share",
+            "share of market"
+          ],
+          "choices": [
+            "market share",
+            "stock price",
+            "supply chain",
+            "target group"
+          ],
+          "meaning": "market share = thị phần",
+          "explanation": "Expand market share = mở rộng thị phần."
+        },
+        {
+          "id": "bn_4_6",
+          "direction": "en-to-vi",
+          "prompt": "forecast",
+          "displayAnswer": "dự báo tài chính",
+          "acceptedAnswers": [
+            "dự báo tài chính",
+            "du bao tai chinh",
+            "dự báo",
+            "du bao"
+          ],
+          "choices": [
+            "dự báo tài chính",
+            "báo cáo cũ",
+            "kiểm kê",
+            "quyết toán"
+          ],
+          "meaning": "forecast = dự báo tài chính",
+          "explanation": "Sales forecast for Q4 = dự báo doanh số quý 4."
+        }
+      ]
+    },
+    {
+      "stage": 5,
+      "title": "Màn 5: Chốt Deal & Quan hệ đối tác",
+      "monster": {
+        "name": "Thủ Lĩnh Liên Minh",
+        "icon": "🦁",
+        "hp": 255,
+        "atk": 16
+      },
+      "questions": [
+        {
+          "id": "bn_5_1",
+          "direction": "en-to-vi",
+          "prompt": "finalize",
+          "displayAnswer": "hoàn tất / chốt cuối cùng",
+          "acceptedAnswers": [
+            "hoàn tất / chốt cuối cùng",
+            "hoan tat / chot cuoi cung",
+            "hoàn tất",
+            "chốt",
+            "hoan tat",
+            "chot"
+          ],
+          "choices": [
+            "hoàn tất / chốt cuối cùng",
+            "trì hoãn",
+            "khảo sát",
+            "thử nghiệm"
+          ],
+          "meaning": "finalize = hoàn tất / chốt cuối cùng",
+          "explanation": "Finalize the deal today = chốt hoàn tất thương vụ hôm nay."
+        },
+        {
+          "id": "bn_5_2",
+          "direction": "en-to-vi",
+          "prompt": "partnership",
+          "displayAnswer": "quan hệ đối tác",
+          "acceptedAnswers": [
+            "quan hệ đối tác",
+            "quan he doi tac",
+            "hợp tác chiến lược",
+            "hop tac chien luoc"
+          ],
+          "choices": [
+            "quan hệ đối tác",
+            "cạnh tranh",
+            "sáp nhập",
+            "giải thể"
+          ],
+          "meaning": "partnership = quan hệ đối tác",
+          "explanation": "Long-term partnership = quan hệ đối tác lâu dài."
+        },
+        {
+          "id": "bn_5_3",
+          "direction": "vi-to-en",
+          "prompt": "sự đồng thuận",
+          "displayAnswer": "consensus",
+          "acceptedAnswers": [
+            "consensus",
+            "agreement"
+          ],
+          "choices": [
+            "consensus",
+            "conflict",
+            "debate",
+            "objection"
+          ],
+          "meaning": "consensus = sự đồng thuận",
+          "explanation": "Build consensus among directors = tạo sự đồng thuận giữa các giám đốc."
+        },
+        {
+          "id": "bn_5_4",
+          "direction": "en-to-vi",
+          "prompt": "incentive",
+          "displayAnswer": "ưu đãi / động lực khuyến khích",
+          "acceptedAnswers": [
+            "ưu đãi / động lực khuyến khích",
+            "uu dai / dong luc khuyen khich",
+            "ưu đãi",
+            "khuyến khích",
+            "uu dai",
+            "khuyen khich"
+          ],
+          "choices": [
+            "ưu đãi / động lực khuyến khích",
+            "hình phạt",
+            "phụ thu",
+            "rào cản"
+          ],
+          "meaning": "incentive = ưu đãi / động lực khuyến khích",
+          "explanation": "Sales incentive = chính sách thưởng khuyến khích bán hàng."
+        },
+        {
+          "id": "bn_5_5",
+          "direction": "vi-to-en",
+          "prompt": "nhà cung cấp",
+          "displayAnswer": "supplier",
+          "acceptedAnswers": [
+            "supplier",
+            "vendor"
+          ],
+          "choices": [
+            "supplier",
+            "buyer",
+            "broker",
+            "auditor"
+          ],
+          "meaning": "supplier = nhà cung cấp",
+          "explanation": "Reliable supplier = nhà cung cấp đáng tin cậy."
+        },
+        {
+          "id": "bn_5_6",
+          "direction": "en-to-vi",
+          "prompt": "acquire",
+          "displayAnswer": "mua lại / thâu tóm",
+          "acceptedAnswers": [
+            "mua lại / thâu tóm",
+            "mua lai / thau tom",
+            "mua lại",
+            "thâu tóm",
+            "mua lai",
+            "thau tom"
+          ],
+          "choices": [
+            "mua lại / thâu tóm",
+            "bán tháo",
+            "niêm yết",
+            "cho thuê"
+          ],
+          "meaning": "acquire = mua lại / thâu tóm",
+          "explanation": "Acquire a smaller startup = mua lại một công ty khởi nghiệp nhỏ hơn."
+        }
+      ]
+    }
+  ]
+}

@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=20261220" />
+  <link rel="stylesheet" href="style.css?v=20261221" />
 </head>
 <body>
   <div id="app">
@@ -457,6 +457,9 @@
           </button>
           <h2 class="qd-title">🏰 Quest Dungeon</h2>
           <div class="qd-header__actions">
+            <button type="button" id="qd-sound-btn" class="btn btn--surface btn--sm" title="Bật/tắt âm thanh" aria-label="Bật hoặc tắt âm thanh">
+              🔊
+            </button>
             <button type="button" id="qd-gear-btn" class="btn btn--surface btn--sm" title="Xem & mặc trang bị">
               🎒 Trang bị
             </button>
@@ -470,8 +473,8 @@
         <div id="qd-view-hub" class="qd-subview">
           <div id="qd-hero-stats-bar" class="qd-stats-bar"></div>
           <div class="qd-section-head">
-            <h3>Chọn Chương Phiêu Lưu (Solo PvE)</h3>
-            <p>Vượt qua 5 màn quái thường để mở khóa Boss cuối chương &amp; nhận Rương Gacha!</p>
+            <h3>Chọn Chương Phiêu Lưu (9 Chương · Solo PvE)</h3>
+            <p>Vượt qua 5 màn quái thường để mở khóa Boss 3 pha cuối chương &amp; nhận Rương Gacha!</p>
           </div>
           <div id="qd-chapters-grid" class="qd-chapters-grid"></div>
         </div>
@@ -496,6 +499,7 @@
             </button>
             <div id="qd-stage-track" class="qd-stage-track"></div>
             <div class="qd-battle-metrics">
+              <span id="qd-boss-phase-badge" class="qd-phase-badge" hidden>🔥 Pha 1/3</span>
               <span id="qd-combo-badge" class="qd-combo-badge" hidden>🔥 x2</span>
               <span id="qd-battle-score" class="qd-score-pill">0 đ</span>
             </div>
@@ -510,7 +514,10 @@
           <div class="qd-question-card">
             <div class="qd-q-meta">
               <span id="qd-q-direction" class="qd-q-dir">🇬🇧 → 🇻🇳 Dịch sang tiếng Việt</span>
-              <span id="qd-q-progress" class="qd-q-progress">Câu 1/3</span>
+              <div class="qd-q-meta__right">
+                <span id="qd-learned-badge" class="qd-learned-badge">Đã học: 0/6 từ</span>
+                <span id="qd-q-progress" class="qd-q-progress">Câu 1/6</span>
+              </div>
             </div>
             <div id="qd-q-prompt" class="qd-q-prompt">...</div>
 
@@ -558,6 +565,10 @@
             <div id="qd-gear-slots" class="qd-gear-slots"></div>
             <h4 class="qd-subhead">Kho trang bị đã mở khóa</h4>
             <div id="qd-gear-bag" class="qd-gear-bag"></div>
+            <div id="qd-gear-rates" class="qd-rates-note">
+              <div><strong>🥈 Rương Bạc (màn thường):</strong> Thường 82% · Hiếm 15% · Sử thi 2.5% · Huyền thoại 0.5%</div>
+              <div><strong>🏆 Rương Vàng (hạ Boss):</strong> Thường 0% · Hiếm 72% · Sử thi 23% · Huyền thoại 5%</div>
+            </div>
           </div>
         </div>
 
@@ -596,6 +607,6 @@
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   </div>
 
-  <script type="module" src="app.js?v=20261220"></script>
+  <script type="module" src="app.js?v=20261221"></script>
 </body>
 </html>

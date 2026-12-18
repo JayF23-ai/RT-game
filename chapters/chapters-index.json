@@ -53,5 +53,45 @@
     "bossName": "Học Giả Cổ Đại",
     "bossIcon": "🧙",
     "file": "chapters/toeic-ielts-basics.json"
+  },
+  {
+    "id": "business-negotiation",
+    "title": "Chương 6: Đàm phán & Kinh doanh",
+    "subtitle": "Hợp đồng, báo giá, thương lượng & chốt deal",
+    "icon": "🤝",
+    "accent": "#0F766E",
+    "bossName": "Trùm Thương Lượng",
+    "bossIcon": "🎩",
+    "file": "chapters/business-negotiation.json"
+  },
+  {
+    "id": "tech-digital",
+    "title": "Chương 7: Công nghệ & Thời đại số",
+    "subtitle": "Lập trình, AI, bảo mật mạng & sản phẩm số",
+    "icon": "💻",
+    "accent": "#2563EB",
+    "bossName": "AI Lỗi Hệ Thống",
+    "bossIcon": "🤖",
+    "file": "chapters/tech-digital.json"
+  },
+  {
+    "id": "academic-ielts",
+    "title": "Chương 8: Học thuật & IELTS Nâng cao",
+    "subtitle": "Từ vựng Band 7.0+ cho Writing & Reading",
+    "icon": "🎓",
+    "accent": "#7C3AED",
+    "bossName": "Giám Khảo Band 9.0",
+    "bossIcon": "🦉",
+    "file": "chapters/academic-ielts.json"
+  },
+  {
+    "id": "idioms-phrasal-verbs",
+    "title": "Chương 9: Thành ngữ & Cụm động từ",
+    "subtitle": "Giao tiếp tự nhiên như người bản xứ",
+    "icon": "✨",
+    "accent": "#DB2777",
+    "bossName": "Chúa Tể Thành Ngữ",
+    "bossIcon": "🐉",
+    "file": "chapters/idioms-phrasal-verbs.json"
   }
 ]

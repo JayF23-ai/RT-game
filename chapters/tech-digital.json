@@ -1,0 +1,668 @@
+{
+  "id": "tech-digital",
+  "title": "Chương 7: Công nghệ & Thời đại số",
+  "boss": {
+    "name": "AI Lỗi Hệ Thống",
+    "icon": "🤖",
+    "hp": 600,
+    "atk": 22,
+    "taunt": "Giải mã các thuật ngữ công nghệ để vá lỗ hổng hệ thống!"
+  },
+  "stages": [
+    {
+      "stage": 1,
+      "title": "Màn 1: Phần mềm & Giao diện",
+      "monster": {
+        "name": "Bug Nhảy Múa",
+        "icon": "🐛",
+        "hp": 195,
+        "atk": 12
+      },
+      "questions": [
+        {
+          "id": "td_1_1",
+          "direction": "en-to-vi",
+          "prompt": "interface",
+          "displayAnswer": "giao diện",
+          "acceptedAnswers": [
+            "giao diện",
+            "giao dien",
+            "giao diện người dùng",
+            "giao dien nguoi dung"
+          ],
+          "choices": [
+            "giao diện",
+            "máy chủ",
+            "bộ nhớ",
+            "mã nguồn"
+          ],
+          "meaning": "interface = giao diện",
+          "explanation": "User interface (UI) = giao diện người dùng."
+        },
+        {
+          "id": "td_1_2",
+          "direction": "en-to-vi",
+          "prompt": "feature",
+          "displayAnswer": "tính năng",
+          "acceptedAnswers": [
+            "tính năng",
+            "tinh nang",
+            "chức năng",
+            "chuc nang"
+          ],
+          "choices": [
+            "tính năng",
+            "lỗi phần mềm",
+            "phiên bản cũ",
+            "tệp rác"
+          ],
+          "meaning": "feature = tính năng",
+          "explanation": "Launch a new feature = ra mắt tính năng mới."
+        },
+        {
+          "id": "td_1_3",
+          "direction": "vi-to-en",
+          "prompt": "gỡ lỗi / sửa lỗi code",
+          "displayAnswer": "debug",
+          "acceptedAnswers": [
+            "debug",
+            "fix bugs"
+          ],
+          "choices": [
+            "debug",
+            "compile",
+            "deploy",
+            "encrypt"
+          ],
+          "meaning": "debug = gỡ lỗi / sửa lỗi code",
+          "explanation": "Debug the application = tìm và sửa lỗi trong ứng dụng."
+        },
+        {
+          "id": "td_1_4",
+          "direction": "en-to-vi",
+          "prompt": "compatible",
+          "displayAnswer": "tương thích",
+          "acceptedAnswers": [
+            "tương thích",
+            "tuong thich",
+            "chạy tương thích",
+            "chay tuong thich"
+          ],
+          "choices": [
+            "tương thích",
+            "xung đột",
+            "lỗi thời",
+            "ngoại tuyến"
+          ],
+          "meaning": "compatible = tương thích",
+          "explanation": "Compatible with iOS and Android = tương thích với cả iOS và Android."
+        },
+        {
+          "id": "td_1_5",
+          "direction": "vi-to-en",
+          "prompt": "nâng cấp phiên bản",
+          "displayAnswer": "upgrade",
+          "acceptedAnswers": [
+            "upgrade",
+            "update"
+          ],
+          "choices": [
+            "upgrade",
+            "downgrade",
+            "uninstall",
+            "backup"
+          ],
+          "meaning": "upgrade = nâng cấp phiên bản",
+          "explanation": "Upgrade to the latest version = nâng cấp lên phiên bản mới nhất."
+        },
+        {
+          "id": "td_1_6",
+          "direction": "en-to-vi",
+          "prompt": "responsive",
+          "displayAnswer": "thích ứng mọi màn hình",
+          "acceptedAnswers": [
+            "thích ứng mọi màn hình",
+            "thich ung moi man hinh",
+            "tương thích đa màn hình",
+            "phản hồi nhanh",
+            "tuong thich da man hinh",
+            "phan hoi nhanh"
+          ],
+          "choices": [
+            "thích ứng mọi màn hình",
+            "cố định",
+            "chậm chạp",
+            "ngoại tuyến"
+          ],
+          "meaning": "responsive = thích ứng mọi màn hình",
+          "explanation": "Responsive web design = thiết kế web hiển thị đẹp trên cả điện thoại và PC."
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "title": "Màn 2: Đám mây & Dữ liệu",
+      "monster": {
+        "name": "Đám Mây Quá Tải",
+        "icon": "☁️",
+        "hp": 210,
+        "atk": 13
+      },
+      "questions": [
+        {
+          "id": "td_2_1",
+          "direction": "en-to-vi",
+          "prompt": "database",
+          "displayAnswer": "cơ sở dữ liệu",
+          "acceptedAnswers": [
+            "cơ sở dữ liệu",
+            "co so du lieu",
+            "dữ liệu",
+            "du lieu"
+          ],
+          "choices": [
+            "cơ sở dữ liệu",
+            "trình duyệt",
+            "bàn phím",
+            "tường lửa"
+          ],
+          "meaning": "database = cơ sở dữ liệu",
+          "explanation": "Realtime database = cơ sở dữ liệu thời gian thực."
+        },
+        {
+          "id": "td_2_2",
+          "direction": "en-to-vi",
+          "prompt": "backup",
+          "displayAnswer": "bản sao lưu",
+          "acceptedAnswers": [
+            "bản sao lưu",
+            "ban sao luu",
+            "sao lưu",
+            "sao luu"
+          ],
+          "choices": [
+            "bản sao lưu",
+            "xóa vĩnh viễn",
+            "nén tệp",
+            "phân quyền"
+          ],
+          "meaning": "backup = bản sao lưu",
+          "explanation": "Back up your files regularly = sao lưu dữ liệu định kỳ."
+        },
+        {
+          "id": "td_2_3",
+          "direction": "vi-to-en",
+          "prompt": "đồng bộ hóa",
+          "displayAnswer": "synchronize",
+          "acceptedAnswers": [
+            "synchronize",
+            "sync"
+          ],
+          "choices": [
+            "synchronize",
+            "disconnect",
+            "archive",
+            "compress"
+          ],
+          "meaning": "synchronize = đồng bộ hóa",
+          "explanation": "Sync data across devices = đồng bộ dữ liệu giữa các thiết bị."
+        },
+        {
+          "id": "td_2_4",
+          "direction": "en-to-vi",
+          "prompt": "bandwidth",
+          "displayAnswer": "băng thông",
+          "acceptedAnswers": [
+            "băng thông",
+            "bang thong",
+            "tốc độ truyền tải",
+            "toc do truyen tai"
+          ],
+          "choices": [
+            "băng thông",
+            "dung lượng pin",
+            "độ phân giải",
+            "bộ xử lý"
+          ],
+          "meaning": "bandwidth = băng thông",
+          "explanation": "High bandwidth = băng thông rộng giúp tải nhanh hơn."
+        },
+        {
+          "id": "td_2_5",
+          "direction": "vi-to-en",
+          "prompt": "độ trễ mạng",
+          "displayAnswer": "latency",
+          "acceptedAnswers": [
+            "latency",
+            "lag",
+            "ping"
+          ],
+          "choices": [
+            "latency",
+            "throughput",
+            "storage",
+            "memory"
+          ],
+          "meaning": "latency = độ trễ mạng",
+          "explanation": "Low latency = độ trễ thấp, rất quan trọng với game online."
+        },
+        {
+          "id": "td_2_6",
+          "direction": "en-to-vi",
+          "prompt": "scalable",
+          "displayAnswer": "dễ mở rộng quy mô",
+          "acceptedAnswers": [
+            "dễ mở rộng quy mô",
+            "de mo rong quy mo",
+            "có thể mở rộng",
+            "co the mo rong"
+          ],
+          "choices": [
+            "dễ mở rộng quy mô",
+            "dễ hỏng",
+            "đóng kín",
+            "phụ thuộc"
+          ],
+          "meaning": "scalable = dễ mở rộng quy mô",
+          "explanation": "Scalable architecture = kiến trúc hệ thống chịu tải tốt khi tăng người dùng."
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "title": "Màn 3: Bảo mật & Quyền riêng tư",
+      "monster": {
+        "name": "Hacker Bóng Đêm",
+        "icon": "🥷",
+        "hp": 225,
+        "atk": 14
+      },
+      "questions": [
+        {
+          "id": "td_3_1",
+          "direction": "en-to-vi",
+          "prompt": "encrypt",
+          "displayAnswer": "mã hóa",
+          "acceptedAnswers": [
+            "mã hóa",
+            "ma hoa",
+            "mã hóa dữ liệu",
+            "ma hoa du lieu"
+          ],
+          "choices": [
+            "mã hóa",
+            "giải nén",
+            "chia sẻ công khai",
+            "sao chép"
+          ],
+          "meaning": "encrypt = mã hóa",
+          "explanation": "End-to-end encryption = mã hóa đầu cuối."
+        },
+        {
+          "id": "td_3_2",
+          "direction": "en-to-vi",
+          "prompt": "authentication",
+          "displayAnswer": "xác thực danh tính",
+          "acceptedAnswers": [
+            "xác thực danh tính",
+            "xac thuc danh tinh",
+            "xác thực",
+            "xac thuc"
+          ],
+          "choices": [
+            "xác thực danh tính",
+            "đăng xuất",
+            "lưu trữ",
+            "thông báo"
+          ],
+          "meaning": "authentication = xác thực danh tính",
+          "explanation": "Two-factor authentication (2FA) = xác thực hai lớp."
+        },
+        {
+          "id": "td_3_3",
+          "direction": "vi-to-en",
+          "prompt": "lỗ hổng bảo mật",
+          "displayAnswer": "vulnerability",
+          "acceptedAnswers": [
+            "vulnerability",
+            "security flaw"
+          ],
+          "choices": [
+            "vulnerability",
+            "firewall",
+            "antivirus",
+            "patch"
+          ],
+          "meaning": "vulnerability = lỗ hổng bảo mật",
+          "explanation": "Fix a critical vulnerability = vá lỗ hổng bảo mật nghiêm trọng."
+        },
+        {
+          "id": "td_3_4",
+          "direction": "en-to-vi",
+          "prompt": "phishing",
+          "displayAnswer": "lừa đảo giả mạo",
+          "acceptedAnswers": [
+            "lừa đảo giả mạo",
+            "lua dao gia mao",
+            "tấn công giả mạo",
+            "tan cong gia mao"
+          ],
+          "choices": [
+            "lừa đảo giả mạo",
+            "quét mã độc",
+            "sao lưu đám mây",
+            "tối ưu hóa"
+          ],
+          "meaning": "phishing = lừa đảo giả mạo",
+          "explanation": "Phishing email = email giả mạo để đánh cắp mật khẩu."
+        },
+        {
+          "id": "td_3_5",
+          "direction": "vi-to-en",
+          "prompt": "tường lửa",
+          "displayAnswer": "firewall",
+          "acceptedAnswers": [
+            "firewall",
+            "network firewall"
+          ],
+          "choices": [
+            "firewall",
+            "malware",
+            "browser",
+            "router"
+          ],
+          "meaning": "firewall = tường lửa",
+          "explanation": "Firewall blocks unauthorized access = Tường lửa chặn truy cập trái phép."
+        },
+        {
+          "id": "td_3_6",
+          "direction": "en-to-vi",
+          "prompt": "breach",
+          "displayAnswer": "rò rỉ / xâm nhập dữ liệu",
+          "acceptedAnswers": [
+            "rò rỉ / xâm nhập dữ liệu",
+            "ro ri / xam nhap du lieu",
+            "rò rỉ dữ liệu",
+            "xâm nhập",
+            "ro ri du lieu",
+            "xam nhap"
+          ],
+          "choices": [
+            "rò rỉ / xâm nhập dữ liệu",
+            "cập nhật",
+            "phục hồi",
+            "xác minh"
+          ],
+          "meaning": "breach = rò rỉ / xâm nhập dữ liệu",
+          "explanation": "Data breach = sự cố rò rỉ dữ liệu người dùng."
+        }
+      ]
+    },
+    {
+      "stage": 4,
+      "title": "Màn 4: AI & Tự động hóa",
+      "monster": {
+        "name": "Lõi Thuật Toán",
+        "icon": "🧠",
+        "hp": 240,
+        "atk": 15
+      },
+      "questions": [
+        {
+          "id": "td_4_1",
+          "direction": "en-to-vi",
+          "prompt": "algorithm",
+          "displayAnswer": "thuật toán",
+          "acceptedAnswers": [
+            "thuật toán",
+            "thuat toan",
+            "giải thuật",
+            "giai thuat"
+          ],
+          "choices": [
+            "thuật toán",
+            "phần cứng",
+            "tệp ảnh",
+            "mật khẩu"
+          ],
+          "meaning": "algorithm = thuật toán",
+          "explanation": "Recommendation algorithm = thuật toán gợi ý nội dung."
+        },
+        {
+          "id": "td_4_2",
+          "direction": "en-to-vi",
+          "prompt": "automate",
+          "displayAnswer": "tự động hóa",
+          "acceptedAnswers": [
+            "tự động hóa",
+            "tu dong hoa",
+            "tự động",
+            "tu dong"
+          ],
+          "choices": [
+            "tự động hóa",
+            "thao tác thủ công",
+            "tạm dừng",
+            "khởi động lại"
+          ],
+          "meaning": "automate = tự động hóa",
+          "explanation": "Automate repetitive tasks = tự động hóa các tác vụ lặp đi lặp lại."
+        },
+        {
+          "id": "td_4_3",
+          "direction": "vi-to-en",
+          "prompt": "trí tuệ nhân tạo",
+          "displayAnswer": "artificial intelligence",
+          "acceptedAnswers": [
+            "artificial intelligence",
+            "ai"
+          ],
+          "choices": [
+            "artificial intelligence",
+            "virtual reality",
+            "big data",
+            "cloud computing"
+          ],
+          "meaning": "artificial intelligence = trí tuệ nhân tạo",
+          "explanation": "AI transforms how we learn languages = AI thay đổi cách chúng ta học ngoại ngữ."
+        },
+        {
+          "id": "td_4_4",
+          "direction": "en-to-vi",
+          "prompt": "prompt",
+          "displayAnswer": "câu lệnh gợi ý (cho AI)",
+          "acceptedAnswers": [
+            "câu lệnh gợi ý (cho AI)",
+            "cau lenh goi y (cho ai)",
+            "câu lệnh",
+            "lời nhắc",
+            "cau lenh",
+            "loi nhac"
+          ],
+          "choices": [
+            "câu lệnh gợi ý (cho AI)",
+            "lỗi hệ thống",
+            "địa chỉ IP",
+            "tài khoản"
+          ],
+          "meaning": "prompt = câu lệnh gợi ý (cho AI)",
+          "explanation": "Write a clear prompt = viết câu lệnh rõ ràng cho AI."
+        },
+        {
+          "id": "td_4_5",
+          "direction": "vi-to-en",
+          "prompt": "mô hình học máy",
+          "displayAnswer": "machine learning",
+          "acceptedAnswers": [
+            "machine learning",
+            "ml"
+          ],
+          "choices": [
+            "machine learning",
+            "deep web",
+            "open source",
+            "user flow"
+          ],
+          "meaning": "machine learning = mô hình học máy",
+          "explanation": "Machine learning learns patterns from data = Học máy rút ra quy luật từ dữ liệu."
+        },
+        {
+          "id": "td_4_6",
+          "direction": "en-to-vi",
+          "prompt": "bias",
+          "displayAnswer": "thiên kiến / sai lệch",
+          "acceptedAnswers": [
+            "thiên kiến / sai lệch",
+            "thien kien / sai lech",
+            "thiên kiến",
+            "độ lệch",
+            "thien kien",
+            "do lech"
+          ],
+          "choices": [
+            "thiên kiến / sai lệch",
+            "độ chính xác",
+            "tốc độ xử lý",
+            "tính bảo mật"
+          ],
+          "meaning": "bias = thiên kiến / sai lệch",
+          "explanation": "Reduce bias in AI datasets = giảm thiên kiến trong tập dữ liệu AI."
+        }
+      ]
+    },
+    {
+      "stage": 5,
+      "title": "Màn 5: Triển khai & Vận hành",
+      "monster": {
+        "name": "Máy Chủ Quá Nhiệt",
+        "icon": "🔥",
+        "hp": 255,
+        "atk": 16
+      },
+      "questions": [
+        {
+          "id": "td_5_1",
+          "direction": "en-to-vi",
+          "prompt": "deploy",
+          "displayAnswer": "triển khai lên hệ thống",
+          "acceptedAnswers": [
+            "triển khai lên hệ thống",
+            "trien khai len he thong",
+            "triển khai",
+            "phát hành",
+            "trien khai",
+            "phat hanh"
+          ],
+          "choices": [
+            "triển khai lên hệ thống",
+            "gỡ bỏ",
+            "tắt nguồn",
+            "định dạng"
+          ],
+          "meaning": "deploy = triển khai lên hệ thống",
+          "explanation": "Deploy to production = triển khai mã nguồn lên môi trường thật."
+        },
+        {
+          "id": "td_5_2",
+          "direction": "en-to-vi",
+          "prompt": "outage",
+          "displayAnswer": "sự cố ngừng hoạt động",
+          "acceptedAnswers": [
+            "sự cố ngừng hoạt động",
+            "su co ngung hoat dong",
+            "mất kết nối",
+            "sập hệ thống",
+            "mat ket noi",
+            "sap he thong"
+          ],
+          "choices": [
+            "sự cố ngừng hoạt động",
+            "bảo trì định kỳ",
+            "tăng tốc",
+            "mở rộng"
+          ],
+          "meaning": "outage = sự cố ngừng hoạt động",
+          "explanation": "Server outage = sự cố máy chủ ngừng hoạt động."
+        },
+        {
+          "id": "td_5_3",
+          "direction": "vi-to-en",
+          "prompt": "bản vá lỗi",
+          "displayAnswer": "patch",
+          "acceptedAnswers": [
+            "patch",
+            "hotfix"
+          ],
+          "choices": [
+            "patch",
+            "plugin",
+            "widget",
+            "cache"
+          ],
+          "meaning": "patch = bản vá lỗi",
+          "explanation": "Release a security patch = phát hành bản vá bảo mật."
+        },
+        {
+          "id": "td_5_4",
+          "direction": "en-to-vi",
+          "prompt": "open-source",
+          "displayAnswer": "mã nguồn mở",
+          "acceptedAnswers": [
+            "mã nguồn mở",
+            "ma nguon mo",
+            "nguồn mở",
+            "nguon mo"
+          ],
+          "choices": [
+            "mã nguồn mở",
+            "bản quyền đóng",
+            "dùng thử",
+            "trả phí"
+          ],
+          "meaning": "open-source = mã nguồn mở",
+          "explanation": "Open-source software = phần mềm mã nguồn mở cho cộng đồng."
+        },
+        {
+          "id": "td_5_5",
+          "direction": "vi-to-en",
+          "prompt": "bộ nhớ đệm",
+          "displayAnswer": "cache",
+          "acceptedAnswers": [
+            "cache",
+            "buffer"
+          ],
+          "choices": [
+            "cache",
+            "cookie",
+            "token",
+            "kernel"
+          ],
+          "meaning": "cache = bộ nhớ đệm",
+          "explanation": "Clear browser cache = xóa bộ nhớ đệm trình duyệt để nhận bản mới."
+        },
+        {
+          "id": "td_5_6",
+          "direction": "en-to-vi",
+          "prompt": "troubleshoot",
+          "displayAnswer": "khắc phục sự cố",
+          "acceptedAnswers": [
+            "khắc phục sự cố",
+            "khac phuc su co",
+            "xử lý lỗi",
+            "gỡ rối",
+            "xu ly loi",
+            "go roi"
+          ],
+          "choices": [
+            "khắc phục sự cố",
+            "thiết kế mới",
+            "sao chép",
+            "lưu trữ"
+          ],
+          "meaning": "troubleshoot = khắc phục sự cố",
+          "explanation": "Troubleshoot network issues = chẩn đoán và khắc phục sự cố mạng."
+        }
+      ]
+    }
+  ]
+}

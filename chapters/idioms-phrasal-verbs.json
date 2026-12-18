@@ -1,0 +1,683 @@
+{
+  "id": "idioms-phrasal-verbs",
+  "title": "Chương 9: Thành ngữ & Cụm động từ",
+  "boss": {
+    "name": "Chúa Tể Thành Ngữ",
+    "icon": "🐉",
+    "hp": 650,
+    "atk": 24,
+    "taunt": "Đừng dịch từng chữ! Hãy giải đúng nghĩa bóng của thành ngữ để thắng ta!"
+  },
+  "stages": [
+    {
+      "stage": 1,
+      "title": "Màn 1: Cụm động từ công việc",
+      "monster": {
+        "name": "Yêu Tinh Cụm Từ",
+        "icon": "🧚",
+        "hp": 200,
+        "atk": 13
+      },
+      "questions": [
+        {
+          "id": "ip_1_1",
+          "direction": "en-to-vi",
+          "prompt": "carry out",
+          "displayAnswer": "tiến hành / thực hiện",
+          "acceptedAnswers": [
+            "tiến hành / thực hiện",
+            "tien hanh / thuc hien",
+            "tiến hành",
+            "thực hiện",
+            "tien hanh",
+            "thuc hien"
+          ],
+          "choices": [
+            "tiến hành / thực hiện",
+            "từ bỏ",
+            "trì hoãn",
+            "cắt giảm"
+          ],
+          "meaning": "carry out = tiến hành / thực hiện",
+          "explanation": "Carry out a survey = tiến hành một cuộc khảo sát."
+        },
+        {
+          "id": "ip_1_2",
+          "direction": "en-to-vi",
+          "prompt": "put off",
+          "displayAnswer": "trì hoãn",
+          "acceptedAnswers": [
+            "trì hoãn",
+            "tri hoan",
+            "hoãn lại",
+            "hoan lai"
+          ],
+          "choices": [
+            "trì hoãn",
+            "bắt đầu sớm",
+            "hoàn thành",
+            "từ chối"
+          ],
+          "meaning": "put off = trì hoãn",
+          "explanation": "Never put off until tomorrow = Đừng bao giờ trì hoãn đến ngày mai."
+        },
+        {
+          "id": "ip_1_3",
+          "direction": "vi-to-en",
+          "prompt": "nảy ra (ý tưởng)",
+          "displayAnswer": "come up with",
+          "acceptedAnswers": [
+            "come up with",
+            "think of"
+          ],
+          "choices": [
+            "come up with",
+            "run out of",
+            "give up on",
+            "look down on"
+          ],
+          "meaning": "come up with = nảy ra (ý tưởng)",
+          "explanation": "Come up with a creative solution = nảy ra giải pháp sáng tạo."
+        },
+        {
+          "id": "ip_1_4",
+          "direction": "en-to-vi",
+          "prompt": "figure out",
+          "displayAnswer": "tìm ra / hiểu ra",
+          "acceptedAnswers": [
+            "tìm ra / hiểu ra",
+            "tim ra / hieu ra",
+            "tìm ra",
+            "giải quyết được",
+            "tim ra",
+            "giai quyet duoc"
+          ],
+          "choices": [
+            "tìm ra / hiểu ra",
+            "quên mất",
+            "bỏ qua",
+            "tranh cãi"
+          ],
+          "meaning": "figure out = tìm ra / hiểu ra",
+          "explanation": "Figure out how to fix it = tìm ra cách sửa nó."
+        },
+        {
+          "id": "ip_1_5",
+          "direction": "vi-to-en",
+          "prompt": "tiếp quản / đảm nhận",
+          "displayAnswer": "take over",
+          "acceptedAnswers": [
+            "take over",
+            "assume control"
+          ],
+          "choices": [
+            "take over",
+            "hand in",
+            "turn down",
+            "call off"
+          ],
+          "meaning": "take over = tiếp quản / đảm nhận",
+          "explanation": "Take over the project = tiếp quản dự án."
+        },
+        {
+          "id": "ip_1_6",
+          "direction": "en-to-vi",
+          "prompt": "call off",
+          "displayAnswer": "hủy bỏ",
+          "acceptedAnswers": [
+            "hủy bỏ",
+            "huy bo",
+            "hủy",
+            "huy"
+          ],
+          "choices": [
+            "hủy bỏ",
+            "triệu tập",
+            "kết thúc tốt đẹp",
+            "gia hạn"
+          ],
+          "meaning": "call off = hủy bỏ",
+          "explanation": "Call off the meeting = hủy bỏ cuộc họp."
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "title": "Màn 2: Cụm động từ đời sống",
+      "monster": {
+        "name": "Mèo Phrasal",
+        "icon": "😼",
+        "hp": 215,
+        "atk": 14
+      },
+      "questions": [
+        {
+          "id": "ip_2_1",
+          "direction": "en-to-vi",
+          "prompt": "run out of",
+          "displayAnswer": "hết sạch / cạn kiệt",
+          "acceptedAnswers": [
+            "hết sạch / cạn kiệt",
+            "het sach / can kiet",
+            "hết",
+            "cạn kiệt",
+            "het",
+            "can kiet"
+          ],
+          "choices": [
+            "hết sạch / cạn kiệt",
+            "dư thừa",
+            "mua thêm",
+            "tìm thấy"
+          ],
+          "meaning": "run out of = hết sạch / cạn kiệt",
+          "explanation": "We ran out of coffee = Chúng ta hết sạch cà phê rồi."
+        },
+        {
+          "id": "ip_2_2",
+          "direction": "en-to-vi",
+          "prompt": "get along with",
+          "displayAnswer": "hòa hợp với",
+          "acceptedAnswers": [
+            "hòa hợp với",
+            "hoa hop voi",
+            "hòa thuận với",
+            "hoa thuan voi"
+          ],
+          "choices": [
+            "hòa hợp với",
+            "cãi nhau với",
+            "xa lánh",
+            "phụ thuộc vào"
+          ],
+          "meaning": "get along with = hòa hợp với",
+          "explanation": "Get along well with classmates = hòa hợp tốt với bạn cùng lớp."
+        },
+        {
+          "id": "ip_2_3",
+          "direction": "vi-to-en",
+          "prompt": "mong chờ / háo hức",
+          "displayAnswer": "look forward to",
+          "acceptedAnswers": [
+            "look forward to",
+            "eagerly await"
+          ],
+          "choices": [
+            "look forward to",
+            "look after",
+            "look up to",
+            "look out for"
+          ],
+          "meaning": "look forward to = mong chờ / háo hức",
+          "explanation": "I look forward to seeing you = Tôi rất mong được gặp bạn."
+        },
+        {
+          "id": "ip_2_4",
+          "direction": "en-to-vi",
+          "prompt": "turn down",
+          "displayAnswer": "từ chối",
+          "acceptedAnswers": [
+            "từ chối",
+            "tu choi",
+            "khước từ",
+            "khuoc tu"
+          ],
+          "choices": [
+            "từ chối",
+            "chấp nhận",
+            "vặn to lên",
+            "quay lại"
+          ],
+          "meaning": "turn down = từ chối",
+          "explanation": "Turn down a job offer = từ chối lời mời làm việc."
+        },
+        {
+          "id": "ip_2_5",
+          "direction": "vi-to-en",
+          "prompt": "chăm sóc",
+          "displayAnswer": "look after",
+          "acceptedAnswers": [
+            "look after",
+            "take care of"
+          ],
+          "choices": [
+            "look after",
+            "look into",
+            "give away",
+            "break into"
+          ],
+          "meaning": "look after = chăm sóc",
+          "explanation": "Look after the dog while I am away = chăm sóc chú chó khi tôi đi vắng."
+        },
+        {
+          "id": "ip_2_6",
+          "direction": "en-to-vi",
+          "prompt": "catch up with",
+          "displayAnswer": "bắt kịp / cập nhật tin tức",
+          "acceptedAnswers": [
+            "bắt kịp / cập nhật tin tức",
+            "bat kip / cap nhat tin tuc",
+            "bắt kịp",
+            "tán gẫu cập nhật",
+            "bat kip",
+            "tan gau cap nhat"
+          ],
+          "choices": [
+            "bắt kịp / cập nhật tin tức",
+            "bỏ rơi",
+            "vượt mặt",
+            "tránh né"
+          ],
+          "meaning": "catch up with = bắt kịp / cập nhật tin tức",
+          "explanation": "Catch up with old friends = gặp lại hỏi thăm bạn cũ."
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "title": "Màn 3: Thành ngữ dễ & thông dụng",
+      "monster": {
+        "name": "Hề Nghĩa Bóng",
+        "icon": "🃏",
+        "hp": 230,
+        "atk": 15
+      },
+      "questions": [
+        {
+          "id": "ip_3_1",
+          "direction": "en-to-vi",
+          "prompt": "piece of cake",
+          "displayAnswer": "dễ như ăn bánh",
+          "acceptedAnswers": [
+            "dễ như ăn bánh",
+            "de nhu an banh",
+            "rất dễ",
+            "dễ ợt",
+            "rat de",
+            "de ot"
+          ],
+          "choices": [
+            "dễ như ăn bánh",
+            "rất đắt tiền",
+            "rất khó khăn",
+            "rất ngon miệng"
+          ],
+          "meaning": "piece of cake = dễ như ăn bánh",
+          "explanation": "The exam was a piece of cake = Bài kiểm tra dễ như ăn bánh."
+        },
+        {
+          "id": "ip_3_2",
+          "direction": "en-to-vi",
+          "prompt": "break a leg",
+          "displayAnswer": "chúc may mắn",
+          "acceptedAnswers": [
+            "chúc may mắn",
+            "chuc may man",
+            "may mắn nhé",
+            "may man nhe"
+          ],
+          "choices": [
+            "chúc may mắn",
+            "bị gãy chân",
+            "dừng lại ngay",
+            "cẩn thận đấy"
+          ],
+          "meaning": "break a leg = chúc may mắn",
+          "explanation": "Câu chúc may mắn phổ biến trước khi lên sân khấu hoặc đi thi."
+        },
+        {
+          "id": "ip_3_3",
+          "direction": "vi-to-en",
+          "prompt": "một dịp rất hiếm hoi",
+          "displayAnswer": "once in a blue moon",
+          "acceptedAnswers": [
+            "once in a blue moon",
+            "rarely"
+          ],
+          "choices": [
+            "once in a blue moon",
+            "every now and then",
+            "under the weather",
+            "on cloud nine"
+          ],
+          "meaning": "once in a blue moon = một dịp rất hiếm hoi",
+          "explanation": "He visits once in a blue moon = Anh ấy hiếm khi ghé thăm lắm."
+        },
+        {
+          "id": "ip_3_4",
+          "direction": "en-to-vi",
+          "prompt": "under the weather",
+          "displayAnswer": "cảm thấy không khỏe",
+          "acceptedAnswers": [
+            "cảm thấy không khỏe",
+            "cam thay khong khoe",
+            "không khỏe",
+            "hơi ốm",
+            "khong khoe",
+            "hoi om"
+          ],
+          "choices": [
+            "cảm thấy không khỏe",
+            "đi dưới mưa",
+            "rất vui vẻ",
+            "rất bận rộn"
+          ],
+          "meaning": "under the weather = cảm thấy không khỏe",
+          "explanation": "I am feeling a bit under the weather = Tôi thấy trong người hơi mệt."
+        },
+        {
+          "id": "ip_3_5",
+          "direction": "vi-to-en",
+          "prompt": "bắt tay vào học chăm chỉ",
+          "displayAnswer": "hit the books",
+          "acceptedAnswers": [
+            "hit the books",
+            "study hard"
+          ],
+          "choices": [
+            "hit the books",
+            "hit the sack",
+            "spill the beans",
+            "cut corners"
+          ],
+          "meaning": "hit the books = bắt tay vào học chăm chỉ",
+          "explanation": "Finals are next week, time to hit the books!"
+        },
+        {
+          "id": "ip_3_6",
+          "direction": "en-to-vi",
+          "prompt": "cost an arm and a leg",
+          "displayAnswer": "đắt cắt cổ",
+          "acceptedAnswers": [
+            "đắt cắt cổ",
+            "dat cat co",
+            "rất đắt",
+            "cực kỳ đắt",
+            "rat dat",
+            "cuc ky dat"
+          ],
+          "choices": [
+            "đắt cắt cổ",
+            "rẻ bất ngờ",
+            "miễn phí",
+            "vô giá"
+          ],
+          "meaning": "cost an arm and a leg = đắt cắt cổ",
+          "explanation": "That luxury watch costs an arm and a leg = Chiếc đồng hồ đó đắt cắt cổ."
+        }
+      ]
+    },
+    {
+      "stage": 4,
+      "title": "Màn 4: Thành ngữ công sở & nỗ lực",
+      "monster": {
+        "name": "Hiệp Sĩ Thành Ngữ",
+        "icon": "⚔️",
+        "hp": 245,
+        "atk": 16
+      },
+      "questions": [
+        {
+          "id": "ip_4_1",
+          "direction": "en-to-vi",
+          "prompt": "on the same page",
+          "displayAnswer": "cùng chung quan điểm / hiểu giống nhau",
+          "acceptedAnswers": [
+            "cùng chung quan điểm / hiểu giống nhau",
+            "cung chung quan diem / hieu giong nhau",
+            "đồng quan điểm",
+            "hiểu giống nhau",
+            "dong quan diem",
+            "hieu giong nhau"
+          ],
+          "choices": [
+            "cùng chung quan điểm / hiểu giống nhau",
+            "đọc cùng một trang sách",
+            "bất đồng ý kiến",
+            "làm việc độc lập"
+          ],
+          "meaning": "on the same page = cùng chung quan điểm / hiểu giống nhau",
+          "explanation": "Let us make sure everyone is on the same page = Đảm bảo mọi người đều hiểu thống nhất."
+        },
+        {
+          "id": "ip_4_2",
+          "direction": "en-to-vi",
+          "prompt": "go the extra mile",
+          "displayAnswer": "nỗ lực vượt mong đợi",
+          "acceptedAnswers": [
+            "nỗ lực vượt mong đợi",
+            "no luc vuot mong doi",
+            "nỗ lực hơn nữa",
+            "cố gắng hết mình",
+            "no luc hon nua",
+            "co gang het minh"
+          ],
+          "choices": [
+            "nỗ lực vượt mong đợi",
+            "đi đường vòng",
+            "bỏ cuộc sớm",
+            "làm cho xong"
+          ],
+          "meaning": "go the extra mile = nỗ lực vượt mong đợi",
+          "explanation": "She always goes the extra mile for clients = Cô ấy luôn nỗ lực vượt mong đợi."
+        },
+        {
+          "id": "ip_4_3",
+          "direction": "vi-to-en",
+          "prompt": "nghĩ đột phá / sáng tạo",
+          "displayAnswer": "think outside the box",
+          "acceptedAnswers": [
+            "think outside the box",
+            "be creative"
+          ],
+          "choices": [
+            "think outside the box",
+            "cut corners",
+            "burn out",
+            "miss the boat"
+          ],
+          "meaning": "think outside the box = nghĩ đột phá / sáng tạo",
+          "explanation": "Think outside the box to solve this = Nghĩ đột phá để giải bài toán này."
+        },
+        {
+          "id": "ip_4_4",
+          "direction": "en-to-vi",
+          "prompt": "cut corners",
+          "displayAnswer": "làm ẩu / cắt xén để tiết kiệm",
+          "acceptedAnswers": [
+            "làm ẩu / cắt xén để tiết kiệm",
+            "lam au / cat xen de tiet kiem",
+            "làm ẩu",
+            "đốt cháy giai đoạn",
+            "lam au",
+            "dot chay giai doan"
+          ],
+          "choices": [
+            "làm ẩu / cắt xén để tiết kiệm",
+            "làm cẩn thận",
+            "đi đường tắt an toàn",
+            "tăng ngân sách"
+          ],
+          "meaning": "cut corners = làm ẩu / cắt xén để tiết kiệm",
+          "explanation": "Never cut corners on quality = Đừng bao giờ làm ẩu giảm chất lượng."
+        },
+        {
+          "id": "ip_4_5",
+          "direction": "vi-to-en",
+          "prompt": "bắt đầu làm quen / phá băng",
+          "displayAnswer": "break the ice",
+          "acceptedAnswers": [
+            "break the ice",
+            "start conversation"
+          ],
+          "choices": [
+            "break the ice",
+            "call it a day",
+            "get cold feet",
+            "pull strings"
+          ],
+          "meaning": "break the ice = bắt đầu làm quen / phá băng",
+          "explanation": "Play a quick game to break the ice = Chơi trò nhỏ để phá vỡ sự ngại ngùng."
+        },
+        {
+          "id": "ip_4_6",
+          "direction": "en-to-vi",
+          "prompt": "call it a day",
+          "displayAnswer": "dừng làm việc cho hôm nay",
+          "acceptedAnswers": [
+            "dừng làm việc cho hôm nay",
+            "dung lam viec cho hom nay",
+            "nghỉ làm hôm nay",
+            "kết thúc ngày làm việc",
+            "nghi lam hom nay",
+            "ket thuc ngay lam viec"
+          ],
+          "choices": [
+            "dừng làm việc cho hôm nay",
+            "làm tăng ca",
+            "bắt đầu dự án",
+            "hẹn ngày mai họp"
+          ],
+          "meaning": "call it a day = dừng làm việc cho hôm nay",
+          "explanation": "We worked hard, let us call it a day = Hôm nay làm đủ rồi, nghỉ thôi."
+        }
+      ]
+    },
+    {
+      "stage": 5,
+      "title": "Màn 5: Thành ngữ đỉnh cao",
+      "monster": {
+        "name": "Hộ Vệ Ngôn Từ",
+        "icon": "🌟",
+        "hp": 260,
+        "atk": 17
+      },
+      "questions": [
+        {
+          "id": "ip_5_1",
+          "direction": "en-to-vi",
+          "prompt": "blessing in disguise",
+          "displayAnswer": "trong cái rủi có cái may",
+          "acceptedAnswers": [
+            "trong cái rủi có cái may",
+            "trong cai rui co cai may",
+            "tái ông thất mã",
+            "may mắn ẩn giấu",
+            "tai ong that ma",
+            "may man an giau"
+          ],
+          "choices": [
+            "trong cái rủi có cái may",
+            "xui xẻo liên tiếp",
+            "món quà bất ngờ",
+            "bí mật bị lộ"
+          ],
+          "meaning": "blessing in disguise = trong cái rủi có cái may",
+          "explanation": "Losing that job was a blessing in disguise = Mất việc đó hóa ra lại là cái may."
+        },
+        {
+          "id": "ip_5_2",
+          "direction": "en-to-vi",
+          "prompt": "bite the bullet",
+          "displayAnswer": "cắn răng chịu đựng / làm điều khó",
+          "acceptedAnswers": [
+            "cắn răng chịu đựng / làm điều khó",
+            "can rang chiu dung / lam dieu kho",
+            "cắn răng làm",
+            "đối mặt khó khăn",
+            "can rang lam",
+            "doi mat kho khan"
+          ],
+          "choices": [
+            "cắn răng chịu đựng / làm điều khó",
+            "chạy trốn thực tại",
+            "nói lời cay đắng",
+            "phản công ngay"
+          ],
+          "meaning": "bite the bullet = cắn răng chịu đựng / làm điều khó",
+          "explanation": "Bite the bullet and finish the tough report = Cắn răng hoàn thành bản báo cáo khó."
+        },
+        {
+          "id": "ip_5_3",
+          "direction": "vi-to-en",
+          "prompt": "làm lỡ mất cơ hội",
+          "displayAnswer": "miss the boat",
+          "acceptedAnswers": [
+            "miss the boat",
+            "miss the opportunity"
+          ],
+          "choices": [
+            "miss the boat",
+            "rock the boat",
+            "in the same boat",
+            "burn bridges"
+          ],
+          "meaning": "miss the boat = làm lỡ mất cơ hội",
+          "explanation": "Apply early so you do not miss the boat = Nộp sớm kẻo lỡ cơ hội."
+        },
+        {
+          "id": "ip_5_4",
+          "direction": "en-to-vi",
+          "prompt": "the ball is in your court",
+          "displayAnswer": "quyền quyết định nằm ở bạn",
+          "acceptedAnswers": [
+            "quyền quyết định nằm ở bạn",
+            "quyen quyet dinh nam o ban",
+            "tới lượt bạn quyết định",
+            "quyền quyết định ở bạn",
+            "toi luot ban quyet dinh",
+            "quyen quyet dinh o ban"
+          ],
+          "choices": [
+            "quyền quyết định nằm ở bạn",
+            "bạn phải chơi thể thao",
+            "trận đấu đã kết thúc",
+            "bạn đã phạm lỗi"
+          ],
+          "meaning": "the ball is in your court = quyền quyết định nằm ở bạn",
+          "explanation": "I sent my offer, now the ball is in your court = Tôi đã gửi đề nghị, giờ quyền quyết định ở bạn."
+        },
+        {
+          "id": "ip_5_5",
+          "direction": "vi-to-en",
+          "prompt": "tiết lộ bí mật",
+          "displayAnswer": "spill the beans",
+          "acceptedAnswers": [
+            "spill the beans",
+            "reveal a secret"
+          ],
+          "choices": [
+            "spill the beans",
+            "beat around the bush",
+            "sit on the fence",
+            "pull a leg"
+          ],
+          "meaning": "spill the beans = tiết lộ bí mật",
+          "explanation": "Who spilled the beans about the surprise party?"
+        },
+        {
+          "id": "ip_5_6",
+          "direction": "en-to-vi",
+          "prompt": "burn the midnight oil",
+          "displayAnswer": "thức khuya học tập / làm việc",
+          "acceptedAnswers": [
+            "thức khuya học tập / làm việc",
+            "thuc khuya hoc tap / lam viec",
+            "thức khuya làm việc",
+            "thức khuya học bài",
+            "thuc khuya lam viec",
+            "thuc khuya hoc bai"
+          ],
+          "choices": [
+            "thức khuya học tập / làm việc",
+            "lãng phí năng lượng",
+            "tắt đèn đi ngủ sớm",
+            "nổi nóng vô cớ"
+          ],
+          "meaning": "burn the midnight oil = thức khuya học tập / làm việc",
+          "explanation": "Students burn the midnight oil before exams = Học sinh thức khuya ôn bài trước kỳ thi."
+        }
+      ]
+    }
+  ]
+}

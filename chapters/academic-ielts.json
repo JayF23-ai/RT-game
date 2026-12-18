@@ -1,0 +1,677 @@
+{
+  "id": "academic-ielts",
+  "title": "Chương 8: Học thuật & IELTS Nâng cao",
+  "boss": {
+    "name": "Giám Khảo Band 9.0",
+    "icon": "🦉",
+    "hp": 620,
+    "atk": 23,
+    "taunt": "Chỉ những vốn từ học thuật sắc bén nhất mới vượt qua được phòng thi này!"
+  },
+  "stages": [
+    {
+      "stage": 1,
+      "title": "Màn 1: Phân tích & Lập luận",
+      "monster": {
+        "name": "Cú Luận Điểm",
+        "icon": "📚",
+        "hp": 200,
+        "atk": 13
+      },
+      "questions": [
+        {
+          "id": "ac_1_1",
+          "direction": "en-to-vi",
+          "prompt": "hypothesis",
+          "displayAnswer": "giả thuyết",
+          "acceptedAnswers": [
+            "giả thuyết",
+            "gia thuyet",
+            "giả thuyết khoa học",
+            "gia thuyet khoa hoc"
+          ],
+          "choices": [
+            "giả thuyết",
+            "kết luận",
+            "bằng chứng",
+            "thống kê"
+          ],
+          "meaning": "hypothesis = giả thuyết",
+          "explanation": "Test a hypothesis = kiểm chứng một giả thuyết."
+        },
+        {
+          "id": "ac_1_2",
+          "direction": "en-to-vi",
+          "prompt": "empirical",
+          "displayAnswer": "dựa trên thực nghiệm",
+          "acceptedAnswers": [
+            "dựa trên thực nghiệm",
+            "dua tren thuc nghiem",
+            "thực nghiệm",
+            "kinh nghiệm thực tế",
+            "thuc nghiem",
+            "kinh nghiem thuc te"
+          ],
+          "choices": [
+            "dựa trên thực nghiệm",
+            "lý thuyết suông",
+            "tưởng tượng",
+            "ngẫu nhiên"
+          ],
+          "meaning": "empirical = dựa trên thực nghiệm",
+          "explanation": "Empirical evidence = bằng chứng thu được từ quan sát/thực nghiệm."
+        },
+        {
+          "id": "ac_1_3",
+          "direction": "vi-to-en",
+          "prompt": "luận điểm / lập luận",
+          "displayAnswer": "argument",
+          "acceptedAnswers": [
+            "argument",
+            "claim",
+            "thesis"
+          ],
+          "choices": [
+            "argument",
+            "summary",
+            "example",
+            "footnote"
+          ],
+          "meaning": "argument = luận điểm / lập luận",
+          "explanation": "Present a compelling argument = đưa ra lập luận thuyết phục."
+        },
+        {
+          "id": "ac_1_4",
+          "direction": "en-to-vi",
+          "prompt": "contradict",
+          "displayAnswer": "mâu thuẫn / trái ngược",
+          "acceptedAnswers": [
+            "mâu thuẫn / trái ngược",
+            "mau thuan / trai nguoc",
+            "mâu thuẫn",
+            "phản bác",
+            "mau thuan",
+            "phan bac"
+          ],
+          "choices": [
+            "mâu thuẫn / trái ngược",
+            "ủng hộ",
+            "xác nhận",
+            "bổ sung"
+          ],
+          "meaning": "contradict = mâu thuẫn / trái ngược",
+          "explanation": "The findings contradict earlier studies = Kết quả mâu thuẫn với nghiên cứu trước."
+        },
+        {
+          "id": "ac_1_5",
+          "direction": "vi-to-en",
+          "prompt": "khách quan",
+          "displayAnswer": "objective",
+          "acceptedAnswers": [
+            "objective",
+            "impartial",
+            "unbiased"
+          ],
+          "choices": [
+            "objective",
+            "subjective",
+            "emotional",
+            "vague"
+          ],
+          "meaning": "objective = khách quan",
+          "explanation": "An objective evaluation = đánh giá khách quan."
+        },
+        {
+          "id": "ac_1_6",
+          "direction": "en-to-vi",
+          "prompt": "implication",
+          "displayAnswer": "hệ quả / hàm ý",
+          "acceptedAnswers": [
+            "hệ quả / hàm ý",
+            "he qua / ham y",
+            "hệ quả",
+            "hàm ý",
+            "he qua",
+            "ham y"
+          ],
+          "choices": [
+            "hệ quả / hàm ý",
+            "nguyên nhân",
+            "định nghĩa",
+            "giả định"
+          ],
+          "meaning": "implication = hệ quả / hàm ý",
+          "explanation": "Long-term implications = những hệ quả lâu dài."
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "title": "Màn 2: Xã hội & Đô thị hóa",
+      "monster": {
+        "name": "Khổng Lồ Đô Thị",
+        "icon": "🏙️",
+        "hp": 215,
+        "atk": 14
+      },
+      "questions": [
+        {
+          "id": "ac_2_1",
+          "direction": "en-to-vi",
+          "prompt": "urbanization",
+          "displayAnswer": "đô thị hóa",
+          "acceptedAnswers": [
+            "đô thị hóa",
+            "do thi hoa",
+            "quá trình đô thị hóa",
+            "qua trinh do thi hoa"
+          ],
+          "choices": [
+            "đô thị hóa",
+            "nông nghiệp hóa",
+            "di cư tạm thời",
+            "toàn cầu hóa"
+          ],
+          "meaning": "urbanization = đô thị hóa",
+          "explanation": "Rapid urbanization = quá trình đô thị hóa nhanh chóng."
+        },
+        {
+          "id": "ac_2_2",
+          "direction": "en-to-vi",
+          "prompt": "infrastructure",
+          "displayAnswer": "cơ sở hạ tầng",
+          "acceptedAnswers": [
+            "cơ sở hạ tầng",
+            "co so ha tang",
+            "hạ tầng",
+            "ha tang"
+          ],
+          "choices": [
+            "cơ sở hạ tầng",
+            "kiến trúc cổ",
+            "khu bảo tồn",
+            "chính sách thuế"
+          ],
+          "meaning": "infrastructure = cơ sở hạ tầng",
+          "explanation": "Invest in public infrastructure = đầu tư vào cơ sở hạ tầng công cộng."
+        },
+        {
+          "id": "ac_2_3",
+          "direction": "vi-to-en",
+          "prompt": "bất bình đẳng",
+          "displayAnswer": "inequality",
+          "acceptedAnswers": [
+            "inequality",
+            "disparity"
+          ],
+          "choices": [
+            "inequality",
+            "diversity",
+            "prosperity",
+            "stability"
+          ],
+          "meaning": "inequality = bất bình đẳng",
+          "explanation": "Income inequality = bất bình đẳng thu nhập."
+        },
+        {
+          "id": "ac_2_4",
+          "direction": "en-to-vi",
+          "prompt": "demographic",
+          "displayAnswer": "nhân khẩu học",
+          "acceptedAnswers": [
+            "nhân khẩu học",
+            "nhan khau hoc",
+            "thuộc dân số",
+            "thuoc dan so"
+          ],
+          "choices": [
+            "nhân khẩu học",
+            "địa lý",
+            "khí hậu",
+            "kinh tế vi mô"
+          ],
+          "meaning": "demographic = nhân khẩu học",
+          "explanation": "Demographic shift = sự dịch chuyển cơ cấu dân số."
+        },
+        {
+          "id": "ac_2_5",
+          "direction": "vi-to-en",
+          "prompt": "sự gắn kết xã hội",
+          "displayAnswer": "cohesion",
+          "acceptedAnswers": [
+            "cohesion",
+            "social cohesion"
+          ],
+          "choices": [
+            "cohesion",
+            "isolation",
+            "migration",
+            "inflation"
+          ],
+          "meaning": "cohesion = sự gắn kết xã hội",
+          "explanation": "Promote social cohesion = thúc đẩy sự gắn kết cộng đồng."
+        },
+        {
+          "id": "ac_2_6",
+          "direction": "en-to-vi",
+          "prompt": "alleviate",
+          "displayAnswer": "làm giảm nhẹ",
+          "acceptedAnswers": [
+            "làm giảm nhẹ",
+            "lam giam nhe",
+            "giảm bớt",
+            "xoa dịu",
+            "giam bot",
+            "xoa diu"
+          ],
+          "choices": [
+            "làm giảm nhẹ",
+            "làm trầm trọng",
+            "duy trì",
+            "khởi phát"
+          ],
+          "meaning": "alleviate = làm giảm nhẹ",
+          "explanation": "Alleviate poverty = giảm nhẹ tình trạng đói nghèo."
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "title": "Màn 3: Khoa học & Môi trường",
+      "monster": {
+        "name": "Bão Sinh Thái",
+        "icon": "🌪️",
+        "hp": 230,
+        "atk": 15
+      },
+      "questions": [
+        {
+          "id": "ac_3_1",
+          "direction": "en-to-vi",
+          "prompt": "biodiversity",
+          "displayAnswer": "đa dạng sinh học",
+          "acceptedAnswers": [
+            "đa dạng sinh học",
+            "da dang sinh hoc",
+            "sinh thái đa dạng",
+            "sinh thai da dang"
+          ],
+          "choices": [
+            "đa dạng sinh học",
+            "biến đổi khí hậu",
+            "ô nhiễm nguồn nước",
+            "năng lượng hạt nhân"
+          ],
+          "meaning": "biodiversity = đa dạng sinh học",
+          "explanation": "Protect marine biodiversity = bảo vệ đa dạng sinh học biển."
+        },
+        {
+          "id": "ac_3_2",
+          "direction": "en-to-vi",
+          "prompt": "mitigate",
+          "displayAnswer": "giảm thiểu tác hại",
+          "acceptedAnswers": [
+            "giảm thiểu tác hại",
+            "giam thieu tac hai",
+            "giảm thiểu",
+            "giam thieu"
+          ],
+          "choices": [
+            "giảm thiểu tác hại",
+            "khuếch đại",
+            "phớt lờ",
+            "trì hoãn"
+          ],
+          "meaning": "mitigate = giảm thiểu tác hại",
+          "explanation": "Mitigate climate risks = giảm thiểu rủi ro khí hậu."
+        },
+        {
+          "id": "ac_3_3",
+          "direction": "vi-to-en",
+          "prompt": "sự cạn kiệt tài nguyên",
+          "displayAnswer": "depletion",
+          "acceptedAnswers": [
+            "depletion",
+            "exhaustion"
+          ],
+          "choices": [
+            "depletion",
+            "conservation",
+            "restoration",
+            "abundance"
+          ],
+          "meaning": "depletion = sự cạn kiệt tài nguyên",
+          "explanation": "Resource depletion = sự cạn kiệt tài nguyên thiên nhiên."
+        },
+        {
+          "id": "ac_3_4",
+          "direction": "en-to-vi",
+          "prompt": "irreversible",
+          "displayAnswer": "không thể đảo ngược",
+          "acceptedAnswers": [
+            "không thể đảo ngược",
+            "khong the dao nguoc",
+            "không thể phục hồi",
+            "khong the phuc hoi"
+          ],
+          "choices": [
+            "không thể đảo ngược",
+            "tạm thời",
+            "dễ thay đổi",
+            "có thể dự đoán"
+          ],
+          "meaning": "irreversible = không thể đảo ngược",
+          "explanation": "Irreversible environmental damage = thiệt hại môi trường không thể đảo ngược."
+        },
+        {
+          "id": "ac_3_5",
+          "direction": "vi-to-en",
+          "prompt": "hệ sinh thái",
+          "displayAnswer": "ecosystem",
+          "acceptedAnswers": [
+            "ecosystem",
+            "ecology"
+          ],
+          "choices": [
+            "ecosystem",
+            "atmosphere",
+            "biosphere",
+            "habitat"
+          ],
+          "meaning": "ecosystem = hệ sinh thái",
+          "explanation": "Fragile ecosystem = hệ sinh thái mong manh."
+        },
+        {
+          "id": "ac_3_6",
+          "direction": "en-to-vi",
+          "prompt": "deteriorate",
+          "displayAnswer": "xấu đi / suy thoái",
+          "acceptedAnswers": [
+            "xấu đi / suy thoái",
+            "xau di / suy thoai",
+            "suy thoái",
+            "xuống cấp",
+            "suy thoai",
+            "xuong cap"
+          ],
+          "choices": [
+            "xấu đi / suy thoái",
+            "cải thiện",
+            "ổn định",
+            "phục hồi"
+          ],
+          "meaning": "deteriorate = xấu đi / suy thoái",
+          "explanation": "Air quality continues to deteriorate = Chất lượng không khí tiếp tục xấu đi."
+        }
+      ]
+    },
+    {
+      "stage": 4,
+      "title": "Màn 4: Kinh tế & Chính sách",
+      "monster": {
+        "name": "Ma Trận Chính Sách",
+        "icon": "🏛️",
+        "hp": 245,
+        "atk": 16
+      },
+      "questions": [
+        {
+          "id": "ac_4_1",
+          "direction": "en-to-vi",
+          "prompt": "subsidy",
+          "displayAnswer": "trợ cấp (của nhà nước)",
+          "acceptedAnswers": [
+            "trợ cấp (của nhà nước)",
+            "tro cap (cua nha nuoc)",
+            "trợ cấp",
+            "trợ giá",
+            "tro cap",
+            "tro gia"
+          ],
+          "choices": [
+            "trợ cấp (của nhà nước)",
+            "thuế quan",
+            "khoản phạt",
+            "trái phiếu"
+          ],
+          "meaning": "subsidy = trợ cấp (của nhà nước)",
+          "explanation": "Government subsidy for green tech = trợ cấp của chính phủ cho công nghệ xanh."
+        },
+        {
+          "id": "ac_4_2",
+          "direction": "en-to-vi",
+          "prompt": "inflation",
+          "displayAnswer": "lạm phát",
+          "acceptedAnswers": [
+            "lạm phát",
+            "lam phat",
+            "tăng giá chung",
+            "tang gia chung"
+          ],
+          "choices": [
+            "lạm phát",
+            "giảm phát",
+            "xuất khẩu",
+            "thặng dư"
+          ],
+          "meaning": "inflation = lạm phát",
+          "explanation": "Curb rising inflation = kiềm chế lạm phát gia tăng."
+        },
+        {
+          "id": "ac_4_3",
+          "direction": "vi-to-en",
+          "prompt": "phân bổ nguồn lực",
+          "displayAnswer": "allocate",
+          "acceptedAnswers": [
+            "allocate",
+            "distribute"
+          ],
+          "choices": [
+            "allocate",
+            "withhold",
+            "consume",
+            "accumulate"
+          ],
+          "meaning": "allocate = phân bổ nguồn lực",
+          "explanation": "Allocate funds to education = phân bổ ngân sách cho giáo dục."
+        },
+        {
+          "id": "ac_4_4",
+          "direction": "en-to-vi",
+          "prompt": "feasible",
+          "displayAnswer": "khả thi",
+          "acceptedAnswers": [
+            "khả thi",
+            "kha thi",
+            "có thể thực hiện được",
+            "co the thuc hien duoc"
+          ],
+          "choices": [
+            "khả thi",
+            "bất khả thi",
+            "tốn kém",
+            "phức tạp"
+          ],
+          "meaning": "feasible = khả thi",
+          "explanation": "An economically feasible plan = kế hoạch khả thi về mặt kinh tế."
+        },
+        {
+          "id": "ac_4_5",
+          "direction": "vi-to-en",
+          "prompt": "làm trầm trọng thêm",
+          "displayAnswer": "exacerbate",
+          "acceptedAnswers": [
+            "exacerbate",
+            "worsen",
+            "aggravate"
+          ],
+          "choices": [
+            "exacerbate",
+            "resolve",
+            "prevent",
+            "ease"
+          ],
+          "meaning": "exacerbate = làm trầm trọng thêm",
+          "explanation": "Exacerbate traffic congestion = làm trầm trọng thêm tình trạng ùn tắc."
+        },
+        {
+          "id": "ac_4_6",
+          "direction": "en-to-vi",
+          "prompt": "implement",
+          "displayAnswer": "thực thi / triển khai",
+          "acceptedAnswers": [
+            "thực thi / triển khai",
+            "thuc thi / trien khai",
+            "thực thi",
+            "áp dụng",
+            "thuc thi",
+            "ap dung"
+          ],
+          "choices": [
+            "thực thi / triển khai",
+            "bãi bỏ",
+            "tranh cãi",
+            "đình chỉ"
+          ],
+          "meaning": "implement = thực thi / triển khai",
+          "explanation": "Implement strict regulations = thực thi các quy định nghiêm ngặt."
+        }
+      ]
+    },
+    {
+      "stage": 5,
+      "title": "Màn 5: Động từ & Tính từ Band 8",
+      "monster": {
+        "name": "Phượng Hoàng Học Thuật",
+        "icon": "🦅",
+        "hp": 260,
+        "atk": 17
+      },
+      "questions": [
+        {
+          "id": "ac_5_1",
+          "direction": "en-to-vi",
+          "prompt": "ubiquitous",
+          "displayAnswer": "phổ biến khắp nơi",
+          "acceptedAnswers": [
+            "phổ biến khắp nơi",
+            "pho bien khap noi",
+            "có mặt khắp nơi",
+            "co mat khap noi"
+          ],
+          "choices": [
+            "phổ biến khắp nơi",
+            "hiếm hoi",
+            "lỗi thời",
+            "bí ẩn"
+          ],
+          "meaning": "ubiquitous = phổ biến khắp nơi",
+          "explanation": "Smartphones have become ubiquitous = Điện thoại thông minh đã có mặt khắp nơi."
+        },
+        {
+          "id": "ac_5_2",
+          "direction": "en-to-vi",
+          "prompt": "pivotal",
+          "displayAnswer": "then chốt / cốt lõi",
+          "acceptedAnswers": [
+            "then chốt / cốt lõi",
+            "then chot / cot loi",
+            "then chốt",
+            "quan trọng nhất",
+            "then chot",
+            "quan trong nhat"
+          ],
+          "choices": [
+            "then chốt / cốt lõi",
+            "thứ yếu",
+            "mơ hồ",
+            "ngắn ngủi"
+          ],
+          "meaning": "pivotal = then chốt / cốt lõi",
+          "explanation": "Play a pivotal role = đóng vai trò then chốt."
+        },
+        {
+          "id": "ac_5_3",
+          "direction": "vi-to-en",
+          "prompt": "chưa từng có tiền lệ",
+          "displayAnswer": "unprecedented",
+          "acceptedAnswers": [
+            "unprecedented",
+            "never seen before"
+          ],
+          "choices": [
+            "unprecedented",
+            "conventional",
+            "predictable",
+            "ordinary"
+          ],
+          "meaning": "unprecedented = chưa từng có tiền lệ",
+          "explanation": "Unprecedented pace of change = tốc độ thay đổi chưa từng có."
+        },
+        {
+          "id": "ac_5_4",
+          "direction": "en-to-vi",
+          "prompt": "corroborate",
+          "displayAnswer": "củng cố / xác thực bằng chứng",
+          "acceptedAnswers": [
+            "củng cố / xác thực bằng chứng",
+            "cung co / xac thuc bang chung",
+            "củng cố",
+            "xác thực",
+            "cung co",
+            "xac thuc"
+          ],
+          "choices": [
+            "củng cố / xác thực bằng chứng",
+            "bác bỏ",
+            "bỏ qua",
+            "nghi ngờ"
+          ],
+          "meaning": "corroborate = củng cố / xác thực bằng chứng",
+          "explanation": "Data corroborates the theory = Dữ liệu củng cố thêm cho học thuyết."
+        },
+        {
+          "id": "ac_5_5",
+          "direction": "vi-to-en",
+          "prompt": "toàn diện",
+          "displayAnswer": "comprehensive",
+          "acceptedAnswers": [
+            "comprehensive",
+            "thorough",
+            "all-inclusive"
+          ],
+          "choices": [
+            "comprehensive",
+            "superficial",
+            "partial",
+            "narrow"
+          ],
+          "meaning": "comprehensive = toàn diện",
+          "explanation": "A comprehensive analysis = một bài phân tích toàn diện."
+        },
+        {
+          "id": "ac_5_6",
+          "direction": "en-to-vi",
+          "prompt": "detrimental",
+          "displayAnswer": "có hại / gây bất lợi",
+          "acceptedAnswers": [
+            "có hại / gây bất lợi",
+            "co hai / gay bat loi",
+            "có hại",
+            "bất lợi",
+            "co hai",
+            "bat loi"
+          ],
+          "choices": [
+            "có hại / gây bất lợi",
+            "có lợi",
+            "vô hại",
+            "thiết yếu"
+          ],
+          "meaning": "detrimental = có hại / gây bất lợi",
+          "explanation": "Detrimental to mental health = gây hại cho sức khỏe tinh thần."
+        }
+      ]
+    }
+  ]
+}
