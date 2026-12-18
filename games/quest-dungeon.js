@@ -2,12 +2,12 @@
 // Lazy-loads 5 chapters from chapters/chapters-index.json, persists detailed progress in localStorage
 // per Nickname, and syncs milestone summaries to Firebase RTDB `dungeonLeaderboard/{playerKey}`.
 
-import { nicknameToKey } from '../firebase-client.js?v=20261221';
+import { nicknameToKey } from '../firebase-client.js?v=20261222';
 import {
   RARITY_META,
   drawEquippedCharacter,
   renderEquippedPreview,
-} from '../utils/character-renderer.js?v=20261221';
+} from '../utils/character-renderer.js?v=20261222';
 
 const BASE_HP = 100;
 const BASE_ATK = 22;
@@ -205,6 +205,8 @@ export class QuestDungeonGame {
     this.hintUsedOnCurrentQ = false;
     this.answeringLocked = false;
     this.chestTimers = [];
+    this.selectedSlot = 'weapon';
+    this.lastConcreteSlot = 'weapon';
 
     this.heroHp = BASE_HP;
     this.heroMaxHp = BASE_HP;
@@ -262,7 +264,10 @@ export class QuestDungeonGame {
       gearCloseBtn: document.getElementById('qd-gear-close-btn'),
       gearPreviewCanvas: document.getElementById('qd-gear-preview-canvas'),
       gearStatsSummary: document.getElementById('qd-gear-stats-summary'),
+      gearUnequipBtn: document.getElementById('qd-gear-unequip-btn'),
       gearSlots: document.getElementById('qd-gear-slots'),
+      gearFilterTitle: document.getElementById('qd-gear-filter-title'),
+      gearAllChip: document.getElementById('qd-gear-all-chip'),
       gearBag: document.getElementById('qd-gear-bag'),
 
       resultModal: document.getElementById('qd-result-modal'),
@@ -770,6 +775,35 @@ export class QuestDungeonGame {
     this.els.gearModal.addEventListener('click', (e) => {
       if (e.target === this.els.gearModal) this.els.gearModal.hidden = true;
     });
+
+    if (this.els.gearAllChip) {
+      this.els.gearAllChip.addEventListener('click', () => {
+        this.sfx.playClick();
+        if (this.selectedSlot === 'all') {
+          this.selectedSlot = this.lastConcreteSlot || 'weapon';
+        } else {
+          this.selectedSlot = 'all';
+        }
+        this.renderGearModal();
+      });
+    }
+
+    if (this.els.gearUnequipBtn) {
+      this.els.gearUnequipBtn.addEventListener('click', async () => {
+        const slot = this.selectedSlot;
+        if (!['weapon', 'shield', 'charm'].includes(slot)) return;
+        if (!this.saveData.equipped[slot]) return;
+        this.saveData.equipped[slot] = null;
+        this.persistSave();
+        this.sfx.playClick();
+        this.renderGearModal();
+        this.renderHeroStatsBar();
+        if (this.onEquipmentChange) {
+          this.onEquipmentChange(this.getCompactEquippedPayload());
+        }
+        await this.syncDungeonLeaderboardMilestone();
+      });
+    }
 
     this.els.lbBtn.addEventListener('click', () => {
       this.renderDungeonLeaderboard(this.els.dungeonLbList, this.els.dungeonLbSummary);
@@ -1658,7 +1692,57 @@ export class QuestDungeonGame {
   // EQUIPMENT & INVENTORY MODAL
   // ==========================================================================
 
-  openGearModal() {
+  getItemIcon(item) {
+    if (!item) return '🎒';
+    const map = {
+      pencil: '✏️',
+      fountain_sword: '🖋️',
+      grammar_blade: '⚔️',
+      excalibur_quill: '🌟',
+      notebook_shield: '📓',
+      dictionary_aegis: '📘',
+      lexicon_bulwark: '🛡️',
+      atlas_barrier: '💠',
+      eraser_charm: '🧽',
+      compass_charm: '🧭',
+      owl_pendant: '🦉',
+      crown_bookmark: '👑',
+    };
+    if (map[item.visual]) return map[item.visual];
+    if (item.slot === 'weapon') return '⚔️';
+    if (item.slot === 'shield') return '🛡️';
+    return '✨';
+  }
+
+  formatStatDeltas(candidate, currentEquipped) {
+    const base = currentEquipped || { atk: 0, hp: 0, crit: 0, hintDiscount: 0 };
+    const diffs = [
+      { key: 'atk', label: 'ATK', delta: (candidate.atk || 0) - (base.atk || 0) },
+      { key: 'hp', label: 'HP', delta: (candidate.hp || 0) - (base.hp || 0) },
+      { key: 'crit', label: '% CRIT', delta: (candidate.crit || 0) - (base.crit || 0) },
+      { key: 'hintDiscount', label: 'đ Gợi ý', delta: (candidate.hintDiscount || 0) - (base.hintDiscount || 0), invertPrefix: true },
+    ].filter((d) => d.delta !== 0);
+
+    return diffs
+      .map((d) => {
+        const isPositive = d.delta > 0;
+        const sign = d.delta > 0 ? '+' : '';
+        const text = d.invertPrefix
+          ? `${isPositive ? 'Giảm thêm ' : 'Giảm ít hơn '}${Math.abs(d.delta)}đ Gợi ý`
+          : `${sign}${d.delta} ${d.label}`;
+        return `<span class="qd-delta ${isPositive ? 'qd-delta--pos' : 'qd-delta--neg'}">${text}</span>`;
+      })
+      .join('');
+  }
+
+  openGearModal(initialSlot = null) {
+    if (initialSlot && ['weapon', 'shield', 'charm', 'all'].includes(initialSlot)) {
+      this.selectedSlot = initialSlot;
+      if (initialSlot !== 'all') this.lastConcreteSlot = initialSlot;
+    } else if (!['weapon', 'shield', 'charm', 'all'].includes(this.selectedSlot)) {
+      this.selectedSlot = 'weapon';
+      this.lastConcreteSlot = 'weapon';
+    }
     this.renderGearModal();
     this.els.gearModal.hidden = false;
   }
@@ -1666,6 +1750,7 @@ export class QuestDungeonGame {
   renderGearModal() {
     const eq = this.getResolvedEquipped();
     const stats = this.getTotalStats();
+    const rarityOrder = { legendary: 4, epic: 3, rare: 2, common: 1 };
 
     renderEquippedPreview(
       this.els.gearPreviewCanvas,
@@ -1679,47 +1764,120 @@ export class QuestDungeonGame {
     );
 
     this.els.gearStatsSummary.innerHTML = `
-      <div class="qd-gear-stat"><span>⚔️ Sát thương (ATK)</span><strong>${stats.atk}</strong></div>
-      <div class="qd-gear-stat"><span>❤️ HP tối đa</span><strong>${stats.maxHp}</strong></div>
-      <div class="qd-gear-stat"><span>💥 Chí mạng (CRIT)</span><strong>${stats.crit}%</strong></div>
-      <div class="qd-gear-stat"><span>💡 Phí Gợi ý</span><strong>${stats.hintCost} đ</strong></div>
-      <div class="qd-gear-stat"><span>⚡ Lực chiến</span><strong>${stats.powerScore}</strong></div>
+      <div class="qd-gear-stat"><span>⚔️ ATK</span><strong>${stats.atk}</strong></div>
+      <div class="qd-gear-stat"><span>❤️ HP</span><strong>${stats.maxHp}</strong></div>
+      <div class="qd-gear-stat"><span>💥 CRIT</span><strong>${stats.crit}%</strong></div>
+      <div class="qd-gear-stat"><span>⚡ Power</span><strong>${stats.powerScore}</strong></div>
+      <div class="qd-gear-stat qd-gear-stat--wide"><span>💡 Phí Gợi ý</span><strong>${stats.hintCost} đ</strong></div>
     `;
 
-    // 3 Equipped Slots
+    // Show/hide Tháo button for currently selected concrete slot
+    if (this.els.gearUnequipBtn) {
+      const activeConcrete = ['weapon', 'shield', 'charm'].includes(this.selectedSlot)
+        ? this.selectedSlot
+        : null;
+      const equippedInSelected = activeConcrete ? eq[activeConcrete] : null;
+      if (equippedInSelected) {
+        this.els.gearUnequipBtn.hidden = false;
+        this.els.gearUnequipBtn.textContent = `✕ Tháo ${equippedInSelected.name}`;
+      } else {
+        this.els.gearUnequipBtn.hidden = true;
+      }
+    }
+
+    // Collect all owned resolved items once
+    const ownedItems = Object.keys(this.saveData.inventory || {})
+      .map((id) => this.getResolvedItem(id))
+      .filter(Boolean);
+
+    // 3 Big Interactive Master Slot Cards
     this.els.gearSlots.innerHTML = '';
     for (const slot of ['weapon', 'shield', 'charm']) {
       const item = eq[slot];
       const rMeta = item ? RARITY_META[item.rarity] || RARITY_META.common : null;
-      const slotEl = document.createElement('div');
-      slotEl.className = 'qd-slot-card';
+      const isSelected = this.selectedSlot === slot;
+      const slotCount = ownedItems.filter((it) => it.slot === slot).length;
+
+      const slotBtn = document.createElement('button');
+      slotBtn.type = 'button';
+      slotBtn.role = 'tab';
+      slotBtn.setAttribute('aria-selected', String(isSelected));
+      slotBtn.dataset.slot = slot;
+      slotBtn.className = `qd-slot-card${isSelected ? ' qd-slot-card--active' : ''}`;
       if (rMeta) {
-        slotEl.style.borderColor = rMeta.color;
-        slotEl.style.background = rMeta.bg;
+        slotBtn.style.setProperty('--slot-rarity-color', rMeta.color);
+        slotBtn.style.setProperty('--slot-rarity-bg', rMeta.bg);
       }
-      slotEl.innerHTML = `
-        <div class="qd-slot-card__label">${SLOT_LABELS[slot]}</div>
-        <div class="qd-slot-card__name">${
-          item ? `${this.escapeHtml(item.name)} Lv.${item.level}` : 'Trống'
-        }</div>
+
+      slotBtn.innerHTML = `
+        <div class="qd-slot-card__top">
+          <span class="qd-slot-card__label">${SLOT_LABELS[slot]}</span>
+          <span class="qd-slot-card__count">${slotCount}</span>
+        </div>
+        <div class="qd-slot-card__body">
+          <span class="qd-slot-card__icon" aria-hidden="true">${item ? this.getItemIcon(item) : '＋'}</span>
+          <div class="qd-slot-card__meta">
+            <div class="qd-slot-card__name">${
+              item ? this.escapeHtml(item.name) : 'Trống'
+            }</div>
+            <div class="qd-slot-card__sub">${
+              item ? `+${item.level} · ${rMeta.label}` : 'Chạm để chọn đồ'
+            }</div>
+          </div>
+        </div>
       `;
-      this.els.gearSlots.appendChild(slotEl);
+
+      slotBtn.addEventListener('click', () => {
+        this.sfx.playClick();
+        this.selectedSlot = slot;
+        this.lastConcreteSlot = slot;
+        this.renderGearModal();
+      });
+
+      this.els.gearSlots.appendChild(slotBtn);
     }
 
-    // Owned Inventory Bag
+    // Update Detail Header & Tất cả chip
+    const isAllMode = this.selectedSlot === 'all';
+    const filteredItems = (
+      isAllMode ? ownedItems : ownedItems.filter((it) => it.slot === this.selectedSlot)
+    ).sort((a, b) => {
+      const aEq = this.saveData.equipped[a.slot] === a.id ? 1 : 0;
+      const bEq = this.saveData.equipped[b.slot] === b.id ? 1 : 0;
+      if (bEq !== aEq) return bEq - aEq;
+      const rDiff = (rarityOrder[b.rarity] || 0) - (rarityOrder[a.rarity] || 0);
+      if (rDiff !== 0) return rDiff;
+      return (b.level || 1) - (a.level || 1);
+    });
+
+    if (this.els.gearFilterTitle) {
+      this.els.gearFilterTitle.textContent = isAllMode
+        ? `🎒 Tất cả trang bị (${filteredItems.length})`
+        : `${SLOT_LABELS[this.selectedSlot] || 'Trang bị'} (${filteredItems.length})`;
+    }
+    if (this.els.gearAllChip) {
+      this.els.gearAllChip.classList.toggle('qd-filter-chip--active', isAllMode);
+      this.els.gearAllChip.setAttribute('aria-pressed', String(isAllMode));
+    }
+
+    // Render Filtered Inventory List
     this.els.gearBag.innerHTML = '';
-    const ownedIds = Object.keys(this.saveData.inventory);
-    if (ownedIds.length === 0) {
-      this.els.gearBag.innerHTML =
-        '<div class="admin-empty">Chưa có trang bị nào. Hãy vượt qua Màn 1 để mở Rương Bạc đầu tiên!</div>';
+    if (filteredItems.length === 0) {
+      const slotName = isAllMode ? 'trang bị' : (SLOT_LABELS[this.selectedSlot] || 'trang bị');
+      this.els.gearBag.innerHTML = `
+        <div class="qd-bag-empty">
+          <div class="qd-bag-empty__icon" aria-hidden="true">🧰</div>
+          <div class="qd-bag-empty__title">Chưa có ${this.escapeHtml(slotName)} nào</div>
+          <div class="qd-bag-empty__desc">Vượt các màn Quest Dungeon để mở Rương Bạc &amp; Rương Vàng săn đồ mới!</div>
+        </div>
+      `;
       return;
     }
 
-    for (const itemId of ownedIds) {
-      const resolved = this.getResolvedItem(itemId);
-      if (!resolved) continue;
+    for (const resolved of filteredItems) {
       const rMeta = RARITY_META[resolved.rarity] || RARITY_META.common;
-      const isEquipped = this.saveData.equipped[resolved.slot] === itemId;
+      const currentInSlot = eq[resolved.slot];
+      const isEquipped = this.saveData.equipped[resolved.slot] === resolved.id;
 
       const statParts = [
         resolved.atk > 0 ? `+${resolved.atk} ATK` : '',
@@ -1728,36 +1886,49 @@ export class QuestDungeonGame {
         resolved.hintDiscount > 0 ? `-${resolved.hintDiscount}đ Gợi ý` : '',
       ].filter(Boolean);
 
+      const deltaHtml = isEquipped ? '' : this.formatStatDeltas(resolved, currentInSlot);
+
       const row = document.createElement('div');
-      row.className = 'qd-bag-row';
-      row.style.borderLeftColor = rMeta.color;
+      row.className = `qd-bag-row${isEquipped ? ' qd-bag-row--equipped' : ''}`;
+      row.style.setProperty('--item-rarity-color', rMeta.color);
+      row.style.setProperty('--item-rarity-bg', rMeta.bg);
+
       row.innerHTML = `
+        <div class="qd-bag-row__icon" aria-hidden="true">${this.getItemIcon(resolved)}</div>
         <div class="qd-bag-row__info">
           <div class="qd-bag-row__title">
-            <span class="qd-rarity-dot" style="background:${rMeta.color};"></span>
-            ${this.escapeHtml(resolved.name)} <small>Lv.${resolved.level}</small>
+            <span>${this.escapeHtml(resolved.name)}</span>
+            <span class="qd-level-pill">+${resolved.level}</span>
+            <span class="qd-rarity-tag" style="background:${rMeta.color};color:#fff;">${rMeta.label}</span>
+            ${isEquipped ? '<span class="qd-equipped-pill">Đang mặc</span>' : ''}
           </div>
-          <div class="qd-bag-row__stats">${SLOT_LABELS[resolved.slot]} · ${statParts.join(' · ')}</div>
+          <div class="qd-bag-row__stats">${statParts.join(' · ')}</div>
+          ${deltaHtml ? `<div class="qd-bag-row__deltas">${deltaHtml}</div>` : ''}
         </div>
-        <button type="button" class="btn ${isEquipped ? 'btn--ghost' : 'btn--primary'} btn--sm">
-          ${isEquipped ? 'Đang mặc' : 'Mặc'}
+        <button
+          type="button"
+          class="btn ${isEquipped ? 'btn--surface' : 'btn--primary'} qd-equip-action-btn"
+          ${isEquipped ? 'disabled' : ''}
+        >
+          ${isEquipped ? 'Đang dùng' : 'Mặc'}
         </button>
       `;
 
-      row.querySelector('button').addEventListener('click', async () => {
-        if (isEquipped) {
-          this.saveData.equipped[resolved.slot] = null;
-        } else {
-          this.saveData.equipped[resolved.slot] = itemId;
-        }
-        this.persistSave();
-        this.renderGearModal();
-        this.renderHeroStatsBar();
-        if (this.onEquipmentChange) {
-          this.onEquipmentChange(this.getCompactEquippedPayload());
-        }
-        await this.syncDungeonLeaderboardMilestone();
-      });
+      const actionBtn = row.querySelector('.qd-equip-action-btn');
+      if (actionBtn && !isEquipped) {
+        actionBtn.addEventListener('click', async () => {
+          this.saveData.equipped[resolved.slot] = resolved.id;
+          this.persistSave();
+          this.sfx.playClick();
+          this.renderGearModal();
+          this.renderHeroStatsBar();
+          if (this.onEquipmentChange) {
+            this.onEquipmentChange(this.getCompactEquippedPayload());
+          }
+          // Firebase quota optimization: write equipped & powerScore ONLY when equipping
+          await this.syncDungeonLeaderboardMilestone();
+        });
+      }
 
       this.els.gearBag.appendChild(row);
     }

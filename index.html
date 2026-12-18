@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=20261221" />
+  <link rel="stylesheet" href="style.css?v=20261222" />
 </head>
 <body>
   <div id="app">
@@ -550,24 +550,47 @@
           </div>
         </div>
 
-        <!-- Modal 1: Equipment & Stats -->
+        <!-- Modal 1: Equipment & Stats (Master-Detail Slot Filter) -->
         <div id="qd-gear-modal" class="modal-backdrop" hidden>
-          <div class="modal-card qd-modal-card" role="dialog" aria-modal="true" aria-label="Trang bị nhân vật">
-            <div class="admin-modal__header">
-              <h3 class="admin-modal__title">🎒 Trang bị &amp; Chỉ số</h3>
+          <div class="modal-card qd-modal-card qd-gear-modal-card" role="dialog" aria-modal="true" aria-label="Trang bị nhân vật">
+            <div class="admin-modal__header qd-gear-modal__header">
+              <h3 class="admin-modal__title">🎒 Trang bị &amp; Túi đồ</h3>
               <button type="button" id="qd-gear-close-btn" class="quick-chat__close" aria-label="Đóng">✕</button>
             </div>
-            <div class="qd-gear-hero-row">
-              <canvas id="qd-gear-preview-canvas" width="112" height="112" class="qd-gear-preview-canvas"></canvas>
-              <div id="qd-gear-stats-summary" class="qd-gear-stats-summary"></div>
-            </div>
-            <h4 class="qd-subhead">Đang trang bị (3 ô)</h4>
-            <div id="qd-gear-slots" class="qd-gear-slots"></div>
-            <h4 class="qd-subhead">Kho trang bị đã mở khóa</h4>
-            <div id="qd-gear-bag" class="qd-gear-bag"></div>
-            <div id="qd-gear-rates" class="qd-rates-note">
-              <div><strong>🥈 Rương Bạc (màn thường):</strong> Thường 82% · Hiếm 15% · Sử thi 2.5% · Huyền thoại 0.5%</div>
-              <div><strong>🏆 Rương Vàng (hạ Boss):</strong> Thường 0% · Hiếm 72% · Sử thi 23% · Huyền thoại 5%</div>
+
+            <div class="qd-gear-layout">
+              <!-- Master Pane: Pinned Preview + Stats + 3 Interactive Slots -->
+              <div class="qd-gear-master">
+                <div class="qd-gear-hero-row">
+                  <canvas id="qd-gear-preview-canvas" width="112" height="112" class="qd-gear-preview-canvas"></canvas>
+                  <div class="qd-gear-hero-right">
+                    <div id="qd-gear-stats-summary" class="qd-gear-stats-summary"></div>
+                    <button type="button" id="qd-gear-unequip-btn" class="btn btn--ghost btn--sm qd-unequip-btn" hidden>
+                      ✕ Tháo món đang chọn
+                    </button>
+                  </div>
+                </div>
+
+                <div class="qd-subhead">Chọn ô trang bị để lọc đồ</div>
+                <div id="qd-gear-slots" class="qd-gear-slots" role="tablist" aria-label="3 ô trang bị"></div>
+              </div>
+
+              <!-- Detail Pane: Same-Slot Filtered Inventory with Independent Scroll -->
+              <div class="qd-gear-detail">
+                <div class="qd-gear-detail__head">
+                  <h4 id="qd-gear-filter-title" class="qd-subhead qd-subhead--flush">⚔️ Vũ khí</h4>
+                  <button type="button" id="qd-gear-all-chip" class="qd-filter-chip" aria-pressed="false">
+                    Tất cả
+                  </button>
+                </div>
+
+                <div id="qd-gear-bag" class="qd-gear-bag"></div>
+
+                <div id="qd-gear-rates" class="qd-rates-note">
+                  <div><strong>🥈 Rương Bạc:</strong> Thường 82% · Hiếm 15% · Sử thi 2.5% · Huyền thoại 0.5%</div>
+                  <div><strong>🏆 Rương Vàng:</strong> Thường 0% · Hiếm 72% · Sử thi 23% · Huyền thoại 5%</div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -607,6 +630,6 @@
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   </div>
 
-  <script type="module" src="app.js?v=20261221"></script>
+  <script type="module" src="app.js?v=20261222"></script>
 </body>
 </html>

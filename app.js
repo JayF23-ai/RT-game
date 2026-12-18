@@ -4,12 +4,12 @@ import {
   normalizeOutfit,
   renderChibiPreview,
   computePlayerStatus,
-} from './lobby.js?v=20261221';
-import { LeaderboardStore } from './leaderboard.js?v=20261221';
-import { WordChainGame } from './games/word-chain.js?v=20261221';
-import { WordScrambleGame } from './games/word-scramble.js?v=20261221';
-import { QuestDungeonGame } from './games/quest-dungeon.js?v=20261221';
-import { RealtimeService } from './firebase-client.js?v=20261221';
+} from './lobby.js?v=20261222';
+import { LeaderboardStore } from './leaderboard.js?v=20261222';
+import { WordChainGame } from './games/word-chain.js?v=20261222';
+import { WordScrambleGame } from './games/word-scramble.js?v=20261222';
+import { QuestDungeonGame } from './games/quest-dungeon.js?v=20261222';
+import { RealtimeService } from './firebase-client.js?v=20261222';
 
 const PROFILE_STORAGE_KEY = 'vocabhub_profile_v1';
 const SESSION_PROFILE_KEY = 'vocabhub_session_profile_v1';
