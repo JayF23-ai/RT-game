@@ -5,8 +5,96 @@
 
 import { toArray } from '../firebase-client.js';
 
-const TURN_DURATION_SEC = 12;
+export const TURN_DURATION_SEC = 25;
 const TURN_DURATION_MS = TURN_DURATION_SEC * 1000;
+
+const STEM_EXCEPTIONS = new Set([
+  'morning',
+  'evening',
+  'spring',
+  'string',
+  'thing',
+  'bring',
+  'swing',
+  'sing',
+  'ring',
+  'king',
+  'wing',
+  'bus',
+  'gas',
+  'yes',
+  'glass',
+  'dress',
+  'grass',
+  'class',
+  'chess',
+  'press',
+  'cross',
+  'boss',
+  'loss',
+  'mess',
+  'less',
+  'bed',
+  'red',
+  'fed',
+  'led',
+  'wed',
+  'shed',
+  'sled',
+  'speed',
+  'need',
+  'seed',
+  'feed',
+  'weed',
+]);
+
+// Normalize English word to its base stem to prevent -s/-es/-ing/-ed duplicates
+export function getWordStem(word) {
+  const w = String(word || '').trim().toLowerCase();
+  if (w.length <= 3 || STEM_EXCEPTIONS.has(w)) {
+    return w;
+  }
+
+  // -ies -> -y (e.g. cities -> city, stories -> story)
+  if (w.length > 4 && w.endsWith('ies')) {
+    return `${w.slice(0, -3)}y`;
+  }
+
+  // -ied -> -y (e.g. studied -> study, tried -> try)
+  if (w.length > 4 && w.endsWith('ied')) {
+    return `${w.slice(0, -3)}y`;
+  }
+
+  // -ing (e.g. running -> run, playing -> play, stopping -> stop)
+  if (w.length > 4 && w.endsWith('ing')) {
+    let base = w.slice(0, -3);
+    if (base.length >= 3 && /([bcdfghjklmnpqrstvwxyz])\1$/.test(base)) {
+      base = base.slice(0, -1);
+    }
+    return base;
+  }
+
+  // -ed (e.g. stopped -> stop, walked -> walk, played -> play)
+  if (w.length > 4 && w.endsWith('ed')) {
+    let base = w.slice(0, -2);
+    if (base.length >= 3 && /([bcdfghjklmnpqrstvwxyz])\1$/.test(base)) {
+      base = base.slice(0, -1);
+    }
+    return base;
+  }
+
+  // -es after sibilants / o (e.g. boxes -> box, glasses -> glass, buses -> bus, watches -> watch)
+  if (w.length > 4 && /(ches|shes|xes|zes|sses|oes|uses)$/.test(w)) {
+    return w.slice(0, -2);
+  }
+
+  // -s (skip words ending in ss, us, is like glass, dress, bus, tennis)
+  if (w.length > 3 && w.endsWith('s') && !/(ss|us|is)$/.test(w)) {
+    return w.slice(0, -1);
+  }
+
+  return w;
+}
 
 const EXTRA_BOT_WORDS = [
   { word: 'ant', meaning: 'con kiến' },
@@ -355,7 +443,10 @@ export class WordChainGame {
     if (!this.isActive || this.turn !== 'bot') return;
 
     const candidates = this.botPool.filter(
-      (item) => item.word[0] === this.requiredLetter && !this.usedWords.has(item.word)
+      (item) =>
+        item.word[0] === this.requiredLetter &&
+        !this.usedWords.has(item.word) &&
+        !this.findSameStemWord(item.word)
     );
 
     if (candidates.length === 0) {
@@ -389,7 +480,7 @@ export class WordChainGame {
 
     let emoji = '⏱️';
     let title = 'Hết giờ!';
-    let subtitle = `Bạn đã hết 12 giây ở chữ cái "${this.requiredLetter.toUpperCase()}".`;
+    let subtitle = `Bạn đã hết ${TURN_DURATION_SEC} giây ở chữ cái "${this.requiredLetter.toUpperCase()}".`;
 
     if (reason === 'bot_out_of_words' || reason === 'timeout_bot') {
       const bonus = 10;
@@ -571,13 +662,13 @@ export class WordChainGame {
         if (match.endReason === 'forfeit' || match.endReason === 'disconnect') {
           subtitle = `${opp.name} đã rời trận đấu! Bạn được cộng +10 điểm thưởng chiến thắng.`;
         } else {
-          subtitle = `${opp.name} đã hết 12 giây suy nghĩ! Bạn được cộng +10 điểm thưởng chiến thắng.`;
+          subtitle = `${opp.name} đã hết ${TURN_DURATION_SEC} giây suy nghĩ! Bạn được cộng +10 điểm thưởng chiến thắng.`;
         }
       } else {
         if (match.endReason === 'forfeit') {
           subtitle = `Bạn đã rời trận đấu. Chiến thắng thuộc về ${opp.name}.`;
         } else {
-          subtitle = `Bạn đã hết 12 giây ở chữ cái "${this.requiredLetter.toUpperCase()}". Chiến thắng thuộc về ${opp.name}!`;
+          subtitle = `Bạn đã hết ${TURN_DURATION_SEC} giây ở chữ cái "${this.requiredLetter.toUpperCase()}". Chiến thắng thuộc về ${opp.name}!`;
         }
       }
 
@@ -648,7 +739,9 @@ export class WordChainGame {
         if (cur.status !== 'playing' || cur.turn !== myId) return undefined;
 
         const used = toArray(cur.usedWords).map((w) => String(w).toLowerCase());
-        if (used.includes(raw) || raw[0] !== String(cur.requiredLetter).toLowerCase()) {
+        const candidateStem = getWordStem(raw);
+        const hasSameStem = used.some((u) => getWordStem(u) === candidateStem);
+        if (used.includes(raw) || hasSameStem || raw[0] !== String(cur.requiredLetter).toLowerCase()) {
           return undefined;
         }
 
@@ -751,6 +844,16 @@ export class WordChainGame {
   // SHARED UI & VALIDATION HELPERS
   // ==========================================================================
 
+  findSameStemWord(candidate) {
+    const candidateStem = getWordStem(candidate);
+    for (const usedWord of this.usedWords) {
+      if (getWordStem(usedWord) === candidateStem) {
+        return usedWord;
+      }
+    }
+    return null;
+  }
+
   validateWordInput() {
     const raw = this.els.input.value.trim().toLowerCase();
     if (!raw) {
@@ -775,13 +878,22 @@ export class WordChainGame {
       return null;
     }
 
+    const sameStemWord = this.findSameStemWord(raw);
+    if (sameStemWord) {
+      this.setFeedback(`Từ này cùng gốc với '${sameStemWord}', hãy chọn từ khác!`);
+      return null;
+    }
+
     return raw;
   }
 
   showHint() {
     if (!this.isActive || this.turn !== 'player') return;
     const match = this.botPool.find(
-      (item) => item.word[0] === this.requiredLetter && !this.usedWords.has(item.word)
+      (item) =>
+        item.word[0] === this.requiredLetter &&
+        !this.usedWords.has(item.word) &&
+        !this.findSameStemWord(item.word)
     );
 
     if (match) {
@@ -828,9 +940,9 @@ export class WordChainGame {
     this.els.timerText.textContent = `${Math.ceil(this.timeLeft)}s`;
 
     this.els.timerFill.classList.remove('wc-timer-fill--warn', 'wc-timer-fill--danger');
-    if (this.timeLeft <= 3) {
+    if (this.timeLeft <= 5) {
       this.els.timerFill.classList.add('wc-timer-fill--danger');
-    } else if (this.timeLeft <= 5.5) {
+    } else if (this.timeLeft <= 10) {
       this.els.timerFill.classList.add('wc-timer-fill--warn');
     }
   }

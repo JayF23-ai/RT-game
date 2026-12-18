@@ -1096,7 +1096,7 @@ class VocabHubApp {
         'Cả 2 cùng bấm Đồng ý để đua Xếp chữ 5 câu (15 giây/câu, xếp càng nhanh điểm càng cao!).';
     } else {
       this.els.soloStatus.textContent =
-        'Cả 2 cùng bấm Đồng ý để bắt đầu ván Nối từ thời gian thực (12 giây/lượt).';
+        'Cả 2 cùng bấm Đồng ý để bắt đầu ván Nối từ thời gian thực (25 giây/lượt).';
     }
 
     this.els.soloModal.hidden = false;
@@ -1124,7 +1124,7 @@ class VocabHubApp {
         requiredLetter: starter.word[starter.word.length - 1],
         usedWords: [starter.word],
         turn: p1.id,
-        turnDeadline: now + 12000,
+        turnDeadline: now + 25000,
         createdAt: now,
         winnerId: null,
         loserId: null,
