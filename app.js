@@ -4,11 +4,12 @@ import {
   normalizeOutfit,
   renderChibiPreview,
   computePlayerStatus,
-} from './lobby.js?v=20261218';
-import { LeaderboardStore } from './leaderboard.js?v=20261218';
-import { WordChainGame } from './games/word-chain.js?v=20261218';
-import { WordScrambleGame } from './games/word-scramble.js?v=20261218';
-import { RealtimeService } from './firebase-client.js?v=20261218';
+} from './lobby.js?v=20261219';
+import { LeaderboardStore } from './leaderboard.js?v=20261219';
+import { WordChainGame } from './games/word-chain.js?v=20261219';
+import { WordScrambleGame } from './games/word-scramble.js?v=20261219';
+import { QuestDungeonGame } from './games/quest-dungeon.js?v=20261219';
+import { RealtimeService } from './firebase-client.js?v=20261219';
 
 const PROFILE_STORAGE_KEY = 'vocabhub_profile_v1';
 const SESSION_PROFILE_KEY = 'vocabhub_session_profile_v1';
@@ -58,6 +59,7 @@ class VocabHubApp {
     this.vocabData = [];
     this.currentScreen = 'entry';
     this.activeZone = null;
+    this.activeLeaderboardTab = 'overall';
     this.toastTimer = null;
 
     // Real-time lobby & Solo matchmaking state
@@ -82,6 +84,7 @@ class VocabHubApp {
       leaderboard: document.getElementById('screen-leaderboard'),
       wordChain: document.getElementById('screen-word-chain'),
       wordScramble: document.getElementById('screen-word-scramble'),
+      questDungeon: document.getElementById('screen-quest-dungeon'),
     };
 
     this.els = {
@@ -137,6 +140,9 @@ class VocabHubApp {
       soloCancelBtn: document.getElementById('solo-cancel-btn'),
 
       leaderboardBackBtn: document.getElementById('leaderboard-back-btn'),
+      leaderboardPanelTitle: document.getElementById('leaderboard-panel-title'),
+      lbTabOverall: document.getElementById('lb-tab-overall'),
+      lbTabDungeon: document.getElementById('lb-tab-dungeon'),
       leaderboardSummary: document.getElementById('leaderboard-summary'),
       leaderboardList: document.getElementById('leaderboard-list'),
 
@@ -146,7 +152,7 @@ class VocabHubApp {
     this.leaderboard = new LeaderboardStore(this.rt, {
       onUpdate: () => {
         this.syncHud();
-        if (this.currentScreen === 'leaderboard') {
+        if (this.currentScreen === 'leaderboard' && this.activeLeaderboardTab === 'overall') {
           this.leaderboard.render(this.els.leaderboardList, this.els.leaderboardSummary);
         }
       },
@@ -189,6 +195,44 @@ class VocabHubApp {
         this.navigateTo('lobby');
       },
     });
+
+    this.questDungeon = new QuestDungeonGame({
+      realtimeService: this.rt,
+      onEquipmentChange: (equippedPayload) => {
+        this.lobby.setPlayerEquipped(equippedPayload);
+        if (this.hasEnteredLobby) {
+          this.rt.joinOrUpdateLobby({ equipped: equippedPayload }, false);
+        }
+      },
+      onExit: () => {
+        this.lobby.stepOutOfDungeonZone();
+        this.activeZone = null;
+        if (this.hasEnteredLobby) {
+          const snap = this.lobby.getPlayerSnapshot();
+          this.rt.joinOrUpdateLobby(
+            {
+              x: snap.x,
+              y: snap.y,
+              zone: '',
+              inMatch: null,
+              status: 'online',
+              equipped: this.questDungeon.getCompactEquippedPayload(),
+            },
+            false
+          );
+        }
+        this.navigateTo('lobby');
+      },
+    });
+
+    this.questDungeon.onDungeonLeaderboardUpdate = () => {
+      if (this.currentScreen === 'leaderboard' && this.activeLeaderboardTab === 'dungeon') {
+        this.questDungeon.renderDungeonLeaderboard(
+          this.els.leaderboardList,
+          this.els.leaderboardSummary
+        );
+      }
+    };
   }
 
   async init() {
@@ -198,7 +242,11 @@ class VocabHubApp {
     this.bindQuickChatEvents();
     this.bindAdminEvents();
 
-    const [, vocabLoaded] = await Promise.all([this.rt.init(), this.loadVocabData()]);
+    const [, vocabLoaded] = await Promise.all([
+      this.rt.init(),
+      this.loadVocabData(),
+      this.questDungeon.init(),
+    ]);
     void vocabLoaded;
 
     this.wordChain.setVocabData(this.vocabData);
@@ -396,6 +444,18 @@ class VocabHubApp {
       this.navigateTo('lobby');
     });
 
+    if (this.els.lbTabOverall) {
+      this.els.lbTabOverall.addEventListener('click', () => {
+        this.switchLeaderboardTab('overall');
+      });
+    }
+
+    if (this.els.lbTabDungeon) {
+      this.els.lbTabDungeon.addEventListener('click', () => {
+        this.switchLeaderboardTab('dungeon');
+      });
+    }
+
     this.els.zoneActionBtn.addEventListener('click', () => {
       if (this.activeZone) {
         this.activateZone(this.activeZone);
@@ -409,6 +469,36 @@ class VocabHubApp {
         this.startBotWordScramble();
       }
     });
+  }
+
+  switchLeaderboardTab(tab) {
+    this.activeLeaderboardTab = tab === 'dungeon' ? 'dungeon' : 'overall';
+    const isDungeon = this.activeLeaderboardTab === 'dungeon';
+
+    if (this.els.lbTabOverall) {
+      this.els.lbTabOverall.classList.toggle('lb-tab--active', !isDungeon);
+      this.els.lbTabOverall.setAttribute('aria-selected', String(!isDungeon));
+    }
+    if (this.els.lbTabDungeon) {
+      this.els.lbTabDungeon.classList.toggle('lb-tab--active', isDungeon);
+      this.els.lbTabDungeon.setAttribute('aria-selected', String(isDungeon));
+    }
+    if (this.els.leaderboardPanelTitle) {
+      this.els.leaderboardPanelTitle.textContent = isDungeon
+        ? '🏰 BXH Quest Dungeon'
+        : '🏆 Bảng Xếp Hạng Tổng';
+    }
+
+    if (isDungeon) {
+      this.questDungeon.loadProfileProgress(this.profile);
+      this.questDungeon.renderDungeonLeaderboard(
+        this.els.leaderboardList,
+        this.els.leaderboardSummary
+      );
+    } else {
+      this.leaderboard.setActiveProfile(this.profile);
+      this.leaderboard.render(this.els.leaderboardList, this.els.leaderboardSummary);
+    }
   }
 
   bindSoloChallengeEvents() {
@@ -615,6 +705,7 @@ class VocabHubApp {
     this.els.adminModal.hidden = true;
     this.wordChain.stop();
     this.wordScramble.stop();
+    this.questDungeon.stop();
 
     await this.rt.removePath(`lobby/kicks/${this.rt.playerId}`);
     await this.rt.leaveLobby();
@@ -629,6 +720,10 @@ class VocabHubApp {
 
   async enterSharedLobby() {
     this.hasEnteredLobby = true;
+    this.questDungeon.loadProfileProgress(this.profile);
+    const equippedPayload = this.questDungeon.getCompactEquippedPayload();
+    this.lobby.setPlayerEquipped(equippedPayload);
+
     const snap = this.lobby.getPlayerSnapshot();
     this.myZoneEnteredAt = MATCHMAKING_ZONES.has(snap.zone) ? this.rt.getServerNow() : 0;
 
@@ -641,6 +736,7 @@ class VocabHubApp {
         color: this.profile.color,
         outfit: this.profile.outfit,
         icon: this.profile.icon,
+        equipped: equippedPayload,
         x: snap.x,
         y: snap.y,
         zone: snap.zone,
@@ -683,6 +779,7 @@ class VocabHubApp {
       color: this.profile.color,
       outfit: this.profile.outfit,
       icon: this.profile.icon,
+      equipped: this.questDungeon.getCompactEquippedPayload(),
       x,
       y,
       zone,
@@ -732,6 +829,16 @@ class VocabHubApp {
     }
     if (MATCHMAKING_ZONES.has(nextZoneId) && prevZoneId !== nextZoneId) {
       this.myZoneEnteredAt = this.rt.getServerNow();
+    }
+
+    // Requirement 1: Stepping into Cửa Dungeon opens Chapter Select directly (no 2-player Solo popup)
+    if (
+      nextZoneId === 'quest-dungeon' &&
+      prevZoneId !== 'quest-dungeon' &&
+      this.currentScreen === 'lobby'
+    ) {
+      this.enterQuestDungeon();
+      return;
     }
 
     this.refreshZoneActionBar();
@@ -843,11 +950,22 @@ class VocabHubApp {
       } else {
         this.startBotWordScramble();
       }
+    } else if (zone.id === 'quest-dungeon') {
+      this.enterQuestDungeon();
     } else if (zone.id === 'leaderboard') {
       this.navigateTo('leaderboard');
     } else {
       this.showToast(`🚧 ${zone.shortTitle} đang được phát triển và sẽ sớm ra mắt!`);
     }
+  }
+
+  enterQuestDungeon() {
+    this.cancelPendingChallengeIfAny();
+    this.closeChallengeSubscription();
+    if (this.hasEnteredLobby) {
+      this.rt.joinOrUpdateLobby({ inMatch: 'quest-dungeon', status: 'playing' }, false);
+    }
+    this.navigateTo('questDungeon');
   }
 
   startBotWordChain() {
@@ -1255,6 +1373,9 @@ class VocabHubApp {
     if (this.currentScreen === 'wordScramble' && screenName !== 'wordScramble') {
       this.wordScramble.stop();
     }
+    if (this.currentScreen === 'questDungeon' && screenName !== 'questDungeon') {
+      this.questDungeon.stop();
+    }
 
     Object.entries(this.screens).forEach(([key, el]) => {
       el.hidden = key !== screenName;
@@ -1265,12 +1386,14 @@ class VocabHubApp {
     if (screenName === 'lobby') {
       this.syncHud();
       this.lobby.setPlayerProfile(this.profile);
+      this.lobby.setPlayerEquipped(this.questDungeon.getCompactEquippedPayload());
       this.lobby.start();
       this.refreshZoneActionBar();
       this.evaluateZoneMatchmaking();
     } else if (screenName === 'leaderboard') {
-      this.leaderboard.setActiveProfile(this.profile);
-      this.leaderboard.render(this.els.leaderboardList, this.els.leaderboardSummary);
+      this.switchLeaderboardTab(options.tab || this.activeLeaderboardTab || 'overall');
+    } else if (screenName === 'questDungeon') {
+      this.questDungeon.start(this.profile);
     } else if (screenName === 'wordChain') {
       if (options.mode === 'pvp' && options.matchId) {
         this.wordChain.startOnlineMatch({

@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=20261218" />
+  <link rel="stylesheet" href="style.css?v=20261219" />
 </head>
 <body>
   <div id="app">
@@ -226,9 +226,30 @@
           <button type="button" id="leaderboard-back-btn" class="btn btn--surface btn--sm">
             ← Quay lại Sảnh Chờ
           </button>
-          <h2 class="panel-title">🏆 Bảng Xếp Hạng Tổng</h2>
+          <h2 id="leaderboard-panel-title" class="panel-title">🏆 Bảng Xếp Hạng</h2>
           <div class="panel-header__spacer"></div>
         </header>
+
+        <div class="lb-tabs" role="tablist" aria-label="Chọn bảng xếp hạng">
+          <button
+            type="button"
+            id="lb-tab-overall"
+            class="lb-tab lb-tab--active"
+            role="tab"
+            aria-selected="true"
+          >
+            🏆 BXH Tổng
+          </button>
+          <button
+            type="button"
+            id="lb-tab-dungeon"
+            class="lb-tab"
+            role="tab"
+            aria-selected="false"
+          >
+            🏰 BXH Dungeon
+          </button>
+        </div>
 
         <div class="panel-card">
           <div id="leaderboard-summary" class="lb-summary"></div>
@@ -426,10 +447,155 @@
       </div>
     </section>
 
+    <!-- ========== 6. QUEST DUNGEON (SOLO PvE) SCREEN ========== -->
+    <section id="screen-quest-dungeon" class="screen" aria-label="Quest Dungeon Solo PvE" hidden>
+      <div class="qd-shell">
+        <!-- Top Header -->
+        <header class="qd-header">
+          <button type="button" id="qd-back-lobby-btn" class="btn btn--surface btn--sm">
+            ← Sảnh Chờ
+          </button>
+          <h2 class="qd-title">🏰 Quest Dungeon</h2>
+          <div class="qd-header__actions">
+            <button type="button" id="qd-gear-btn" class="btn btn--surface btn--sm" title="Xem & mặc trang bị">
+              🎒 Trang bị
+            </button>
+            <button type="button" id="qd-lb-btn" class="btn btn--surface btn--sm" title="Bảng xếp hạng Dungeon">
+              🏆 BXH Dungeon
+            </button>
+          </div>
+        </header>
+
+        <!-- Sub-view A: Chapter Select Hub -->
+        <div id="qd-view-hub" class="qd-subview">
+          <div id="qd-hero-stats-bar" class="qd-stats-bar"></div>
+          <div class="qd-section-head">
+            <h3>Chọn Chương Phiêu Lưu (Solo PvE)</h3>
+            <p>Vượt qua 5 màn quái thường để mở khóa Boss cuối chương &amp; nhận Rương Gacha!</p>
+          </div>
+          <div id="qd-chapters-grid" class="qd-chapters-grid"></div>
+        </div>
+
+        <!-- Sub-view B: Stages List for Selected Chapter -->
+        <div id="qd-view-stages" class="qd-subview" hidden>
+          <div class="qd-stages-top">
+            <button type="button" id="qd-stages-back-btn" class="btn btn--ghost btn--sm">
+              ← Danh sách chương
+            </button>
+            <h3 id="qd-stages-chapter-title" class="qd-stages-title">Chương</h3>
+          </div>
+          <div id="qd-stages-list" class="qd-stages-list"></div>
+        </div>
+
+        <!-- Sub-view C: 3-Tier Mobile-Optimized Combat Arena -->
+        <div id="qd-view-battle" class="qd-subview qd-battle" hidden>
+          <!-- Tier 1: Stage track + Combo + Score -->
+          <div class="qd-battle-top">
+            <button type="button" id="qd-battle-exit-btn" class="btn btn--surface btn--sm">
+              ← Rút lui
+            </button>
+            <div id="qd-stage-track" class="qd-stage-track"></div>
+            <div class="qd-battle-metrics">
+              <span id="qd-combo-badge" class="qd-combo-badge" hidden>🔥 x2</span>
+              <span id="qd-battle-score" class="qd-score-pill">0 đ</span>
+            </div>
+          </div>
+
+          <!-- Tier 2: 2.5D Battle Canvas -->
+          <div class="qd-arena-wrap">
+            <canvas id="qd-battle-canvas" class="qd-battle-canvas" width="520" height="220"></canvas>
+          </div>
+
+          <!-- Tier 3: Question Card, Choices, Text Input, Hint & Potion -->
+          <div class="qd-question-card">
+            <div class="qd-q-meta">
+              <span id="qd-q-direction" class="qd-q-dir">🇬🇧 → 🇻🇳 Dịch sang tiếng Việt</span>
+              <span id="qd-q-progress" class="qd-q-progress">Câu 1/3</span>
+            </div>
+            <div id="qd-q-prompt" class="qd-q-prompt">...</div>
+
+            <div id="qd-q-choices" class="qd-q-choices" role="group" aria-label="Chọn đáp án"></div>
+
+            <form id="qd-answer-form" class="qd-answer-form" autocomplete="off">
+              <input
+                id="qd-answer-input"
+                type="text"
+                inputmode="text"
+                autocapitalize="none"
+                autocorrect="off"
+                spellcheck="false"
+                placeholder="Hoặc tự gõ đáp án tại đây..."
+                maxlength="64"
+              />
+              <button type="submit" class="btn btn--primary btn--sm">Tấn công</button>
+            </form>
+
+            <p id="qd-q-feedback" class="qd-q-feedback" role="status" aria-live="polite"></p>
+
+            <div class="qd-battle-tools">
+              <button type="button" id="qd-hint-btn" class="btn btn--surface btn--sm">
+                💡 Gợi ý (2) -12đ
+              </button>
+              <button type="button" id="qd-potion-btn" class="btn btn--surface btn--sm">
+                🧪 Hồi máu (2)
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Modal 1: Equipment & Stats -->
+        <div id="qd-gear-modal" class="modal-backdrop" hidden>
+          <div class="modal-card qd-modal-card" role="dialog" aria-modal="true" aria-label="Trang bị nhân vật">
+            <div class="admin-modal__header">
+              <h3 class="admin-modal__title">🎒 Trang bị &amp; Chỉ số</h3>
+              <button type="button" id="qd-gear-close-btn" class="quick-chat__close" aria-label="Đóng">✕</button>
+            </div>
+            <div class="qd-gear-hero-row">
+              <canvas id="qd-gear-preview-canvas" width="112" height="112" class="qd-gear-preview-canvas"></canvas>
+              <div id="qd-gear-stats-summary" class="qd-gear-stats-summary"></div>
+            </div>
+            <h4 class="qd-subhead">Đang trang bị (3 ô)</h4>
+            <div id="qd-gear-slots" class="qd-gear-slots"></div>
+            <h4 class="qd-subhead">Kho trang bị đã mở khóa</h4>
+            <div id="qd-gear-bag" class="qd-gear-bag"></div>
+          </div>
+        </div>
+
+        <!-- Modal 2: Victory / Defeat / Gacha Chest / Boss Vocab Recap -->
+        <div id="qd-result-modal" class="modal-backdrop" hidden>
+          <div class="modal-card qd-modal-card" role="dialog" aria-modal="true" aria-labelledby="qd-result-title">
+            <div id="qd-result-emoji" class="modal-card__emoji" aria-hidden="true">🎉</div>
+            <h3 id="qd-result-title" class="modal-card__title">Chiến thắng!</h3>
+            <p id="qd-result-subtitle" class="modal-card__subtitle"></p>
+            <div id="qd-chest-box" class="qd-chest-box" hidden></div>
+            <div id="qd-boss-recap" class="qd-boss-recap" hidden></div>
+            <div class="modal-card__actions">
+              <button type="button" id="qd-result-primary-btn" class="btn btn--primary">Màn tiếp theo</button>
+              <button type="button" id="qd-result-back-btn" class="btn btn--surface">Danh sách màn</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Modal 3: Dungeon Leaderboard (inside Quest Dungeon) -->
+        <div id="qd-lb-modal" class="modal-backdrop" hidden>
+          <div class="modal-card qd-modal-card" role="dialog" aria-modal="true" aria-label="Bảng Xếp Hạng Dungeon">
+            <div class="admin-modal__header">
+              <h3 class="admin-modal__title">🏰 BXH Quest Dungeon</h3>
+              <button type="button" id="qd-lb-close-btn" class="quick-chat__close" aria-label="Đóng">✕</button>
+            </div>
+            <div id="qd-lb-summary" class="lb-summary"></div>
+            <div class="lb-table-wrap qd-lb-wrap">
+              <ul id="qd-lb-list" class="lb-list" aria-label="Bảng xếp hạng Dungeon"></ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- Toast Notification -->
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   </div>
 
-  <script type="module" src="app.js?v=20261218"></script>
+  <script type="module" src="app.js?v=20261219"></script>
 </body>
 </html>

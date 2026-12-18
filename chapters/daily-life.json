@@ -1,0 +1,198 @@
+{
+  "id": "daily-life",
+  "title": "Chương 4: Đời sống hàng ngày",
+  "boss": {
+    "name": "Khổng Lồ Lười Biếng",
+    "icon": "👾",
+    "hp": 215,
+    "atk": 20,
+    "taunt": "Dậy sớm, đi chợ và nấu ăn bằng tiếng Anh nào!"
+  },
+  "stages": [
+    {
+      "stage": 1,
+      "title": "Màn 1: Thói quen buổi sáng",
+      "monster": { "name": "Đồng Hồ Báo Thức", "icon": "⏰", "hp": 80, "atk": 11 },
+      "questions": [
+        {
+          "id": "dl_1_1",
+          "direction": "en-to-vi",
+          "prompt": "routine",
+          "displayAnswer": "thói quen hàng ngày",
+          "acceptedAnswers": ["thói quen hàng ngày", "thoi quen hang ngay", "thói quen", "lịch sinh hoạt"],
+          "choices": ["thói quen hàng ngày", "kỳ nghỉ lễ", "sở thích", "bữa tiệc"],
+          "meaning": "routine = thói quen / lịch sinh hoạt thường ngày",
+          "explanation": "Morning routine = thói quen buổi sáng."
+        },
+        {
+          "id": "dl_1_2",
+          "direction": "en-to-vi",
+          "prompt": "breakfast",
+          "displayAnswer": "bữa sáng",
+          "acceptedAnswers": ["bữa sáng", "bua sang", "ăn sáng"],
+          "choices": ["bữa sáng", "bữa trưa", "bữa tối", "bữa phụ"],
+          "meaning": "breakfast = bữa sáng",
+          "explanation": "Have breakfast = ăn sáng."
+        },
+        {
+          "id": "dl_1_3",
+          "direction": "vi-to-en",
+          "prompt": "tập thể dục",
+          "displayAnswer": "exercise",
+          "acceptedAnswers": ["exercise", "workout"],
+          "choices": ["exercise", "relax", "sleep", "commute"],
+          "meaning": "exercise = tập thể dục",
+          "explanation": "Regular exercise keeps you healthy."
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "title": "Màn 2: Đi chợ & Siêu thị",
+      "monster": { "name": "Xe Đẩy Siêu Thị", "icon": "🛒", "hp": 90, "atk": 12 },
+      "questions": [
+        {
+          "id": "dl_2_1",
+          "direction": "en-to-vi",
+          "prompt": "groceries",
+          "displayAnswer": "hàng tạp hóa / thực phẩm",
+          "acceptedAnswers": ["hàng tạp hóa", "hang tap hoa", "thực phẩm", "thuc pham", "đồ ăn thức uống"],
+          "choices": ["hàng tạp hóa / thực phẩm", "quần áo", "đồ điện tử", "nội thất"],
+          "meaning": "groceries = thực phẩm & đồ tạp hóa",
+          "explanation": "Buy groceries = đi mua thực phẩm hàng ngày."
+        },
+        {
+          "id": "dl_2_2",
+          "direction": "en-to-vi",
+          "prompt": "discount",
+          "displayAnswer": "giảm giá",
+          "acceptedAnswers": ["giảm giá", "giam gia", "chiết khấu", "chiet khau"],
+          "choices": ["giảm giá", "tăng giá", "hết hàng", "miễn phí"],
+          "meaning": "discount = giảm giá / chiết khấu",
+          "explanation": "20% discount = giảm giá 20%."
+        },
+        {
+          "id": "dl_2_3",
+          "direction": "vi-to-en",
+          "prompt": "tiền mặt",
+          "displayAnswer": "cash",
+          "acceptedAnswers": ["cash"],
+          "choices": ["cash", "card", "coin", "cost"],
+          "meaning": "cash = tiền mặt",
+          "explanation": "Pay in cash = thanh toán bằng tiền mặt."
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "title": "Màn 3: Nhà bếp & Nấu ăn",
+      "monster": { "name": "Chảo Lửa Nóng", "icon": "🍳", "hp": 100, "atk": 13 },
+      "questions": [
+        {
+          "id": "dl_3_1",
+          "direction": "en-to-vi",
+          "prompt": "ingredient",
+          "displayAnswer": "nguyên liệu",
+          "acceptedAnswers": ["nguyên liệu", "nguyen lieu", "thành phần"],
+          "choices": ["nguyên liệu", "công thức", "dụng cụ", "món tráng miệng"],
+          "meaning": "ingredient = nguyên liệu nấu ăn",
+          "explanation": "Fresh ingredients make the dish delicious."
+        },
+        {
+          "id": "dl_3_2",
+          "direction": "en-to-vi",
+          "prompt": "recipe",
+          "displayAnswer": "công thức nấu ăn",
+          "acceptedAnswers": ["công thức nấu ăn", "cong thuc nau an", "công thức"],
+          "choices": ["công thức nấu ăn", "thực đơn", "hóa đơn", "gia vị"],
+          "meaning": "recipe = công thức nấu ăn",
+          "explanation": "Follow a recipe = làm theo công thức nấu ăn."
+        },
+        {
+          "id": "dl_3_3",
+          "direction": "vi-to-en",
+          "prompt": "ngon miệng",
+          "displayAnswer": "delicious",
+          "acceptedAnswers": ["delicious", "tasty"],
+          "choices": ["delicious", "spicy", "salty", "hungry"],
+          "meaning": "delicious = rất ngon",
+          "explanation": "This pho is delicious!"
+        }
+      ]
+    },
+    {
+      "stage": 4,
+      "title": "Màn 4: Sức khỏe & Thời tiết",
+      "monster": { "name": "Virus Cảm Cúm", "icon": "🦠", "hp": 110, "atk": 14 },
+      "questions": [
+        {
+          "id": "dl_4_1",
+          "direction": "en-to-vi",
+          "prompt": "medicine",
+          "displayAnswer": "thuốc",
+          "acceptedAnswers": ["thuốc", "thuoc", "y học"],
+          "choices": ["thuốc", "bệnh viện", "nhiệt kế", "vitamin"],
+          "meaning": "medicine = thuốc uống",
+          "explanation": "Take medicine after meals = Uống thuốc sau bữa ăn."
+        },
+        {
+          "id": "dl_4_2",
+          "direction": "en-to-vi",
+          "prompt": "forecast",
+          "displayAnswer": "dự báo",
+          "acceptedAnswers": ["dự báo", "du bao", "dự báo thời tiết"],
+          "choices": ["dự báo", "bão lớn", "nhiệt độ", "mùa hè"],
+          "meaning": "forecast = dự báo (thời tiết)",
+          "explanation": "Check the weather forecast before going out."
+        },
+        {
+          "id": "dl_4_3",
+          "direction": "vi-to-en",
+          "prompt": "đau đầu",
+          "displayAnswer": "headache",
+          "acceptedAnswers": ["headache"],
+          "choices": ["headache", "fever", "cough", "stomachache"],
+          "meaning": "headache = cơn đau đầu",
+          "explanation": "I have a mild headache."
+        }
+      ]
+    },
+    {
+      "stage": 5,
+      "title": "Màn 5: Giao tiếp đời thường",
+      "monster": { "name": "Hàng Xóm Tinh Nghịch", "icon": "🏘️", "hp": 120, "atk": 15 },
+      "questions": [
+        {
+          "id": "dl_5_1",
+          "direction": "en-to-vi",
+          "prompt": "Take care of yourself.",
+          "displayAnswer": "Hãy tự chăm sóc bản thân nhé.",
+          "acceptedAnswers": ["hãy tự chăm sóc bản thân", "cham soc ban than", "giữ gìn sức khỏe"],
+          "choices": ["Hãy tự chăm sóc bản thân nhé.", "Bạn đang làm gì thế?", "Hẹn gặp lại cuối tuần nhé.", "Đừng quên mang theo ô."],
+          "meaning": "take care of = chăm sóc",
+          "explanation": "Lời chúc ấm áp khi tạm biệt bạn bè hoặc người thân."
+        },
+        {
+          "id": "dl_5_2",
+          "direction": "en-to-vi",
+          "prompt": "chores",
+          "displayAnswer": "việc nhà",
+          "acceptedAnswers": ["việc nhà", "viec nha", "công việc nhà"],
+          "choices": ["việc nhà", "bài tập", "thú cưng", "hàng xóm"],
+          "meaning": "chores = công việc nhà",
+          "explanation": "Do household chores = làm việc nhà."
+        },
+        {
+          "id": "dl_5_3",
+          "direction": "vi-to-en",
+          "prompt": "tiện lợi",
+          "displayAnswer": "convenient",
+          "acceptedAnswers": ["convenient"],
+          "choices": ["convenient", "comfortable", "crowded", "careful"],
+          "meaning": "convenient = tiện lợi",
+          "explanation": "Convenience store = cửa hàng tiện lợi."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,198 @@
+{
+  "id": "travel",
+  "title": "Chương 2: Du lịch & Sân bay",
+  "boss": {
+    "name": "Rồng Hải Quan",
+    "icon": "🐉",
+    "hp": 195,
+    "atk": 19,
+    "taunt": "Trình hộ chiếu và trả lời đúng để cất cánh!"
+  },
+  "stages": [
+    {
+      "stage": 1,
+      "title": "Màn 1: Tại sân bay",
+      "monster": { "name": "Dơi Hành Lý", "icon": "🦇", "hp": 75, "atk": 10 },
+      "questions": [
+        {
+          "id": "tr_1_1",
+          "direction": "en-to-vi",
+          "prompt": "boarding pass",
+          "displayAnswer": "thẻ lên máy bay",
+          "acceptedAnswers": ["thẻ lên máy bay", "the len may bay", "vé lên máy bay"],
+          "choices": ["thẻ lên máy bay", "hộ chiếu", "hành lý ký gửi", "cửa khởi hành"],
+          "meaning": "boarding pass = thẻ lên máy bay",
+          "explanation": "Bạn nhận boarding pass sau khi làm thủ tục check-in."
+        },
+        {
+          "id": "tr_1_2",
+          "direction": "en-to-vi",
+          "prompt": "luggage",
+          "displayAnswer": "hành lý",
+          "acceptedAnswers": ["hành lý", "hanh ly", "hành lí"],
+          "choices": ["hành lý", "ghế ngồi", "chuyến bay", "phi công"],
+          "meaning": "luggage = hành lý",
+          "explanation": "Carry-on luggage = hành lý xách tay."
+        },
+        {
+          "id": "tr_1_3",
+          "direction": "vi-to-en",
+          "prompt": "hộ chiếu",
+          "displayAnswer": "passport",
+          "acceptedAnswers": ["passport"],
+          "choices": ["passport", "ticket", "visa", "customs"],
+          "meaning": "passport = hộ chiếu",
+          "explanation": "Cần thiết khi bay quốc tế."
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "title": "Màn 2: Chuyến bay & Khởi hành",
+      "monster": { "name": "Mây Bão Trễ Chuyến", "icon": "⛈️", "hp": 85, "atk": 11 },
+      "questions": [
+        {
+          "id": "tr_2_1",
+          "direction": "en-to-vi",
+          "prompt": "departure",
+          "displayAnswer": "khởi hành",
+          "acceptedAnswers": ["khởi hành", "khoi hanh", "giờ khởi hành", "sự khởi hành"],
+          "choices": ["khởi hành", "hạ cánh", "quá cảnh", "hủy chuyến"],
+          "meaning": "departure = sự khởi hành",
+          "explanation": "Trái nghĩa với arrival (đến nơi)."
+        },
+        {
+          "id": "tr_2_2",
+          "direction": "en-to-vi",
+          "prompt": "delayed",
+          "displayAnswer": "bị hoãn / trễ",
+          "acceptedAnswers": ["bị hoãn", "bi hoan", "bị trễ", "bi tre", "trì hoãn"],
+          "choices": ["bị hoãn / trễ", "đúng giờ", "đã hủy", "đã hạ cánh"],
+          "meaning": "delayed = bị hoãn / trễ",
+          "explanation": "The flight is delayed by 30 minutes."
+        },
+        {
+          "id": "tr_2_3",
+          "direction": "vi-to-en",
+          "prompt": "cổng lên máy bay",
+          "displayAnswer": "gate",
+          "acceptedAnswers": ["gate", "boarding gate"],
+          "choices": ["gate", "seat", "lane", "port"],
+          "meaning": "gate = cổng (sân bay)",
+          "explanation": "Please proceed to Gate 12."
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "title": "Màn 3: Khách sạn & Đặt phòng",
+      "monster": { "name": "Quái Vật Chìa Khóa", "icon": "🗝️", "hp": 95, "atk": 12 },
+      "questions": [
+        {
+          "id": "tr_3_1",
+          "direction": "en-to-vi",
+          "prompt": "reservation",
+          "displayAnswer": "đặt chỗ trước",
+          "acceptedAnswers": ["đặt chỗ trước", "dat cho truoc", "đặt phòng", "dat phong", "đặt trước"],
+          "choices": ["đặt chỗ trước", "trả phòng", "dọn phòng", "lễ tân"],
+          "meaning": "reservation = sự đặt chỗ / đặt phòng trước",
+          "explanation": "I have a reservation under the name Minh."
+        },
+        {
+          "id": "tr_3_2",
+          "direction": "en-to-vi",
+          "prompt": "reception",
+          "displayAnswer": "quầy lễ tân",
+          "acceptedAnswers": ["quầy lễ tân", "quay le tan", "lễ tân", "le tan"],
+          "choices": ["quầy lễ tân", "nhà hàng", "hồ bơi", "thang máy"],
+          "meaning": "reception = quầy lễ tân",
+          "explanation": "Call reception if you need extra towels."
+        },
+        {
+          "id": "tr_3_3",
+          "direction": "vi-to-en",
+          "prompt": "hóa đơn thanh toán",
+          "displayAnswer": "bill",
+          "acceptedAnswers": ["bill", "receipt", "invoice"],
+          "choices": ["bill", "bell", "bag", "book"],
+          "meaning": "bill = hóa đơn",
+          "explanation": "Could I have the bill, please?"
+        }
+      ]
+    },
+    {
+      "stage": 4,
+      "title": "Màn 4: Hỏi đường & Phương tiện",
+      "monster": { "name": "Mê Cung Ngã Tư", "icon": "🧭", "hp": 105, "atk": 13 },
+      "questions": [
+        {
+          "id": "tr_4_1",
+          "direction": "en-to-vi",
+          "prompt": "intersection",
+          "displayAnswer": "ngã tư / giao lộ",
+          "acceptedAnswers": ["ngã tư", "nga tu", "giao lộ", "giao lo"],
+          "choices": ["ngã tư / giao lộ", "vỉa hè", "cầu vượt", "bến xe buýt"],
+          "meaning": "intersection = ngã tư / giao lộ",
+          "explanation": "Turn left at the next intersection."
+        },
+        {
+          "id": "tr_4_2",
+          "direction": "en-to-vi",
+          "prompt": "subway",
+          "displayAnswer": "tàu điện ngầm",
+          "acceptedAnswers": ["tàu điện ngầm", "tau dien ngam"],
+          "choices": ["tàu điện ngầm", "xe buýt", "phà", "tàu cao tốc"],
+          "meaning": "subway = tàu điện ngầm",
+          "explanation": "Trong tiếng Anh-Anh còn gọi là underground hoặc tube."
+        },
+        {
+          "id": "tr_4_3",
+          "direction": "vi-to-en",
+          "prompt": "điểm đến",
+          "displayAnswer": "destination",
+          "acceptedAnswers": ["destination"],
+          "choices": ["destination", "direction", "distance", "station"],
+          "meaning": "destination = điểm đến",
+          "explanation": "Da Nang is a popular tourist destination."
+        }
+      ]
+    },
+    {
+      "stage": 5,
+      "title": "Màn 5: Câu giao tiếp du lịch",
+      "monster": { "name": "Thổ Địa Bản Đồ", "icon": "🗺️", "hp": 115, "atk": 14 },
+      "questions": [
+        {
+          "id": "tr_5_1",
+          "direction": "en-to-vi",
+          "prompt": "Where is the nearest station?",
+          "displayAnswer": "Nhà ga gần nhất ở đâu?",
+          "acceptedAnswers": ["nhà ga gần nhất ở đâu", "nha ga gan nhat o dau", "trạm gần nhất ở đâu"],
+          "choices": ["Nhà ga gần nhất ở đâu?", "Chuyến tàu tiếp theo lúc mấy giờ?", "Vé tàu bao nhiêu tiền?", "Nhà ga này tên gì?"],
+          "meaning": "nearest = gần nhất",
+          "explanation": "Mẫu câu cực kỳ hữu ích khi đi du lịch tự túc."
+        },
+        {
+          "id": "tr_5_2",
+          "direction": "en-to-vi",
+          "prompt": "souvenir",
+          "displayAnswer": "quà lưu niệm",
+          "acceptedAnswers": ["quà lưu niệm", "qua luu niem", "đồ lưu niệm"],
+          "choices": ["quà lưu niệm", "đặc sản", "vé tham quan", "hướng dẫn viên"],
+          "meaning": "souvenir = quà lưu niệm",
+          "explanation": "Buy souvenirs for family = mua quà lưu niệm cho gia đình."
+        },
+        {
+          "id": "tr_5_3",
+          "direction": "vi-to-en",
+          "prompt": "lịch trình chuyến đi",
+          "displayAnswer": "itinerary",
+          "acceptedAnswers": ["itinerary", "schedule"],
+          "choices": ["itinerary", "insurance", "island", "immigration"],
+          "meaning": "itinerary = lịch trình du lịch",
+          "explanation": "Travel itinerary = lịch trình chi tiết từng ngày."
+        }
+      ]
+    }
+  ]
+}

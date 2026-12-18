@@ -1,0 +1,198 @@
+{
+  "id": "workplace",
+  "title": "Chương 1: Công sở & Giao tiếp",
+  "boss": {
+    "name": "Quản Lý Deadline",
+    "icon": "👹",
+    "hp": 180,
+    "atk": 18,
+    "taunt": "Nộp báo cáo đúng hạn bằng tiếng Anh nếu muốn qua ải!"
+  },
+  "stages": [
+    {
+      "stage": 1,
+      "title": "Màn 1: Chào hỏi & Đồng nghiệp",
+      "monster": { "name": "Slime Thực Tập", "icon": "🟢", "hp": 70, "atk": 10 },
+      "questions": [
+        {
+          "id": "wp_1_1",
+          "direction": "en-to-vi",
+          "prompt": "colleague",
+          "displayAnswer": "đồng nghiệp",
+          "acceptedAnswers": ["đồng nghiệp", "dong nghiep", "bạn đồng nghiệp"],
+          "choices": ["đồng nghiệp", "khách hàng", "giám đốc", "thực tập sinh"],
+          "meaning": "colleague = đồng nghiệp",
+          "explanation": "Dùng để chỉ người làm việc cùng công ty hoặc cùng nhóm."
+        },
+        {
+          "id": "wp_1_2",
+          "direction": "en-to-vi",
+          "prompt": "meeting",
+          "displayAnswer": "cuộc họp",
+          "acceptedAnswers": ["cuộc họp", "cuoc hop", "buổi họp", "buoi hop"],
+          "choices": ["cuộc họp", "bản báo cáo", "tiền lương", "kỳ nghỉ"],
+          "meaning": "meeting = cuộc họp",
+          "explanation": "Ví dụ: We have a team meeting at 9 AM."
+        },
+        {
+          "id": "wp_1_3",
+          "direction": "vi-to-en",
+          "prompt": "lịch trình / thời gian biểu",
+          "displayAnswer": "schedule",
+          "acceptedAnswers": ["schedule", "timetable"],
+          "choices": ["schedule", "salary", "office", "resume"],
+          "meaning": "schedule = lịch trình",
+          "explanation": "Dùng khi sắp xếp thời gian họp hoặc kế hoạch làm việc."
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "title": "Màn 2: Email & Báo cáo",
+      "monster": { "name": "Bóng Ma Email", "icon": "👻", "hp": 80, "atk": 11 },
+      "questions": [
+        {
+          "id": "wp_2_1",
+          "direction": "en-to-vi",
+          "prompt": "attachment",
+          "displayAnswer": "tệp đính kèm",
+          "acceptedAnswers": ["tệp đính kèm", "tep dinh kem", "file đính kèm", "file dinh kem", "tài liệu đính kèm"],
+          "choices": ["tệp đính kèm", "chữ ký email", "hộp thư rác", "địa chỉ mạng"],
+          "meaning": "attachment = tệp đính kèm",
+          "explanation": "Thường gặp trong câu: Please find the attached file / attachment."
+        },
+        {
+          "id": "wp_2_2",
+          "direction": "en-to-vi",
+          "prompt": "deadline",
+          "displayAnswer": "hạn chót",
+          "acceptedAnswers": ["hạn chót", "han chot", "thời hạn", "thoi han"],
+          "choices": ["hạn chót", "bắt đầu", "nghỉ trưa", "tăng ca"],
+          "meaning": "deadline = hạn chót",
+          "explanation": "Meet the deadline = hoàn thành đúng hạn."
+        },
+        {
+          "id": "wp_2_3",
+          "direction": "vi-to-en",
+          "prompt": "bản báo cáo",
+          "displayAnswer": "report",
+          "acceptedAnswers": ["report"],
+          "choices": ["report", "reply", "review", "receipt"],
+          "meaning": "report = bản báo cáo",
+          "explanation": "Monthly report = báo cáo hàng tháng."
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "title": "Màn 3: Dự án & Nhiệm vụ",
+      "monster": { "name": "Yêu Tinh Tài Liệu", "icon": "👺", "hp": 90, "atk": 12 },
+      "questions": [
+        {
+          "id": "wp_3_1",
+          "direction": "en-to-vi",
+          "prompt": "approve",
+          "displayAnswer": "phê duyệt",
+          "acceptedAnswers": ["phê duyệt", "phe duyet", "chấp thuận", "chap thuan", "duyệt"],
+          "choices": ["phê duyệt", "từ chối", "trì hoãn", "hủy bỏ"],
+          "meaning": "approve = phê duyệt",
+          "explanation": "The manager approved our proposal = Quản lý đã phê duyệt đề xuất."
+        },
+        {
+          "id": "wp_3_2",
+          "direction": "en-to-vi",
+          "prompt": "feedback",
+          "displayAnswer": "phản hồi",
+          "acceptedAnswers": ["phản hồi", "phan hoi", "góp ý", "gop y", "nhận xét"],
+          "choices": ["phản hồi", "khen thưởng", "hợp đồng", "chức vụ"],
+          "meaning": "feedback = phản hồi / góp ý",
+          "explanation": "Danh từ không đếm được: give feedback (đưa ra góp ý)."
+        },
+        {
+          "id": "wp_3_3",
+          "direction": "vi-to-en",
+          "prompt": "nhiệm vụ / công việc cụ thể",
+          "displayAnswer": "task",
+          "acceptedAnswers": ["task", "assignment"],
+          "choices": ["task", "desk", "team", "target"],
+          "meaning": "task = nhiệm vụ",
+          "explanation": "Assign a task = giao một nhiệm vụ."
+        }
+      ]
+    },
+    {
+      "stage": 4,
+      "title": "Màn 4: Lương & Thăng tiến",
+      "monster": { "name": "Golem Hợp Đồng", "icon": "🗿", "hp": 100, "atk": 13 },
+      "questions": [
+        {
+          "id": "wp_4_1",
+          "direction": "en-to-vi",
+          "prompt": "promotion",
+          "displayAnswer": "thăng chức",
+          "acceptedAnswers": ["thăng chức", "thang chuc", "sự thăng chức", "khuyến mãi"],
+          "choices": ["thăng chức", "nghỉ việc", "phỏng vấn", "đi công tác"],
+          "meaning": "promotion = sự thăng chức",
+          "explanation": "Get a promotion = được thăng chức trong công việc."
+        },
+        {
+          "id": "wp_4_2",
+          "direction": "en-to-vi",
+          "prompt": "overtime",
+          "displayAnswer": "làm thêm giờ",
+          "acceptedAnswers": ["làm thêm giờ", "lam them gio", "tăng ca", "tang ca"],
+          "choices": ["làm thêm giờ", "nghỉ phép", "đi làm sớm", "họp trực tuyến"],
+          "meaning": "overtime = làm thêm giờ / tăng ca",
+          "explanation": "Work overtime = làm tăng ca ngoài giờ hành chính."
+        },
+        {
+          "id": "wp_4_3",
+          "direction": "vi-to-en",
+          "prompt": "tiền lương hàng tháng",
+          "displayAnswer": "salary",
+          "acceptedAnswers": ["salary"],
+          "choices": ["salary", "bonus", "budget", "invoice"],
+          "meaning": "salary = tiền lương",
+          "explanation": "Salary thường chỉ lương cố định trả theo tháng/năm."
+        }
+      ]
+    },
+    {
+      "stage": 5,
+      "title": "Màn 5: Câu giao tiếp công sở",
+      "monster": { "name": "Hiệp Sĩ KPI", "icon": "🛡️", "hp": 110, "atk": 14 },
+      "questions": [
+        {
+          "id": "wp_5_1",
+          "direction": "en-to-vi",
+          "prompt": "Let's wrap up the meeting.",
+          "displayAnswer": "Hãy kết thúc cuộc họp nhé.",
+          "acceptedAnswers": ["hãy kết thúc cuộc họp", "ket thuc cuoc hop", "chốt lại cuộc họp", "tổng kết cuộc họp"],
+          "choices": ["Hãy kết thúc cuộc họp nhé.", "Hãy dời cuộc họp sang ngày mai.", "Chúng ta bắt đầu họp thôi.", "Ai là người ghi biên bản?"],
+          "meaning": "wrap up = kết thúc / gói gọn",
+          "explanation": "Cụm động từ 'wrap up' rất phổ biến khi kết thúc buổi họp."
+        },
+        {
+          "id": "wp_5_2",
+          "direction": "en-to-vi",
+          "prompt": "I am on leave today.",
+          "displayAnswer": "Hôm nay tôi nghỉ phép.",
+          "acceptedAnswers": ["hôm nay tôi nghỉ phép", "toi nghi phep", "tôi xin nghỉ phép"],
+          "choices": ["Hôm nay tôi nghỉ phép.", "Hôm nay tôi làm ở nhà.", "Tôi đang trên đường đến công ty.", "Tôi vừa rời phòng họp."],
+          "meaning": "on leave = đang nghỉ phép",
+          "explanation": "Annual leave = nghỉ phép năm; sick leave = nghỉ ốm."
+        },
+        {
+          "id": "wp_5_3",
+          "direction": "vi-to-en",
+          "prompt": "hợp tác (động từ)",
+          "displayAnswer": "collaborate",
+          "acceptedAnswers": ["collaborate", "cooperate"],
+          "choices": ["collaborate", "calculate", "celebrate", "complain"],
+          "meaning": "collaborate = hợp tác",
+          "explanation": "Collaborate with teammates = hợp tác cùng đồng đội."
+        }
+      ]
+    }
+  ]
+}

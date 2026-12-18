@@ -1,0 +1,198 @@
+{
+  "id": "toeic-ielts-basics",
+  "title": "Chương 5: Nền tảng TOEIC & IELTS",
+  "boss": {
+    "name": "Học Giả Cổ Đại",
+    "icon": "🧙",
+    "hp": 230,
+    "atk": 22,
+    "taunt": "Chứng minh vốn từ học thuật để chinh phục đỉnh cao!"
+  },
+  "stages": [
+    {
+      "stage": 1,
+      "title": "Màn 1: Động từ học thuật cốt lõi",
+      "monster": { "name": "Cú Đêm Ôn Thi", "icon": "🦉", "hp": 85, "atk": 12 },
+      "questions": [
+        {
+          "id": "ti_1_1",
+          "direction": "en-to-vi",
+          "prompt": "analyze",
+          "displayAnswer": "phân tích",
+          "acceptedAnswers": ["phân tích", "phan tich"],
+          "choices": ["phân tích", "tóm tắt", "so sánh", "dự đoán"],
+          "meaning": "analyze = phân tích",
+          "explanation": "Analyze data = phân tích dữ liệu (rất hay gặp trong IELTS Writing Task 1)."
+        },
+        {
+          "id": "ti_1_2",
+          "direction": "en-to-vi",
+          "prompt": "increase",
+          "displayAnswer": "tăng lên",
+          "acceptedAnswers": ["tăng lên", "tang len", "gia tăng", "tăng"],
+          "choices": ["tăng lên", "giảm xuống", "giữ nguyên", "dao động"],
+          "meaning": "increase = tăng lên / sự gia tăng",
+          "explanation": "Trái nghĩa với decrease (giảm xuống)."
+        },
+        {
+          "id": "ti_1_3",
+          "direction": "vi-to-en",
+          "prompt": "cải thiện",
+          "displayAnswer": "improve",
+          "acceptedAnswers": ["improve", "enhance"],
+          "choices": ["improve", "include", "inform", "invent"],
+          "meaning": "improve = cải thiện",
+          "explanation": "Improve efficiency = cải thiện hiệu suất."
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "title": "Màn 2: Kinh doanh & Tài chính (TOEIC)",
+      "monster": { "name": "Biểu Đồ Biến Động", "icon": "📈", "hp": 95, "atk": 13 },
+      "questions": [
+        {
+          "id": "ti_2_1",
+          "direction": "en-to-vi",
+          "prompt": "revenue",
+          "displayAnswer": "doanh thu",
+          "acceptedAnswers": ["doanh thu", "thu nhập doanh nghiệp"],
+          "choices": ["doanh thu", "chi phí", "thuế suất", "khoản vay"],
+          "meaning": "revenue = doanh thu",
+          "explanation": "Annual revenue = doanh thu hàng năm."
+        },
+        {
+          "id": "ti_2_2",
+          "direction": "en-to-vi",
+          "prompt": "budget",
+          "displayAnswer": "ngân sách",
+          "acceptedAnswers": ["ngân sách", "ngan sach"],
+          "choices": ["ngân sách", "lợi nhuận", "cổ phiếu", "nhà cung cấp"],
+          "meaning": "budget = ngân sách",
+          "explanation": "Stay within budget = giữ chi tiêu trong ngân sách."
+        },
+        {
+          "id": "ti_2_3",
+          "direction": "vi-to-en",
+          "prompt": "chiến lược",
+          "displayAnswer": "strategy",
+          "acceptedAnswers": ["strategy"],
+          "choices": ["strategy", "structure", "standard", "strength"],
+          "meaning": "strategy = chiến lược",
+          "explanation": "Marketing strategy = chiến lược tiếp thị."
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "title": "Màn 3: Tính từ mô tả xu hướng",
+      "monster": { "name": "Thần Số Liệu", "icon": "📊", "hp": 105, "atk": 14 },
+      "questions": [
+        {
+          "id": "ti_3_1",
+          "direction": "en-to-vi",
+          "prompt": "significant",
+          "displayAnswer": "đáng kể / quan trọng",
+          "acceptedAnswers": ["đáng kể", "dang ke", "quan trọng", "quan trong"],
+          "choices": ["đáng kể / quan trọng", "nhỏ bé", "tạm thời", "ngẫu nhiên"],
+          "meaning": "significant = đáng kể, quan trọng",
+          "explanation": "A significant rise = một mức tăng đáng kể."
+        },
+        {
+          "id": "ti_3_2",
+          "direction": "en-to-vi",
+          "prompt": "sustainable",
+          "displayAnswer": "bền vững",
+          "acceptedAnswers": ["bền vững", "ben vung"],
+          "choices": ["bền vững", "đắt đỏ", "nguy hiểm", "phổ biến"],
+          "meaning": "sustainable = bền vững",
+          "explanation": "Sustainable development = phát triển bền vững (chủ đề quen thuộc IELTS)."
+        },
+        {
+          "id": "ti_3_3",
+          "direction": "vi-to-en",
+          "prompt": "hiệu quả (tính từ)",
+          "displayAnswer": "effective",
+          "acceptedAnswers": ["effective", "efficient"],
+          "choices": ["effective", "expensive", "essential", "enormous"],
+          "meaning": "effective / efficient = hiệu quả",
+          "explanation": "An effective solution = một giải pháp hiệu quả."
+        }
+      ]
+    },
+    {
+      "stage": 4,
+      "title": "Màn 4: Nguyên nhân & Kết quả",
+      "monster": { "name": "Bão Từ Nối", "icon": "🌪️", "hp": 115, "atk": 15 },
+      "questions": [
+        {
+          "id": "ti_4_1",
+          "direction": "en-to-vi",
+          "prompt": "consequence",
+          "displayAnswer": "hậu quả / kết quả",
+          "acceptedAnswers": ["hậu quả", "hau qua", "kết quả", "ket qua", "hệ quả"],
+          "choices": ["hậu quả / kết quả", "nguyên nhân", "giải pháp", "điều kiện"],
+          "meaning": "consequence = hậu quả / kết quả",
+          "explanation": "As a consequence = kết quả là."
+        },
+        {
+          "id": "ti_4_2",
+          "direction": "en-to-vi",
+          "prompt": "therefore",
+          "displayAnswer": "do đó / vì vậy",
+          "acceptedAnswers": ["do đó", "do do", "vì vậy", "vi vay", "cho nên"],
+          "choices": ["do đó / vì vậy", "tuy nhiên", "mặc dù", "ngoài ra"],
+          "meaning": "therefore = do đó, vì vậy",
+          "explanation": "Từ nối chỉ kết quả cực kỳ quan trọng trong Writing & Reading."
+        },
+        {
+          "id": "ti_4_3",
+          "direction": "vi-to-en",
+          "prompt": "tuy nhiên",
+          "displayAnswer": "however",
+          "acceptedAnswers": ["however", "nevertheless"],
+          "choices": ["however", "moreover", "otherwise", "meanwhile"],
+          "meaning": "however = tuy nhiên",
+          "explanation": "Dùng để nêu ý tương phản với câu trước."
+        }
+      ]
+    },
+    {
+      "stage": 5,
+      "title": "Màn 5: Câu học thuật thực chiến",
+      "monster": { "name": "Người Gác Đền IELTS", "icon": "🏛️", "hp": 125, "atk": 16 },
+      "questions": [
+        {
+          "id": "ti_5_1",
+          "direction": "en-to-vi",
+          "prompt": "The policy has a positive impact.",
+          "displayAnswer": "Chính sách này có tác động tích cực.",
+          "acceptedAnswers": ["chính sách này có tác động tích cực", "chinh sach co tac dong tich cuc", "tác động tích cực"],
+          "choices": ["Chính sách này có tác động tích cực.", "Chính sách này đã bị hủy bỏ.", "Kế hoạch này tốn nhiều chi phí.", "Quy định mới chưa được áp dụng."],
+          "meaning": "impact = tác động / ảnh hưởng",
+          "explanation": "Have a positive/negative impact on... = có tác động tích cực/tiêu cực lên..."
+        },
+        {
+          "id": "ti_5_2",
+          "direction": "en-to-vi",
+          "prompt": "evidence",
+          "displayAnswer": "bằng chứng",
+          "acceptedAnswers": ["bằng chứng", "bang chung", "chứng cứ"],
+          "choices": ["bằng chứng", "giả thuyết", "ý kiến", "kinh nghiệm"],
+          "meaning": "evidence = bằng chứng (không đếm được)",
+          "explanation": "Strong evidence = bằng chứng thuyết phục."
+        },
+        {
+          "id": "ti_5_3",
+          "direction": "vi-to-en",
+          "prompt": "giải pháp",
+          "displayAnswer": "solution",
+          "acceptedAnswers": ["solution"],
+          "choices": ["solution", "situation", "suggestion", "selection"],
+          "meaning": "solution = giải pháp",
+          "explanation": "Find a practical solution = tìm ra một giải pháp thực tế."
+        }
+      ]
+    }
+  ]
+}

@@ -8,6 +8,15 @@
 // 5. Game-style floating UI (glowing status-dot nameplates, active ring highlight & bouncing guide arrow)
 // Preserves 100% of Firebase RTDB sync, Solo matchmaking, Quick Chat bubbles, and Leaderboard hooks.
 
+import {
+  AVATAR_OUTFITS,
+  normalizeOutfit,
+  drawEquippedCharacter,
+  renderEquippedPreview,
+} from './utils/character-renderer.js?v=20261219';
+
+export { AVATAR_OUTFITS, normalizeOutfit };
+
 const WORLD_WIDTH = 1120;
 const WORLD_HEIGHT = 760;
 const MIN_WALK_X = 56;
@@ -34,23 +43,6 @@ const HAIR_PALETTES = [
   { main: '#4A3228', dark: '#2E1E17', light: '#69493B' }, // Warm Cocoa
   { main: '#7C2D12', dark: '#541C09', light: '#9A3B1B' }, // Copper
 ];
-
-export const AVATAR_OUTFITS = [
-  { id: 'hoodie', label: 'Hoodie', icon: '🧥', hairStyle: 0 },
-  { id: 'shirt', label: 'Sơ mi', icon: '👔', hairStyle: 4 },
-  { id: 'tshirt', label: 'Áo thun', icon: '👕', hairStyle: 3 },
-  { id: 'jacket', label: 'Thể thao', icon: '🏃', hairStyle: 0 },
-  { id: 'aodai', label: 'Áo dài', icon: '🌸', hairStyle: 1 },
-  { id: 'glasses', label: 'Kính cận', icon: '👓', hairStyle: 4 },
-  { id: 'cap', label: 'Mũ lưỡi trai', icon: '🧢', hairStyle: 5 },
-  { id: 'crown', label: 'Vương miện', icon: '👑', hairStyle: 2 },
-];
-
-const VALID_OUTFIT_IDS = new Set(AVATAR_OUTFITS.map((o) => o.id));
-
-export function normalizeOutfit(outfit) {
-  return VALID_OUTFIT_IDS.has(outfit) ? outfit : 'hoodie';
-}
 
 const ICON_TO_HAIRSTYLE = {
   '🦊': 0, // Spiky parted fringe
@@ -133,6 +125,23 @@ export const LOBBY_ZONES = [
     accent: '#EA6A47',
     obstacle: { x: 506, y: 326, w: 108, h: 52 },
   },
+  {
+    id: 'quest-dungeon',
+    title: 'Cửa Dungeon (Solo PvE)',
+    shortTitle: 'Cửa Dungeon',
+    subtitle: '5 Chương · Rương Gacha',
+    desc: 'Vào thẳng màn chọn chương · Săn trang bị & BXH Dungeon',
+    icon: '🏰',
+    buttonText: 'Vào Quest Dungeon',
+    status: 'active',
+    x: 560,
+    y: 122,
+    ringX: 560,
+    ringY: 204,
+    ringR: 46,
+    accent: '#B91C1C',
+    obstacle: { x: 506, y: 98, w: 108, h: 48 },
+  },
 ];
 
 // Wide walkable waypoints outside interaction rings for ambient NPCs
@@ -144,7 +153,7 @@ const BOT_WAYPOINTS = [
   { x: 438, y: 580 },
   { x: 396, y: 392 },
   { x: 842, y: 562 },
-  { x: 560, y: 210 },
+  { x: 560, y: 280 },
 ];
 
 const BOT_PHRASES = [
@@ -241,6 +250,7 @@ export class Lobby2D {
       target: null,
       status: 'online',
       inMatch: null,
+      equipped: {},
       chatText: '',
       chatExpireAt: 0,
     };
@@ -465,6 +475,20 @@ export class Lobby2D {
     this.player.icon = icon || meta?.icon || '🧥';
   }
 
+  setPlayerEquipped(equipped) {
+    this.player.equipped = equipped && typeof equipped === 'object' ? equipped : {};
+  }
+
+  stepOutOfDungeonZone() {
+    this.player.x = 560;
+    this.player.y = 268;
+    this.player.target = null;
+    this.player.moving = false;
+    this.player.facingX = 0;
+    this.player.facingY = 1;
+    this.activeZoneId = null;
+  }
+
   showLocalChatBubble(text) {
     const clean = String(text || '').trim().slice(0, 30);
     if (!clean) return;
@@ -498,6 +522,7 @@ export class Lobby2D {
         const status = data.status || computePlayerStatus({ zone, inMatch });
         const outfit = normalizeOutfit(data.outfit);
         const outfitMeta = AVATAR_OUTFITS.find((o) => o.id === outfit);
+        const equipped = data.equipped && typeof data.equipped === 'object' ? data.equipped : {};
         const chatText = typeof data.chatText === 'string' ? data.chatText.trim().slice(0, 30) : '';
         const chatAt = Number(data.chatAt) || 0;
 
@@ -509,6 +534,7 @@ export class Lobby2D {
           existing.color = data.color || '#2563EB';
           existing.outfit = outfit;
           existing.icon = data.icon || outfitMeta?.icon || '🧥';
+          existing.equipped = equipped;
           existing.zone = zone;
           existing.inMatch = inMatch;
           existing.status = status;
@@ -542,6 +568,7 @@ export class Lobby2D {
             color: data.color || '#2563EB',
             outfit,
             icon: data.icon || outfitMeta?.icon || '🧥',
+            equipped,
             zone,
             inMatch,
             status,
@@ -1328,8 +1355,8 @@ export class Lobby2D {
     list.push({ sortY: 706, draw: (c) => this.drawBookshelf25D(c, 396, 666, 94, 40) });
     list.push({ sortY: 706, draw: (c) => this.drawBookshelf25D(c, 630, 666, 94, 40) });
 
-    // 2. Small Coworking Study Desk in top-center alcove (non-blocking)
-    list.push({ sortY: 176, draw: (c) => this.drawStudyAlcoveDesk(c, 514, 126, 92, 46) });
+    // 2. Quest Dungeon 2.5D Stone Portal Archway in top-center alcove
+    list.push({ sortY: 150, draw: (c) => this.drawDungeonPortal25D(c, 506, 86, 108, 62) });
 
     // 3. Zone 1 — Word Chain Study Table & Chairs
     list.push({ sortY: 168, draw: (c) => this.drawChairBack25D(c, 198, 154, '#5fa37a') });
@@ -1840,6 +1867,110 @@ export class Lobby2D {
     ctx.restore();
   }
 
+  drawDungeonPortal25D(ctx, x, y, w, h) {
+    ctx.save();
+    const cx = x + w / 2;
+    const pulse = 0.72 + Math.sin(this.elapsed * 3.4) * 0.24;
+
+    // Ground shadow
+    ctx.beginPath();
+    ctx.ellipse(cx, y + h + 4, w * 0.56, 12, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.24)';
+    ctx.fill();
+
+    // Stone dais / steps
+    this.roundRect(ctx, x - 6, y + h - 8, w + 12, 16, 6);
+    ctx.fillStyle = '#64748b';
+    ctx.fill();
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    // Outer stone arch frame
+    ctx.beginPath();
+    ctx.moveTo(x + 4, y + h);
+    ctx.lineTo(x + 4, y + 24);
+    ctx.quadraticCurveTo(x + 4, y - 4, cx, y - 4);
+    ctx.quadraticCurveTo(x + w - 4, y - 4, x + w - 4, y + 24);
+    ctx.lineTo(x + w - 4, y + h);
+    ctx.closePath();
+    ctx.fillStyle = '#475569';
+    ctx.fill();
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    // Stone brick accents on pillars
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.35)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(x + 4, y + 36);
+    ctx.lineTo(x + 20, y + 36);
+    ctx.moveTo(x + w - 20, y + 36);
+    ctx.lineTo(x + w - 4, y + 36);
+    ctx.moveTo(x + 4, y + 49);
+    ctx.lineTo(x + 20, y + 49);
+    ctx.moveTo(x + w - 20, y + 49);
+    ctx.lineTo(x + w - 4, y + 49);
+    ctx.stroke();
+
+    // Inner glowing portal vortex
+    ctx.beginPath();
+    ctx.moveTo(x + 20, y + h);
+    ctx.lineTo(x + 20, y + 26);
+    ctx.quadraticCurveTo(x + 20, y + 8, cx, y + 8);
+    ctx.quadraticCurveTo(x + w - 20, y + 8, x + w - 20, y + 26);
+    ctx.lineTo(x + w - 20, y + h);
+    ctx.closePath();
+    const grad = ctx.createRadialGradient(cx, y + 36, 4, cx, y + 36, 36);
+    grad.addColorStop(0, `rgba(251, 191, 36, ${0.88 * pulse})`);
+    grad.addColorStop(0.5, `rgba(185, 28, 28, ${0.85 * pulse})`);
+    grad.addColorStop(1, '#1e1b4b');
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    // Keystone emblem at top of arch
+    this.roundRect(ctx, cx - 10, y - 7, 20, 14, 4);
+    ctx.fillStyle = '#334155';
+    ctx.fill();
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx, y, 3.2, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(253, 224, 71, ${pulse})`;
+    ctx.fill();
+
+    // Twin flickering torches flanking the gate
+    const flicker = Math.sin(this.elapsed * 9) * 1.4;
+    for (const tx of [x + 11, x + w - 11]) {
+      // Sconce
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(tx - 2.5, y + 25, 5, 10);
+      // Glow halo
+      ctx.beginPath();
+      ctx.arc(tx, y + 22, 9 + flicker * 0.5, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(251, 146, 60, 0.28)';
+      ctx.fill();
+      // Flame
+      ctx.beginPath();
+      ctx.moveTo(tx - 3.5, y + 25);
+      ctx.quadraticCurveTo(tx, y + 14 - flicker, tx + 3.5, y + 25);
+      ctx.closePath();
+      ctx.fillStyle = '#fb923c';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(tx, y + 22.5, 2, 0, Math.PI * 2);
+      ctx.fillStyle = '#fef08a';
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
   // 2.5D Sofa with Throw Pillows (Horizontal facing down)
   drawSofaHorizontal25D(ctx, x, y, w, h) {
     ctx.save();
@@ -2228,6 +2359,13 @@ export class Lobby2D {
   // ==========================================================================
 
   drawChibiCharacter(ctx, actor) {
+    drawEquippedCharacter(ctx, {
+      ...actor,
+      elapsed: this.elapsed,
+    });
+  }
+
+  _legacyDrawChibiCharacter(ctx, actor) {
     const stride = actor.moving ? Math.sin(actor.walkPhase) : 0;
     const bob = actor.moving
       ? Math.abs(Math.sin(actor.walkPhase)) * 3.2
@@ -2725,6 +2863,7 @@ export class Lobby2D {
     if (zone.id === 'speed-quiz') labelY = 150;
     if (zone.id === 'word-scramble') labelY = zone.obstacle.y + zone.obstacle.h + 30;
     if (zone.id === 'leaderboard') labelY = 278;
+    if (zone.id === 'quest-dungeon') labelY = 66;
 
     ctx.save();
     const titleText = `${zone.icon} ${zone.shortTitle}`;
@@ -2960,51 +3099,7 @@ export class Lobby2D {
   }
 }
 
-export function renderChibiPreview(canvas, { color, outfit, name } = {}) {
-  if (!canvas) return;
-  const ctx = canvas.getContext('2d');
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const size = 96;
-
-  if (canvas.width !== size * dpr || canvas.height !== size * dpr) {
-    canvas.width = size * dpr;
-    canvas.height = size * dpr;
-  }
-
-  ctx.save();
-  ctx.scale(dpr, dpr);
-  ctx.clearRect(0, 0, size, size);
-
-  // Soft pastel circular backdrop
-  ctx.beginPath();
-  ctx.arc(size / 2, size / 2, 42, 0, Math.PI * 2);
-  ctx.fillStyle = '#ffffff';
-  ctx.fill();
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = color || '#2F855A';
-  ctx.stroke();
-
-  // Scale up 2.5D Chibi character cleanly inside the preview frame
-  ctx.translate(size / 2, size / 2 + 12);
-  ctx.scale(1.55, 1.55);
-
-  const previewHelper = Object.create(Lobby2D.prototype);
-  previewHelper.elapsed = 0.2;
-  previewHelper.drawChibiCharacter(ctx, {
-    x: 0,
-    y: 0,
-    color: color || '#2F855A',
-    outfit: normalizeOutfit(outfit),
-    name: name || 'Người chơi',
-    moving: false,
-    walkPhase: 0,
-    facingX: 0,
-    facingY: 1,
-    idleSeed: 0.4,
-    isPlayer: false,
-    inMatch: false,
-  });
-
-  ctx.restore();
+export function renderChibiPreview(canvas, { color, outfit, name, equipped } = {}) {
+  renderEquippedPreview(canvas, { color, outfit, name, equipped }, 96);
 }
 

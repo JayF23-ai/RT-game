@@ -1,0 +1,57 @@
+[
+  {
+    "id": "workplace",
+    "title": "Chương 1: Công sở & Giao tiếp",
+    "shortTitle": "Workplace",
+    "subtitle": "Từ vựng họp hành, deadline và đồng nghiệp",
+    "icon": "💼",
+    "accent": "#2563EB",
+    "bossName": "Quản Lý Deadline",
+    "bossIcon": "👹",
+    "file": "chapters/workplace.json"
+  },
+  {
+    "id": "travel",
+    "title": "Chương 2: Du lịch & Sân bay",
+    "shortTitle": "Travel",
+    "subtitle": "Đặt phòng, hộ chiếu, chuyến bay và chỉ đường",
+    "icon": "✈️",
+    "accent": "#0D9488",
+    "bossName": "Rồng Hải Quan",
+    "bossIcon": "🐉",
+    "file": "chapters/travel.json"
+  },
+  {
+    "id": "movies",
+    "title": "Chương 3: Phim ảnh & Giải trí",
+    "shortTitle": "Movies",
+    "subtitle": "Kịch bản, diễn viên, phụ đề và cảm xúc",
+    "icon": "🎬",
+    "accent": "#7C3AED",
+    "bossName": "Đạo Diễn Bóng Tối",
+    "bossIcon": "🎭",
+    "file": "chapters/movies.json"
+  },
+  {
+    "id": "daily-life",
+    "title": "Chương 4: Đời sống hàng ngày",
+    "shortTitle": "Daily Life",
+    "subtitle": "Mua sắm, nấu ăn, sức khỏe và thói quen",
+    "icon": "🏡",
+    "accent": "#EA6A47",
+    "bossName": "Khổng Lồ Lười Biếng",
+    "bossIcon": "👾",
+    "file": "chapters/daily-life.json"
+  },
+  {
+    "id": "toeic-ielts-basics",
+    "title": "Chương 5: Nền tảng TOEIC & IELTS",
+    "shortTitle": "TOEIC / IELTS",
+    "subtitle": "Từ học thuật, kinh tế và phân tích cơ bản",
+    "icon": "🎓",
+    "accent": "#D97706",
+    "bossName": "Học Giả Cổ Đại",
+    "bossIcon": "🧙",
+    "file": "chapters/toeic-ielts-basics.json"
+  }
+]

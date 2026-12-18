@@ -1929,3 +1929,694 @@ input[type="text"]:focus {
 
 
 
+
+
+/* ========== LEADERBOARD TABS (BXH TỔNG & BXH DUNGEON) ========== */
+.lb-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 5px;
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-soft);
+}
+
+.lb-tab {
+  min-height: 40px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.lb-tab--active {
+  background: #ffffff;
+  color: var(--ink-primary);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+
+/* ========== QUEST DUNGEON (SOLO PvE + GACHA + GEAR) ========== */
+#screen-quest-dungeon {
+  background: radial-gradient(circle at top center, #fdf7ee 0%, #f4ede1 65%, #ebe2d3 100%);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.qd-shell {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 14px 14px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.qd-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.qd-title {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--ink-primary);
+}
+
+.qd-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.qd-subview {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.qd-stats-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: #ffffff;
+  border: 1.5px solid var(--border-soft);
+  box-shadow: var(--shadow-sm);
+}
+
+.qd-stat-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.qd-section-head h3 {
+  margin: 0 0 2px;
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--ink-primary);
+}
+
+.qd-section-head p {
+  margin: 0;
+  font-size: 0.83rem;
+  color: var(--ink-secondary);
+}
+
+.qd-chapters-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 10px;
+}
+
+.qd-chapter-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  padding: 14px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border-soft);
+  border-left: 5px solid var(--chapter-accent, #2F855A);
+  background: #ffffff;
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.qd-chapter-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.qd-chapter-card--cleared {
+  background: linear-gradient(135deg, #ffffff 0%, #f0fdf4 100%);
+}
+
+.qd-chapter-card__icon {
+  font-size: 1.9rem;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.qd-chapter-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.qd-chapter-card__title {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--ink-primary);
+}
+
+.qd-chapter-card__sub {
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
+}
+
+.qd-chapter-card__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #475569;
+}
+
+.qd-chapter-progress {
+  color: var(--chapter-accent, #2F855A);
+}
+
+/* Stages list */
+.qd-stages-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.qd-stages-title {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 800;
+  color: var(--ink-primary);
+}
+
+.qd-stages-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.qd-stage-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: #ffffff;
+  border: 1.5px solid var(--border-soft);
+  box-shadow: var(--shadow-sm);
+}
+
+.qd-stage-row--cleared {
+  border-color: #86efac;
+  background: #f0fdf4;
+}
+
+.qd-stage-row--boss {
+  border-color: #fca5a5;
+  background: linear-gradient(135deg, #fff5f5 0%, #fef2f2 100%);
+}
+
+.qd-stage-row--locked {
+  opacity: 0.68;
+  background: #f8fafc;
+}
+
+.qd-stage-row__left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.qd-stage-icon {
+  font-size: 1.5rem;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.05);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.qd-stage-title {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--ink-primary);
+}
+
+.qd-stage-sub {
+  font-size: 0.77rem;
+  color: var(--ink-secondary);
+}
+
+.qd-loading {
+  text-align: center;
+  padding: 28px;
+  color: var(--ink-secondary);
+  font-weight: 700;
+}
+
+/* 3-Tier Battle Arena */
+.qd-battle-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.qd-stage-track {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.qd-step {
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #475569;
+  font-size: 0.72rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.qd-step--done {
+  background: #22c55e;
+  color: #ffffff;
+}
+
+.qd-step--active {
+  background: #f59e0b;
+  color: #ffffff;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.28);
+}
+
+.qd-battle-metrics {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.qd-combo-badge {
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #b45309;
+  border: 1px solid #f59e0b;
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.qd-score-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #0f172a;
+  color: #f8fafc;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.qd-arena-wrap {
+  width: 100%;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  border: 2px solid #334155;
+  box-shadow: var(--shadow-md);
+  background: #0f172a;
+}
+
+.qd-battle-canvas {
+  display: block;
+  width: 100%;
+  height: 200px;
+  touch-action: none;
+}
+
+.qd-question-card {
+  background: #ffffff;
+  border: 1.5px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  padding: 14px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.qd-q-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.77rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+}
+
+.qd-q-prompt {
+  font-size: 1.12rem;
+  font-weight: 800;
+  color: var(--ink-primary);
+  text-align: center;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+}
+
+.qd-q-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.qd-choice-btn {
+  min-height: 46px;
+  padding: 10px 10px;
+  border-radius: 12px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  color: var(--ink-primary);
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.1s ease, border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.qd-choice-btn:hover:not(:disabled) {
+  border-color: var(--brand-primary);
+  background: #f0fdf4;
+}
+
+.qd-choice-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.qd-choice-btn--correct {
+  background: #dcfce7 !important;
+  border-color: #16a34a !important;
+  color: #14532d !important;
+}
+
+.qd-choice-btn--wrong {
+  background: #fee2e2 !important;
+  border-color: #dc2626 !important;
+  color: #7f1d1d !important;
+}
+
+.qd-choice-btn--eliminated {
+  opacity: 0.35;
+  text-decoration: line-through;
+}
+
+.qd-answer-form {
+  display: flex;
+  gap: 6px;
+}
+
+.qd-answer-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1.5px solid var(--border-soft);
+  font-family: inherit;
+  font-size: 0.88rem;
+}
+
+.qd-q-feedback {
+  margin: 0;
+  min-height: 20px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.qd-q-feedback--ok {
+  color: #15803d;
+}
+
+.qd-q-feedback--err {
+  color: #dc2626;
+}
+
+.qd-q-feedback--info {
+  color: #b45309;
+}
+
+.qd-battle-tools {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* Modals: Equipment, Gacha Chest, Boss Recap, Dungeon LB */
+.qd-modal-card {
+  max-width: 480px;
+  max-height: 88vh;
+  overflow-y: auto;
+  text-align: left;
+}
+
+.qd-gear-hero-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px;
+  border-radius: 14px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  margin-bottom: 12px;
+}
+
+.qd-gear-preview-canvas {
+  width: 96px;
+  height: 96px;
+  flex-shrink: 0;
+}
+
+.qd-gear-stats-summary {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  flex: 1;
+}
+
+.qd-gear-stat {
+  font-size: 0.8rem;
+  color: var(--ink-secondary);
+}
+
+.qd-gear-stat strong {
+  color: var(--ink-primary);
+}
+
+.qd-subhead {
+  margin: 10px 0 6px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--ink-secondary);
+}
+
+.qd-gear-slots {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.qd-slot-card {
+  padding: 8px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.76rem;
+}
+
+.qd-slot-card__label {
+  font-weight: 700;
+  color: var(--ink-secondary);
+}
+
+.qd-slot-card__name {
+  font-weight: 800;
+  color: var(--ink-primary);
+  line-height: 1.25;
+}
+
+.qd-gear-bag {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.qd-bag-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1.5px solid #e2e8f0;
+}
+
+.qd-bag-row__info {
+  min-width: 0;
+  flex: 1;
+}
+
+.qd-bag-row__title {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--ink-primary);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.qd-bag-row__stats {
+  font-size: 0.76rem;
+  color: var(--ink-secondary);
+  margin-top: 2px;
+}
+
+.qd-rarity-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.qd-rarity-tag {
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.06);
+}
+
+.qd-chest-box {
+  margin: 12px 0;
+  padding: 14px;
+  border-radius: 14px;
+  border: 2px solid #f59e0b;
+  background: #fffbeb;
+  text-align: center;
+  animation: quickChatPop 0.22s ease-out;
+}
+
+.qd-chest-header {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #475569;
+  margin-bottom: 4px;
+}
+
+.qd-chest-item-name {
+  font-size: 1rem;
+  font-weight: 800;
+  margin-bottom: 4px;
+}
+
+.qd-chest-item-stats {
+  font-size: 0.83rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.qd-chest-item-note {
+  font-size: 0.77rem;
+  color: var(--ink-secondary);
+  margin-top: 4px;
+}
+
+.qd-boss-recap {
+  margin: 10px 0 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.qd-recap-title {
+  font-size: 0.82rem;
+  font-weight: 800;
+  margin-bottom: 6px;
+  color: var(--ink-primary);
+}
+
+.qd-recap-list {
+  margin: 0;
+  padding-left: 16px;
+  max-height: 150px;
+  overflow-y: auto;
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.qd-lb-wrap {
+  max-height: 54vh;
+  overflow-y: auto;
+}
+
+@media (max-width: 640px) {
+  .qd-shell {
+    padding: 10px 10px 22px;
+  }
+
+  .qd-battle-canvas {
+    height: 185px;
+  }
+
+  .qd-q-choices {
+    grid-template-columns: 1fr;
+  }
+
+  .qd-gear-slots {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,198 @@
+{
+  "id": "movies",
+  "title": "Chương 3: Phim ảnh & Giải trí",
+  "boss": {
+    "name": "Đạo Diễn Bóng Tối",
+    "icon": "🎭",
+    "hp": 205,
+    "atk": 20,
+    "taunt": "Ánh đèn đã bật! Diễn đúng lời thoại tiếng Anh nào!"
+  },
+  "stages": [
+    {
+      "stage": 1,
+      "title": "Màn 1: Rạp chiếu phim",
+      "monster": { "name": "Quái Bỏng Ngô", "icon": "🍿", "hp": 78, "atk": 11 },
+      "questions": [
+        {
+          "id": "mv_1_1",
+          "direction": "en-to-vi",
+          "prompt": "subtitle",
+          "displayAnswer": "phụ đề",
+          "acceptedAnswers": ["phụ đề", "phu de"],
+          "choices": ["phụ đề", "lồng tiếng", "nhạc phim", "cảnh quay"],
+          "meaning": "subtitle = phụ đề",
+          "explanation": "Watch movies with English subtitles = Xem phim có phụ đề tiếng Anh."
+        },
+        {
+          "id": "mv_1_2",
+          "direction": "en-to-vi",
+          "prompt": "audience",
+          "displayAnswer": "khán giả",
+          "acceptedAnswers": ["khán giả", "khan gia"],
+          "choices": ["khán giả", "đạo diễn", "diễn viên", "biên kịch"],
+          "meaning": "audience = khán giả",
+          "explanation": "The audience applauded loudly = Khán giả vỗ tay nồng nhiệt."
+        },
+        {
+          "id": "mv_1_3",
+          "direction": "vi-to-en",
+          "prompt": "màn hình / màn ảnh",
+          "displayAnswer": "screen",
+          "acceptedAnswers": ["screen"],
+          "choices": ["screen", "scene", "script", "stage"],
+          "meaning": "screen = màn hình / màn ảnh",
+          "explanation": "Big screen = màn ảnh rộng (rạp chiếu phim)."
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "title": "Màn 2: Thể loại phim",
+      "monster": { "name": "Hồn Ma Kinh Dị", "icon": "🎃", "hp": 88, "atk": 12 },
+      "questions": [
+        {
+          "id": "mv_2_1",
+          "direction": "en-to-vi",
+          "prompt": "comedy",
+          "displayAnswer": "phim hài",
+          "acceptedAnswers": ["phim hài", "phim hai", "hài kịch", "hai kich"],
+          "choices": ["phim hài", "phim kinh dị", "phim tài liệu", "phim hành động"],
+          "meaning": "comedy = phim hài / hài kịch",
+          "explanation": "Romantic comedy (rom-com) = phim hài lãng mạn."
+        },
+        {
+          "id": "mv_2_2",
+          "direction": "en-to-vi",
+          "prompt": "documentary",
+          "displayAnswer": "phim tài liệu",
+          "acceptedAnswers": ["phim tài liệu", "phim tai lieu", "tài liệu"],
+          "choices": ["phim tài liệu", "phim hoạt hình", "phim viễn tưởng", "phim cổ trang"],
+          "meaning": "documentary = phim tài liệu",
+          "explanation": "A nature documentary = một bộ phim tài liệu thiên nhiên."
+        },
+        {
+          "id": "mv_2_3",
+          "direction": "vi-to-en",
+          "prompt": "phim hoạt hình",
+          "displayAnswer": "animation",
+          "acceptedAnswers": ["animation", "cartoon"],
+          "choices": ["animation", "action", "adventure", "drama"],
+          "meaning": "animation / cartoon = phim hoạt hình",
+          "explanation": "Animated movie = bộ phim hoạt hình."
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "title": "Màn 3: Cốt truyện & Nhân vật",
+      "monster": { "name": "Phản Diện Kịch Bản", "icon": "🦹", "hp": 98, "atk": 13 },
+      "questions": [
+        {
+          "id": "mv_3_1",
+          "direction": "en-to-vi",
+          "prompt": "plot",
+          "displayAnswer": "cốt truyện",
+          "acceptedAnswers": ["cốt truyện", "cot truyen", "nội dung phim"],
+          "choices": ["cốt truyện", "kỹ xảo", "trang phục", "giải thưởng"],
+          "meaning": "plot = cốt truyện",
+          "explanation": "Plot twist = cú ngoặt bất ngờ trong cốt truyện."
+        },
+        {
+          "id": "mv_3_2",
+          "direction": "en-to-vi",
+          "prompt": "character",
+          "displayAnswer": "nhân vật",
+          "acceptedAnswers": ["nhân vật", "nhan vat"],
+          "choices": ["nhân vật", "cảnh quay", "nhạc nền", "máy quay"],
+          "meaning": "character = nhân vật",
+          "explanation": "Main character = nhân vật chính."
+        },
+        {
+          "id": "mv_3_3",
+          "direction": "vi-to-en",
+          "prompt": "đạo diễn",
+          "displayAnswer": "director",
+          "acceptedAnswers": ["director"],
+          "choices": ["director", "actor", "writer", "producer"],
+          "meaning": "director = đạo diễn",
+          "explanation": "Film director = đạo diễn điện ảnh."
+        }
+      ]
+    },
+    {
+      "stage": 4,
+      "title": "Màn 4: Âm nhạc & Cảm nhận",
+      "monster": { "name": "Loa Khổng Lồ", "icon": "🔊", "hp": 108, "atk": 14 },
+      "questions": [
+        {
+          "id": "mv_4_1",
+          "direction": "en-to-vi",
+          "prompt": "soundtrack",
+          "displayAnswer": "nhạc phim",
+          "acceptedAnswers": ["nhạc phim", "nhac phim", "nhạc nền"],
+          "choices": ["nhạc phim", "lời thoại", "đoạn giới thiệu", "hậu trường"],
+          "meaning": "soundtrack = nhạc phim",
+          "explanation": "OST = Original Soundtrack."
+        },
+        {
+          "id": "mv_4_2",
+          "direction": "en-to-vi",
+          "prompt": "thrilling",
+          "displayAnswer": "hồi hộp / ly kỳ",
+          "acceptedAnswers": ["hồi hộp", "hoi hop", "ly kỳ", "ly ky", "kịch tính"],
+          "choices": ["hồi hộp / ly kỳ", "nhàm chán", "buồn ngủ", "khó hiểu"],
+          "meaning": "thrilling = hồi hộp, ly kỳ",
+          "explanation": "A thrilling ending = một cái kết đầy kịch tính."
+        },
+        {
+          "id": "mv_4_3",
+          "direction": "vi-to-en",
+          "prompt": "đoạn giới thiệu phim",
+          "displayAnswer": "trailer",
+          "acceptedAnswers": ["trailer"],
+          "choices": ["trailer", "ticket", "theater", "trilogy"],
+          "meaning": "trailer = đoạn phim giới thiệu",
+          "explanation": "Watch the official trailer before booking tickets."
+        }
+      ]
+    },
+    {
+      "stage": 5,
+      "title": "Màn 5: Câu cảm thán phim ảnh",
+      "monster": { "name": "Nhà Phê Bình Khó Tính", "icon": "🧐", "hp": 118, "atk": 15 },
+      "questions": [
+        {
+          "id": "mv_5_1",
+          "direction": "en-to-vi",
+          "prompt": "No spoilers, please!",
+          "displayAnswer": "Đừng tiết lộ nội dung phim nhé!",
+          "acceptedAnswers": ["đừng tiết lộ nội dung", "dung tiet lo noi dung", "đừng spoil", "dung spoil"],
+          "choices": ["Đừng tiết lộ nội dung phim nhé!", "Phim này hay lắm!", "Mở phụ đề lên đi!", "Tôi đã xem phim này rồi!"],
+          "meaning": "spoiler = tiết lộ trước nội dung phim",
+          "explanation": "Câu cửa miệng quen thuộc khi bạn chưa kịp xem tập mới."
+        },
+        {
+          "id": "mv_5_2",
+          "direction": "en-to-vi",
+          "prompt": "masterpiece",
+          "displayAnswer": "kiệt tác",
+          "acceptedAnswers": ["kiệt tác", "kiet tac", "tuyệt tác"],
+          "choices": ["kiệt tác", "thất bại", "phần tiếp theo", "bản làm lại"],
+          "meaning": "masterpiece = kiệt tác",
+          "explanation": "Dùng khen bộ phim hoặc tác phẩm nghệ thuật xuất sắc."
+        },
+        {
+          "id": "mv_5_3",
+          "direction": "vi-to-en",
+          "prompt": "phần tiếp theo (của bộ phim)",
+          "displayAnswer": "sequel",
+          "acceptedAnswers": ["sequel"],
+          "choices": ["sequel", "series", "season", "script"],
+          "meaning": "sequel = phần tiếp theo",
+          "explanation": "The sequel comes out next summer."
+        }
+      ]
+    }
+  ]
+}
