@@ -3,7 +3,13 @@
 // 1. Solo PvP Real-time Match (`matches/word-chain/{matchId}` on Firebase RTDB)
 // 2. Practice vs Simulated Bot (`Bot Leo`)
 
-import { toArray } from '../firebase-client.js';
+import { toArray } from '../firebase-client.js?v=20261225';
+import {
+  EnglishWordValidator,
+  normalizeEnglishWord,
+  WORD_FORMAT_REGEX,
+  GIBBERISH_REGEX,
+} from '../utils/word-validator.js?v=20261225';
 
 export const TURN_DURATION_SEC = 25;
 const TURN_DURATION_MS = TURN_DURATION_SEC * 1000;
@@ -164,6 +170,8 @@ export class WordChainGame {
     this.vocabList = [];
     this.vocabMap = new Map();
     this.botPool = [];
+    this.wordValidator = new EnglishWordValidator();
+    this.isValidatingWord = false;
 
     this.mode = 'bot'; // 'bot' | 'pvp'
     this.playerProfile = { name: 'You', color: '#2F855A', icon: '🦊' };
@@ -282,6 +290,8 @@ export class WordChainGame {
         this.botPool.push({ word: w, meaning: extra.meaning, fromCore: false });
       }
     }
+
+    this.wordValidator.registerKnownWords(Array.from(this.vocabMap.keys()));
   }
 
   pickRandomStarter() {
@@ -408,11 +418,15 @@ export class WordChainGame {
     }
   }
 
-  handleBotModeSubmit() {
-    if (!this.isActive || this.turn !== 'player') return;
+  async handleBotModeSubmit() {
+    if (!this.isActive || this.turn !== 'player' || this.isValidatingWord) return;
 
     const raw = this.validateWordInput();
     if (!raw) return;
+
+    const ok = await this.validateWithDictionary(raw);
+    if (!ok) return;
+    if (!this.isActive || this.mode !== 'bot' || this.turn !== 'player') return;
 
     this.setFeedback('');
     const points = raw.length;
@@ -439,7 +453,7 @@ export class WordChainGame {
     this.beginBotTurn('bot');
   }
 
-  performBotMove() {
+  async performBotMove() {
     if (!this.isActive || this.turn !== 'bot') return;
 
     const candidates = this.botPool.filter(
@@ -454,9 +468,38 @@ export class WordChainGame {
       return;
     }
 
-    const coreCandidates = candidates.filter((c) => c.fromCore);
-    const pool = coreCandidates.length > 0 ? coreCandidates : candidates;
-    const chosen = pool[Math.floor(Math.random() * pool.length)];
+    // Shuffle candidates (prioritizing core vocab-data.json words first)
+    const shuffle = (arr) => {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    };
+
+    const orderedCandidates = [
+      ...shuffle(candidates.filter((c) => c.fromCore)),
+      ...shuffle(candidates.filter((c) => !c.fromCore)),
+    ];
+
+    // Enforce the exact same layered English validator on Bot Leo before scoring/appending
+    let chosen = null;
+    for (const candidate of orderedCandidates) {
+      if (!this.isActive || this.turn !== 'bot') return;
+      const check = await this.wordValidator.validateWord(candidate.word);
+      if (check.valid) {
+        chosen = candidate;
+        break;
+      }
+    }
+
+    if (!this.isActive || this.turn !== 'bot') return;
+
+    if (!chosen) {
+      this.endBotMatch('bot_out_of_words');
+      return;
+    }
 
     const points = chosen.word.length;
     this.usedWords.add(chosen.word);
@@ -721,12 +764,16 @@ export class WordChainGame {
   }
 
   async handlePvpSubmit() {
-    if (!this.isActive || this.mode !== 'pvp' || this.submittingPvp) return;
+    if (!this.isActive || this.mode !== 'pvp' || this.submittingPvp || this.isValidatingWord) return;
     const myId = this.rt.playerId;
     if (this.currentTurnPlayerId !== myId) return;
 
     const raw = this.validateWordInput();
     if (!raw) return;
+
+    const ok = await this.validateWithDictionary(raw);
+    if (!ok) return;
+    if (!this.isActive || this.mode !== 'pvp' || this.currentTurnPlayerId !== myId) return;
 
     this.submittingPvp = true;
     this.setFeedback('');
@@ -855,14 +902,14 @@ export class WordChainGame {
   }
 
   validateWordInput() {
-    const raw = this.els.input.value.trim().toLowerCase();
+    const raw = normalizeEnglishWord(this.els.input.value);
     if (!raw) {
       this.setFeedback(`Please enter a word starting with "${this.requiredLetter.toUpperCase()}"!`);
       return null;
     }
 
-    if (!/^[a-z]{2,24}$/.test(raw)) {
-      this.setFeedback('Enter 1 valid English word (at least 2 letters, no spaces).');
+    if (!WORD_FORMAT_REGEX.test(raw) || GIBBERISH_REGEX.test(raw)) {
+      this.setFeedback('Not an English word');
       return null;
     }
 
@@ -880,11 +927,35 @@ export class WordChainGame {
 
     const sameStemWord = this.findSameStemWord(raw);
     if (sameStemWord) {
-      this.setFeedback(`Same root as '${sameStemWord}' — please choose a different word!`);
+      this.setFeedback(`Stem already used ('${sameStemWord}') — please choose a different word!`);
       return null;
     }
 
     return raw;
+  }
+
+  async validateWithDictionary(word) {
+    this.isValidatingWord = true;
+    const prevSubmitDisabled = this.els.submitBtn.disabled;
+    this.els.submitBtn.disabled = true;
+    this.setFeedback('Checking dictionary...', true);
+
+    try {
+      const result = await this.wordValidator.validateWord(word);
+      if (!result.valid) {
+        if (this.isActive) {
+          this.setFeedback(result.message || 'Not an English word');
+          this.els.input.focus();
+        }
+        return false;
+      }
+      return true;
+    } finally {
+      this.isValidatingWord = false;
+      if (this.isActive && this.turn === 'player') {
+        this.els.submitBtn.disabled = prevSubmitDisabled ? false : false;
+      }
+    }
   }
 
   showHint() {
@@ -912,6 +983,7 @@ export class WordChainGame {
 
   stop() {
     this.isActive = false;
+    this.isValidatingWord = false;
     this.clearTimers();
     if (this.matchUnsubscribe) {
       this.matchUnsubscribe();
