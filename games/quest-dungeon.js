@@ -2,12 +2,12 @@
 // Lazy-loads 5 chapters from chapters/chapters-index.json, persists detailed progress in localStorage
 // per Nickname, and syncs milestone summaries to Firebase RTDB `dungeonLeaderboard/{playerKey}`.
 
-import { nicknameToKey } from '../firebase-client.js?v=20261222';
+import { nicknameToKey } from '../firebase-client.js?v=20261223';
 import {
   RARITY_META,
   drawEquippedCharacter,
   renderEquippedPreview,
-} from '../utils/character-renderer.js?v=20261222';
+} from '../utils/character-renderer.js?v=20261223';
 
 const BASE_HP = 100;
 const BASE_ATK = 22;
@@ -1790,7 +1790,8 @@ export class QuestDungeonGame {
       .map((id) => this.getResolvedItem(id))
       .filter(Boolean);
 
-    // 3 Big Interactive Master Slot Cards
+    // 3 Big Interactive Master Slot Cards (preserve horizontal scrollLeft on mobile!)
+    const prevSlotsScrollLeft = this.els.gearSlots.scrollLeft;
     this.els.gearSlots.innerHTML = '';
     for (const slot of ['weapon', 'shield', 'charm']) {
       const item = eq[slot];
@@ -1836,6 +1837,7 @@ export class QuestDungeonGame {
 
       this.els.gearSlots.appendChild(slotBtn);
     }
+    this.els.gearSlots.scrollLeft = prevSlotsScrollLeft;
 
     // Update Detail Header & Tất cả chip
     const isAllMode = this.selectedSlot === 'all';
