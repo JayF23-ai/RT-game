@@ -239,6 +239,22 @@ export class RealtimeService {
     this.localWrite(path, partialObj, true);
   }
 
+  async readPathOnce(path) {
+    const cleanPath = String(path || '').replace(/^\/+|\/+$/g, '');
+    if (!cleanPath) return null;
+    if (this.mode === 'firebase') {
+      try {
+        const { ref, get } = this.fbApi;
+        const snapshot = await get(ref(this.db, cleanPath));
+        return snapshot.exists() ? snapshot.val() : null;
+      } catch (err) {
+        console.warn(`[RealtimeService] Failed to read ${cleanPath}:`, err?.message || err);
+        return null;
+      }
+    }
+    return this.localRead(cleanPath);
+  }
+
   async removePath(path) {
     if (this.mode === 'firebase') {
       const { ref, remove } = this.fbApi;

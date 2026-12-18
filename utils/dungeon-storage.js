@@ -1,0 +1,303 @@
+// Durable, schema-versioned localStorage persistence & merge-safe Firebase recovery
+// for Quest Dungeon progress, cleared stages, inventory, +N upgrades, and equipped items.
+
+import { nicknameToKey, toArray } from '../firebase-client.js?v=20261226';
+
+export const DUNGEON_SAVE_SCHEMA_VERSION = 2;
+const STORAGE_KEY_PREFIX = 'vocabhub_dungeon_v1_';
+
+export function getDungeonStorageKey(nickname) {
+  const key = nicknameToKey(nickname || 'guest') || 'guest';
+  return `${STORAGE_KEY_PREFIX}${key}`;
+}
+
+export function createEmptyDungeonSave() {
+  return {
+    schemaVersion: DUNGEON_SAVE_SCHEMA_VERSION,
+    clearedStages: {},
+    wrongQuestions: {},
+    hintedQuestions: {},
+    bestScore: 0,
+    inventory: {},
+    equipped: { weapon: null, shield: null, charm: null },
+    updatedAt: 0,
+  };
+}
+
+function normalizeStageArray(val) {
+  const arr = toArray(val)
+    .map((n) => Number(n))
+    .filter((n) => Number.isInteger(n) && n >= 1 && n <= 6);
+  return Array.from(new Set(arr)).sort((a, b) => a - b);
+}
+
+function normalizeStringArray(val) {
+  const arr = toArray(val)
+    .map((s) => String(s || '').trim())
+    .filter(Boolean);
+  return Array.from(new Set(arr));
+}
+
+function normalizeEquippedSlotValue(val) {
+  if (!val) return null;
+  if (typeof val === 'string') return val.trim() || null;
+  if (typeof val === 'object' && val.id) return String(val.id).trim() || null;
+  return null;
+}
+
+/**
+ * Safely migrates any v0/v1/v2 or Firebase-encoded save snapshot into the current v2 schema
+ * without ever wiping valid progress, inventory, or +N upgrade levels.
+ */
+export function migrateAndNormalizeSave(raw) {
+  const base = createEmptyDungeonSave();
+  if (!raw || typeof raw !== 'object') return base;
+
+  // 1. Cleared stages per chapter (handles both Array and Firebase object map)
+  if (raw.clearedStages && typeof raw.clearedStages === 'object') {
+    for (const [chId, stages] of Object.entries(raw.clearedStages)) {
+      const clean = normalizeStageArray(stages);
+      if (clean.length > 0) {
+        base.clearedStages[chId] = clean;
+      }
+    }
+  }
+
+  // 2. Missed & hinted question tracking
+  if (raw.wrongQuestions && typeof raw.wrongQuestions === 'object') {
+    for (const [chId, qIds] of Object.entries(raw.wrongQuestions)) {
+      const clean = normalizeStringArray(qIds);
+      if (clean.length > 0) base.wrongQuestions[chId] = clean;
+    }
+  }
+  if (raw.hintedQuestions && typeof raw.hintedQuestions === 'object') {
+    for (const [chId, qIds] of Object.entries(raw.hintedQuestions)) {
+      const clean = normalizeStringArray(qIds);
+      if (clean.length > 0) base.hintedQuestions[chId] = clean;
+    }
+  }
+
+  // 3. Best Dungeon score
+  base.bestScore = Math.max(0, Number(raw.bestScore ?? raw.dungeonScore) || 0);
+
+  // 4. Inventory with +N upgrade levels preserved
+  if (raw.inventory && typeof raw.inventory === 'object') {
+    for (const [itemId, entry] of Object.entries(raw.inventory)) {
+      if (!itemId || !entry) continue;
+      if (typeof entry === 'number') {
+        base.inventory[itemId] = { level: Math.max(1, entry), count: Math.max(1, entry) };
+      } else if (typeof entry === 'object') {
+        const level = Math.max(1, Number(entry.level) || 1);
+        const count = Math.max(level, Number(entry.count) || level);
+        base.inventory[itemId] = { level, count };
+      }
+    }
+  }
+
+  // 5. Equipped slots (supports both string itemId and compact { id, level } objects)
+  if (raw.equipped && typeof raw.equipped === 'object') {
+    for (const slot of ['weapon', 'shield', 'charm']) {
+      const rawSlot = raw.equipped[slot];
+      const itemId = normalizeEquippedSlotValue(rawSlot);
+      base.equipped[slot] = itemId;
+      if (itemId) {
+        const slotLevel =
+          rawSlot && typeof rawSlot === 'object' ? Math.max(1, Number(rawSlot.level) || 1) : 1;
+        if (!base.inventory[itemId]) {
+          base.inventory[itemId] = { level: slotLevel, count: slotLevel };
+        } else if (slotLevel > base.inventory[itemId].level) {
+          base.inventory[itemId].level = slotLevel;
+          base.inventory[itemId].count = Math.max(base.inventory[itemId].count, slotLevel);
+        }
+      }
+    }
+  }
+
+  base.updatedAt = Math.max(0, Number(raw.updatedAt) || 0);
+  base.schemaVersion = DUNGEON_SAVE_SCHEMA_VERSION;
+  return base;
+}
+
+export function readDurableDungeonSave(nickname) {
+  const key = getDungeonStorageKey(nickname);
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return { found: true, save: migrateAndNormalizeSave(parsed) };
+    }
+  } catch {
+    // Do not wipe corrupted string silently; fall through safely
+  }
+  return { found: false, save: createEmptyDungeonSave() };
+}
+
+export function writeDurableDungeonSave(nickname, saveData) {
+  const key = getDungeonStorageKey(nickname);
+  const normalized = migrateAndNormalizeSave(saveData);
+  normalized.updatedAt = Date.now();
+  try {
+    localStorage.setItem(key, JSON.stringify(normalized));
+  } catch {
+    // Ignore storage quota errors
+  }
+  return normalized;
+}
+
+/**
+ * Monotonically merges local and remote Dungeon saves so progress, inventory,
+ * +N upgrades, and equipped items NEVER disappear or regress.
+ */
+export function mergeDungeonSaves(localRaw, remoteRaw, { preferLocalEquipped = false } = {}) {
+  const local = migrateAndNormalizeSave(localRaw);
+  if (!remoteRaw || typeof remoteRaw !== 'object') {
+    return local;
+  }
+  const remote = migrateAndNormalizeSave(remoteRaw);
+
+  const merged = createEmptyDungeonSave();
+
+  // Union clearedStages per chapter
+  const allChapters = new Set([
+    ...Object.keys(local.clearedStages),
+    ...Object.keys(remote.clearedStages),
+  ]);
+  for (const chId of allChapters) {
+    const combined = normalizeStageArray([
+      ...(local.clearedStages[chId] || []),
+      ...(remote.clearedStages[chId] || []),
+    ]);
+    if (combined.length > 0) merged.clearedStages[chId] = combined;
+  }
+
+  // Union wrongQuestions & hintedQuestions
+  const allWrongCh = new Set([
+    ...Object.keys(local.wrongQuestions),
+    ...Object.keys(remote.wrongQuestions),
+  ]);
+  for (const chId of allWrongCh) {
+    const combined = normalizeStringArray([
+      ...(local.wrongQuestions[chId] || []),
+      ...(remote.wrongQuestions[chId] || []),
+    ]);
+    if (combined.length > 0) merged.wrongQuestions[chId] = combined;
+  }
+  const allHintCh = new Set([
+    ...Object.keys(local.hintedQuestions),
+    ...Object.keys(remote.hintedQuestions),
+  ]);
+  for (const chId of allHintCh) {
+    const combined = normalizeStringArray([
+      ...(local.hintedQuestions[chId] || []),
+      ...(remote.hintedQuestions[chId] || []),
+    ]);
+    if (combined.length > 0) merged.hintedQuestions[chId] = combined;
+  }
+
+  // Max bestScore
+  merged.bestScore = Math.max(local.bestScore, remote.bestScore);
+
+  // Union inventory keeping highest +N level & count
+  const allItems = new Set([
+    ...Object.keys(local.inventory),
+    ...Object.keys(remote.inventory),
+  ]);
+  for (const itemId of allItems) {
+    const l = local.inventory[itemId];
+    const r = remote.inventory[itemId];
+    const level = Math.max(1, Number(l?.level) || 0, Number(r?.level) || 0);
+    const count = Math.max(level, Number(l?.count) || 0, Number(r?.count) || 0);
+    merged.inventory[itemId] = { level, count };
+  }
+
+  // Equipped slots: never drop equipped items on hydration; respect explicit local equip/unequip
+  const remoteIsNewer = remote.updatedAt > local.updatedAt;
+  for (const slot of ['weapon', 'shield', 'charm']) {
+    if (preferLocalEquipped) {
+      merged.equipped[slot] = local.equipped[slot] || null;
+    } else if (local.equipped[slot] && remote.equipped[slot]) {
+      merged.equipped[slot] = remoteIsNewer ? remote.equipped[slot] : local.equipped[slot];
+    } else {
+      merged.equipped[slot] = local.equipped[slot] || remote.equipped[slot] || null;
+    }
+  }
+
+  merged.updatedAt = Math.max(local.updatedAt, remote.updatedAt);
+  return merged;
+}
+
+/**
+ * Fallback recovery from `dungeonLeaderboard/{playerKey}` when `dungeonSaves/{playerKey}`
+ * does not exist yet (e.g. player switched device before cloud saves existed).
+ */
+export function recoverFromLeaderboardSnapshot(localRaw, lbEntry) {
+  const local = migrateAndNormalizeSave(localRaw);
+  if (!lbEntry || typeof lbEntry !== 'object') return local;
+
+  const syntheticRemote = createEmptyDungeonSave();
+  syntheticRemote.bestScore = Math.max(0, Number(lbEntry.dungeonScore) || 0);
+  syntheticRemote.updatedAt = Math.max(0, Number(lbEntry.updatedAt) || 0);
+
+  if (lbEntry.equipped && typeof lbEntry.equipped === 'object') {
+    for (const slot of ['weapon', 'shield', 'charm']) {
+      const packed = lbEntry.equipped[slot];
+      const itemId = normalizeEquippedSlotValue(packed);
+      if (itemId) {
+        const lv = packed && typeof packed === 'object' ? Math.max(1, Number(packed.level) || 1) : 1;
+        syntheticRemote.inventory[itemId] = { level: lv, count: lv };
+        syntheticRemote.equipped[slot] = itemId;
+      }
+    }
+  }
+
+  return mergeDungeonSaves(local, syntheticRemote, { preferLocalEquipped: false });
+}
+
+/**
+ * Atomic monotonic merge for `dungeonLeaderboard/{playerKey}` so a fresh or stale client
+ * can NEVER overwrite a player's higher chaptersCleared / stagesCleared / dungeonScore / completedAll.
+ */
+export function mergeLeaderboardMilestone(localEntry, remoteCur, totalChapters = 9) {
+  if (!remoteCur || typeof remoteCur !== 'object') {
+    return localEntry;
+  }
+  const totalStages = Math.max(1, totalChapters) * 6;
+  const chaptersCleared = Math.max(
+    Number(localEntry.chaptersCleared) || 0,
+    Number(remoteCur.chaptersCleared) || 0
+  );
+  const stagesCleared = Math.max(
+    Number(localEntry.stagesCleared) || 0,
+    Number(remoteCur.stagesCleared) || 0
+  );
+  const dungeonScore = Math.max(
+    Number(localEntry.dungeonScore) || 0,
+    Number(remoteCur.dungeonScore) || 0
+  );
+  const powerScore = Math.max(
+    Number(localEntry.powerScore) || 0,
+    Number(remoteCur.powerScore) || 0
+  );
+  const completedAll =
+    Boolean(localEntry.completedAll) ||
+    Boolean(remoteCur.completedAll) ||
+    (chaptersCleared >= totalChapters && stagesCleared >= totalStages);
+
+  const equipped = {
+    weapon: localEntry.equipped?.weapon || remoteCur.equipped?.weapon || null,
+    shield: localEntry.equipped?.shield || remoteCur.equipped?.shield || null,
+    charm: localEntry.equipped?.charm || remoteCur.equipped?.charm || null,
+  };
+
+  return {
+    ...remoteCur,
+    ...localEntry,
+    chaptersCleared,
+    stagesCleared,
+    dungeonScore,
+    powerScore,
+    equipped,
+    completedAll,
+    updatedAt: Math.max(Number(localEntry.updatedAt) || 0, Number(remoteCur.updatedAt) || 0),
+  };
+}

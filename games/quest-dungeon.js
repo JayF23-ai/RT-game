@@ -2,13 +2,22 @@
 // Lazy-loads 5 chapters from chapters/chapters-index.json, persists detailed progress in localStorage
 // per Nickname, and syncs milestone summaries to Firebase RTDB `dungeonLeaderboard/{playerKey}`.
 
-import { nicknameToKey } from '../firebase-client.js?v=20261224';
-import { t } from '../utils/i18n.js?v=20261224';
+import { nicknameToKey } from '../firebase-client.js?v=20261226';
+import { t } from '../utils/i18n.js?v=20261226';
 import {
   RARITY_META,
   drawEquippedCharacter,
   renderEquippedPreview,
-} from '../utils/character-renderer.js?v=20261224';
+} from '../utils/character-renderer.js?v=20261226';
+import {
+  getDungeonStorageKey,
+  createEmptyDungeonSave,
+  readDurableDungeonSave,
+  writeDurableDungeonSave,
+  mergeDungeonSaves,
+  recoverFromLeaderboardSnapshot,
+  mergeLeaderboardMilestone,
+} from '../utils/dungeon-storage.js?v=20261226';
 
 const BASE_HP = 100;
 const BASE_ATK = 22;
@@ -173,6 +182,7 @@ export class QuestDungeonGame {
 
     // Local per-nickname save state
     this.saveData = this.createEmptySave();
+    this.hydratedCloudKey = null;
 
     // Separate Firebase `dungeonLeaderboard` entries
     this.dungeonLeaderboardEntries = [];
@@ -291,14 +301,7 @@ export class QuestDungeonGame {
   }
 
   createEmptySave() {
-    return {
-      clearedStages: {}, // { workplace: [1,2,3] } (6 = Boss)
-      wrongQuestions: {}, // { workplace: ['wp_1_2'] }
-      hintedQuestions: {}, // { workplace: ['wp_1_3'] }
-      bestScore: 0,
-      inventory: {}, // { itemId: { level: 1, count: 1 } }
-      equipped: { weapon: null, shield: null, charm: null },
-    };
+    return createEmptyDungeonSave();
   }
 
   async init() {
@@ -352,42 +355,72 @@ export class QuestDungeonGame {
   // ==========================================================================
 
   getStorageKey(name) {
-    const key = nicknameToKey(name || 'guest') || 'guest';
-    return `vocabhub_dungeon_v1_${key}`;
+    return getDungeonStorageKey(name);
   }
 
   loadProfileProgress(profile) {
     this.playerProfile = { ...profile };
-    try {
-      const raw = localStorage.getItem(this.getStorageKey(profile.name));
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        this.saveData = {
-          clearedStages: parsed.clearedStages && typeof parsed.clearedStages === 'object' ? parsed.clearedStages : {},
-          wrongQuestions: parsed.wrongQuestions && typeof parsed.wrongQuestions === 'object' ? parsed.wrongQuestions : {},
-          hintedQuestions: parsed.hintedQuestions && typeof parsed.hintedQuestions === 'object' ? parsed.hintedQuestions : {},
-          bestScore: Number(parsed.bestScore) || 0,
-          inventory: parsed.inventory && typeof parsed.inventory === 'object' ? parsed.inventory : {},
-          equipped: {
-            weapon: parsed.equipped?.weapon || null,
-            shield: parsed.equipped?.shield || null,
-            charm: parsed.equipped?.charm || null,
-          },
-        };
-        return;
-      }
-    } catch {
-      // Fall through to empty save
+    const { save } = readDurableDungeonSave(profile?.name);
+    this.saveData = save;
+
+    const key = nicknameToKey(profile?.name || '');
+    if (key && this.rt && this.hydratedCloudKey !== key) {
+      this.hydrateFromCloud(profile);
     }
-    this.saveData = this.createEmptySave();
+  }
+
+  async hydrateFromCloud(profile) {
+    const rawName = String(profile?.name || this.playerProfile?.name || '').trim();
+    const key = nicknameToKey(rawName);
+    if (!key || !this.rt) return;
+    this.hydratedCloudKey = key;
+
+    try {
+      const remoteSave = await this.rt.readPathOnce(`dungeonSaves/${key}`);
+      // Guard: if user switched profile while awaiting, abort cleanly
+      if (nicknameToKey(this.playerProfile?.name || '') !== key) return;
+
+      let merged = this.saveData;
+      if (remoteSave && typeof remoteSave === 'object') {
+        merged = mergeDungeonSaves(this.saveData, remoteSave, { preferLocalEquipped: false });
+      } else {
+        // Fallback: if no cloud save exists yet, recover bestScore & equipped items from dungeonLeaderboard
+        const remoteLb = await this.rt.readPathOnce(`dungeonLeaderboard/${key}`);
+        if (nicknameToKey(this.playerProfile?.name || '') !== key) return;
+        if (remoteLb && typeof remoteLb === 'object') {
+          merged = recoverFromLeaderboardSnapshot(this.saveData, remoteLb);
+        }
+      }
+
+      const prevSig = JSON.stringify(this.saveData);
+      const nextSig = JSON.stringify(merged);
+      if (nextSig !== prevSig) {
+        this.saveData = writeDurableDungeonSave(rawName, merged);
+        if (this.onEquipmentChange) {
+          this.onEquipmentChange(this.getCompactEquippedPayload());
+        }
+        this.refreshVisibleViewsAfterHydration();
+      }
+    } catch (err) {
+      console.warn('[QuestDungeon] Cloud hydration skipped (local save preserved):', err?.message || err);
+    }
+  }
+
+  refreshVisibleViewsAfterHydration() {
+    if (this.subView === 'chapters') {
+      this.renderHeroStatsBar();
+      this.renderChaptersGrid();
+    } else if (this.subView === 'stages' && this.selectedChapterData) {
+      this.renderStagesList();
+    }
+    if (this.els.gearModal && !this.els.gearModal.hidden) {
+      this.renderGearModal();
+    }
+    this.notifyLeaderboardUI();
   }
 
   persistSave() {
-    try {
-      localStorage.setItem(this.getStorageKey(this.playerProfile.name), JSON.stringify(this.saveData));
-    } catch {
-      // Ignore quota errors
-    }
+    this.saveData = writeDurableDungeonSave(this.playerProfile?.name, this.saveData);
   }
 
   getResolvedItem(itemId) {
@@ -618,10 +651,13 @@ export class QuestDungeonGame {
     );
   }
 
-  // Writes ONLY on milestones (new stage clear, boss defeat, new high score, gear change)
-  async syncDungeonLeaderboardMilestone() {
+  // Writes ONLY on milestones (new stage clear, boss defeat, new high score, gear equip/unequip)
+  async syncDungeonLeaderboardMilestone({ preferLocalEquipped = false } = {}) {
     const entry = this.buildLocalLeaderboardEntry();
     if (!entry) return;
+
+    const counts = this.getProgressCounts();
+    const localSnapshot = this.saveData;
 
     // Always update local cache immediately so BXH is never empty even offline
     this.upsertLocalEntryInCache(entry);
@@ -632,9 +668,25 @@ export class QuestDungeonGame {
     }
 
     try {
-      await this.rt.setPath(`dungeonLeaderboard/${entry.key}`, entry);
+      // 1. Atomic merge of full progress, inventory, +N upgrades & equipped slots to dungeonSaves/{key}
+      const saveTx = await this.rt.transactionPath(`dungeonSaves/${entry.key}`, (cur) =>
+        mergeDungeonSaves(localSnapshot, cur, { preferLocalEquipped })
+      );
+      if (saveTx?.value && typeof saveTx.value === 'object') {
+        this.saveData = writeDurableDungeonSave(this.playerProfile?.name, saveTx.value);
+      }
+
+      // 2. Atomic monotonic merge to dungeonLeaderboard/{key} (never regresses higher milestones or completedAll)
+      const freshEntry = this.buildLocalLeaderboardEntry() || entry;
+      const lbTx = await this.rt.transactionPath(`dungeonLeaderboard/${entry.key}`, (cur) =>
+        mergeLeaderboardMilestone(freshEntry, cur, counts.totalChapters)
+      );
+      if (lbTx?.value && typeof lbTx.value === 'object') {
+        const normalized = this.normalizeLeaderboardEntry(entry.key, lbTx.value);
+        if (normalized) this.upsertLocalEntryInCache(normalized);
+      }
     } catch (err) {
-      console.warn('[QuestDungeon] Failed to sync dungeonLeaderboard (kept local copy):', err);
+      console.warn('[QuestDungeon] Failed to sync dungeon milestone (kept local copy):', err);
     }
     this.notifyLeaderboardUI();
   }
@@ -802,7 +854,7 @@ export class QuestDungeonGame {
         if (this.onEquipmentChange) {
           this.onEquipmentChange(this.getCompactEquippedPayload());
         }
-        await this.syncDungeonLeaderboardMilestone();
+        await this.syncDungeonLeaderboardMilestone({ preferLocalEquipped: true });
       });
     }
 
@@ -1681,7 +1733,7 @@ export class QuestDungeonGame {
         if (this.onEquipmentChange) {
           this.onEquipmentChange(this.getCompactEquippedPayload());
         }
-        this.syncDungeonLeaderboardMilestone();
+        this.syncDungeonLeaderboardMilestone({ preferLocalEquipped: true });
         equipBtn.textContent = t('qd.equippedDone');
         equipBtn.disabled = true;
         equipBtn.className = 'btn btn--surface btn--sm';
@@ -1929,7 +1981,7 @@ export class QuestDungeonGame {
             this.onEquipmentChange(this.getCompactEquippedPayload());
           }
           // Firebase quota optimization: write equipped & powerScore ONLY when equipping
-          await this.syncDungeonLeaderboardMilestone();
+          await this.syncDungeonLeaderboardMilestone({ preferLocalEquipped: true });
         });
       }
 
