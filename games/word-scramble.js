@@ -88,7 +88,7 @@ export class WordScrambleGame {
 
     this.vocabList = [];
     this.mode = 'bot'; // 'bot' | 'pvp'
-    this.playerProfile = { name: 'Bạn', color: '#2F855A', icon: '🧥' };
+    this.playerProfile = { name: 'You', color: '#2F855A', icon: '🧥' };
     this.botProfile = { name: 'Bot Leo', color: '#2563EB', icon: '🦉' };
 
     this.isActive = false;
@@ -226,7 +226,7 @@ export class WordScrambleGame {
       if (matchTile) {
         this.selectTile(matchTile.id);
       } else {
-        this.setFeedback(`Không còn chữ "${upper}" trống trong khay!`, 'error');
+        this.setFeedback(`No available "${upper}" tile left in the tray!`, 'error');
       }
     }
   }
@@ -250,11 +250,11 @@ export class WordScrambleGame {
 
     const posLabel = roundObj.pos ? ` (${roundObj.pos})` : '';
     this.els.meaningText.textContent = `${roundObj.meaning}${posLabel}`;
-    this.els.wordMeta.textContent = `Gồm ${roundObj.word.length} chữ cái · Bấm ô chữ hoặc gõ bàn phím`;
-    this.els.roundPill.textContent = `Câu ${this.roundIndex + 1}/${this.rounds.length}`;
+    this.els.wordMeta.textContent = `${roundObj.word.length} letters · Tap tiles or type on keyboard`;
+    this.els.roundPill.textContent = `Round ${this.roundIndex + 1}/${this.rounds.length}`;
 
-    this.setPlayerState('Đang xếp...');
-    this.setOpponentState(this.mode === 'bot' ? 'Bot đang nghĩ...' : 'Đang xếp...');
+    this.setPlayerState('Scrambling...');
+    this.setOpponentState(this.mode === 'bot' ? 'Bot thinking...' : 'Scrambling...');
     this.setFeedback('');
     this.setControlsDisabled(false);
     this.renderBoard();
@@ -278,7 +278,7 @@ export class WordScrambleGame {
       }`;
       slotBtn.textContent = tile ? tile.char : '';
       slotBtn.disabled = !tile || this.hasSolvedRound || this.roundResolved;
-      slotBtn.setAttribute('aria-label', tile ? `Bỏ chữ ${tile.char}` : `Ô trống ${i + 1}`);
+      slotBtn.setAttribute('aria-label', tile ? `Remove letter ${tile.char}` : `Empty slot ${i + 1}`);
       if (tile) {
         slotBtn.addEventListener('click', () => this.unselectSlot(i));
       }
@@ -293,7 +293,7 @@ export class WordScrambleGame {
       tileBtn.className = `ws-tile${tile.used ? ' ws-tile--used' : ''}`;
       tileBtn.textContent = tile.char;
       tileBtn.disabled = tile.used || this.hasSolvedRound || this.roundResolved;
-      tileBtn.setAttribute('aria-label', `Chọn chữ ${tile.char}`);
+      tileBtn.setAttribute('aria-label', `Pick letter ${tile.char}`);
       tileBtn.addEventListener('click', () => this.selectTile(tile.id));
       this.els.letterPool.appendChild(tileBtn);
     }
@@ -386,9 +386,9 @@ export class WordScrambleGame {
       }
 
       this.setControlsDisabled(true);
-      this.setPlayerState(`✓ +${earnedPoints} đ`, true);
+      this.setPlayerState(`✓ +${earnedPoints} pts`, true);
       this.setFeedback(
-        `🎉 Chính xác! "${roundObj.word.toUpperCase()}" (+10đ cơ bản + ${timeBonus}đ tốc độ = +${earnedPoints}đ)`,
+        `🎉 Correct! "${roundObj.word.toUpperCase()}" (+10 base + ${timeBonus} speed = +${earnedPoints} pts)`,
         'success'
       );
       this.renderBoard();
@@ -407,7 +407,7 @@ export class WordScrambleGame {
       this.els.answerSlots.classList.remove('ws-slots--shake');
       void this.els.answerSlots.offsetWidth;
       this.els.answerSlots.classList.add('ws-slots--shake');
-      this.setFeedback('Chưa đúng thứ tự! Bấm vào chữ để gỡ hoặc bấm Xóa / Đổi chỗ.', 'error');
+      this.setFeedback('Not quite right! Tap a letter to remove or use Delete / Shuffle.', 'error');
     }
   }
 
@@ -420,7 +420,7 @@ export class WordScrambleGame {
     this.mode = 'bot';
     this.playerProfile = { ...playerProfile };
 
-    this.els.modeBadge.textContent = 'Đấu với Bot';
+    this.els.modeBadge.textContent = 'vs Bot';
     this.els.modeBadge.classList.remove('wc-mode-badge--pvp');
     this.els.restartTopBtn.hidden = false;
     this.els.playAgainBtn.hidden = false;
@@ -489,7 +489,7 @@ export class WordScrambleGame {
         this.opponentSolvedRound = true;
         this.opponentScore += botPoints;
         this.updateScoreDisplay();
-        this.setOpponentState(`✓ +${botPoints} đ`, true);
+        this.setOpponentState(`✓ +${botPoints} pts`, true);
 
         if (this.hasSolvedRound) {
           this.finishBotRound();
@@ -506,11 +506,11 @@ export class WordScrambleGame {
 
     const roundObj = this.rounds[this.roundIndex];
     if (!this.hasSolvedRound && roundObj) {
-      this.setPlayerState('Hết giờ', false);
-      this.setFeedback(`⏱️ Hết giờ! Đáp án đúng là: ${roundObj.word.toUpperCase()} (${roundObj.meaning})`, 'info');
+      this.setPlayerState('Time up', false);
+      this.setFeedback(`⏱️ Time up! Answer: ${roundObj.word.toUpperCase()} (${roundObj.meaning})`, 'info');
     }
     if (!this.opponentSolvedRound) {
-      this.setOpponentState('Hết giờ', false);
+      this.setOpponentState('Time up', false);
     }
 
     this.nextRoundTimeout = setTimeout(() => {
@@ -533,19 +533,19 @@ export class WordScrambleGame {
     }
 
     let emoji = '🤝';
-    let title = 'Hòa điểm với Bot Leo!';
+    let title = 'Draw with Bot Leo!';
     if (this.playerScore > this.opponentScore) {
       emoji = '🏆';
-      title = 'Bạn đã chiến thắng!';
+      title = 'You Won!';
     } else if (this.playerScore < this.opponentScore) {
       emoji = '💪';
-      title = 'Bot Leo nhanh hơn một chút!';
+      title = 'Bot Leo was slightly faster!';
     }
 
     this.renderGameoverModal({
       emoji,
       title,
-      subtitle: `Kết quả sau ${WS_TOTAL_ROUNDS} câu: Bạn ${this.playerScore} đ — ${this.botProfile.name} ${this.opponentScore} đ.`,
+      subtitle: `After ${WS_TOTAL_ROUNDS} rounds: You ${this.playerScore} pts — ${this.botProfile.name} ${this.opponentScore} pts.`,
       score: this.playerScore,
       solvedCount: this.solvedCount,
       fastestTimeSec: this.fastestTimeSec,
@@ -570,7 +570,7 @@ export class WordScrambleGame {
     this.fastestTimeSec = null;
     this.isActive = true;
 
-    this.els.modeBadge.textContent = '⚔️ Solo Trực Tuyến';
+    this.els.modeBadge.textContent = '⚔️ Solo PvP';
     this.els.modeBadge.classList.add('wc-mode-badge--pvp');
     this.els.restartTopBtn.hidden = true;
     this.els.playAgainBtn.hidden = true;
@@ -604,7 +604,7 @@ export class WordScrambleGame {
     const me = players[myId] || { score: 0, solvedCount: 0 };
     const oppId = Object.keys(players).find((id) => id !== myId) || this.opponentId;
     this.opponentId = oppId;
-    const opp = players[oppId] || this.opponentProfile || { name: 'Đối thủ', score: 0 };
+    const opp = players[oppId] || this.opponentProfile || { name: 'Opponent', score: 0 };
 
     if (opp.name) this.els.opponentName.textContent = opp.name;
     if (opp.icon) this.els.opponentAvatar.textContent = opp.icon;
@@ -638,15 +638,15 @@ export class WordScrambleGame {
       if (mySub && !this.hasSolvedRound) {
         this.hasSolvedRound = true;
         this.setControlsDisabled(true);
-        this.setPlayerState(`✓ +${mySub.points} đ`, true);
+        this.setPlayerState(`✓ +${mySub.points} pts`, true);
         this.renderBoard();
       }
 
       if (oppSub) {
         this.opponentSolvedRound = true;
-        this.setOpponentState(`✓ +${oppSub.points} đ`, true);
+        this.setOpponentState(`✓ +${oppSub.points} pts`, true);
       } else {
-        this.setOpponentState('Đang xếp...', false);
+        this.setOpponentState('Scrambling...', false);
       }
 
       if (mySub && oppSub && !this.roundResolved) {
@@ -654,7 +654,7 @@ export class WordScrambleGame {
         const roundObj = this.rounds[this.roundIndex];
         if (roundObj) {
           this.setFeedback(
-            `⚡ Cả 2 đều xếp xong "${roundObj.word.toUpperCase()}"! Chuyển câu tiếp theo...`,
+            `⚡ Both solved "${roundObj.word.toUpperCase()}"! Next round...`,
             'success'
           );
         }
@@ -678,25 +678,25 @@ export class WordScrambleGame {
       }
 
       let emoji = '🤝';
-      let title = 'Hòa điểm Solo!';
-      let subtitle = `Sau ${WS_TOTAL_ROUNDS} câu: Bạn ${this.playerScore} đ — ${opp.name} ${this.opponentScore} đ.`;
+      let title = 'Solo Draw!';
+      let subtitle = `After ${WS_TOTAL_ROUNDS} rounds: You ${this.playerScore} pts — ${opp.name} ${this.opponentScore} pts.`;
 
       if (match.endReason === 'forfeit') {
         if (match.winnerId === myId) {
           emoji = '🏆';
-          title = 'Chiến thắng Solo!';
-          subtitle = `${opp.name} đã rời trận đấu. Bạn ghi được ${this.playerScore} điểm!`;
+          title = 'Solo Victory!';
+          subtitle = `${opp.name} left the match. You scored ${this.playerScore} pts!`;
         } else {
           emoji = '👋';
-          title = 'Bạn đã rời trận đấu';
-          subtitle = `Chiến thắng thuộc về ${opp.name}.`;
+          title = 'You Left the Match';
+          subtitle = `${opp.name} wins.`;
         }
       } else if (this.playerScore > this.opponentScore) {
         emoji = '🏆';
-        title = 'Chiến thắng Solo Xếp chữ!';
+        title = 'Solo Word Scramble Victory!';
       } else if (this.playerScore < this.opponentScore) {
         emoji = '💪';
-        title = `${opp.name} chiến thắng!`;
+        title = `${opp.name} Wins!`;
       }
 
       this.renderGameoverModal({
@@ -722,9 +722,9 @@ export class WordScrambleGame {
       this.setControlsDisabled(true);
       const roundObj = this.rounds[this.roundIndex];
       if (!this.hasSolvedRound && roundObj) {
-        this.setPlayerState('Hết giờ', false);
+        this.setPlayerState('Time up', false);
         this.setFeedback(
-          `⏱️ Hết giờ! Đáp án: ${roundObj.word.toUpperCase()} (${roundObj.meaning})`,
+          `⏱️ Time up! Answer: ${roundObj.word.toUpperCase()} (${roundObj.meaning})`,
           'info'
         );
       }
@@ -863,8 +863,8 @@ export class WordScrambleGame {
   }
 
   updateScoreDisplay() {
-    this.els.playerScore.textContent = `${this.playerScore} đ`;
-    this.els.opponentScore.textContent = `${this.opponentScore} đ`;
+    this.els.playerScore.textContent = `${this.playerScore} pts`;
+    this.els.opponentScore.textContent = `${this.opponentScore} pts`;
   }
 
   setPlayerState(text, solved = false) {
@@ -892,16 +892,16 @@ export class WordScrambleGame {
 
     this.els.gameoverStats.innerHTML = `
       <div class="lb-stat">
-        <div class="lb-stat__value">+${score} đ</div>
-        <div class="lb-stat__label">Điểm đạt được</div>
+        <div class="lb-stat__value">+${score} pts</div>
+        <div class="lb-stat__label">Score Earned</div>
       </div>
       <div class="lb-stat">
         <div class="lb-stat__value">${solvedCount}/${WS_TOTAL_ROUNDS}</div>
-        <div class="lb-stat__label">Câu đúng</div>
+        <div class="lb-stat__label">Words Solved</div>
       </div>
       <div class="lb-stat">
         <div class="lb-stat__value">${fastestTimeSec !== null ? `${fastestTimeSec.toFixed(1)}s` : '—'}</div>
-        <div class="lb-stat__label">Nhanh nhất</div>
+        <div class="lb-stat__label">Fastest</div>
       </div>
     `;
 

@@ -6,7 +6,7 @@
 export const RARITY_META = {
   common: {
     id: 'common',
-    label: 'Thường',
+    label: 'Common',
     color: '#64748B',
     glow: 'rgba(100, 116, 139, 0.35)',
     bg: '#F1F5F9',
@@ -14,7 +14,7 @@ export const RARITY_META = {
   },
   rare: {
     id: 'rare',
-    label: 'Hiếm',
+    label: 'Rare',
     color: '#2563EB',
     glow: 'rgba(37, 99, 235, 0.42)',
     bg: '#DBEAFE',
@@ -22,7 +22,7 @@ export const RARITY_META = {
   },
   epic: {
     id: 'epic',
-    label: 'Sử thi',
+    label: 'Epic',
     color: '#7C3AED',
     glow: 'rgba(124, 58, 237, 0.45)',
     bg: '#EDE9FE',
@@ -30,7 +30,7 @@ export const RARITY_META = {
   },
   legendary: {
     id: 'legendary',
-    label: 'Huyền thoại',
+    label: 'Legendary',
     color: '#D97706',
     glow: 'rgba(245, 158, 11, 0.55)',
     bg: '#FEF3C7',
@@ -40,13 +40,13 @@ export const RARITY_META = {
 
 export const AVATAR_OUTFITS = [
   { id: 'hoodie', label: 'Hoodie', icon: '🧥', hairStyle: 0 },
-  { id: 'shirt', label: 'Sơ mi', icon: '👔', hairStyle: 4 },
-  { id: 'tshirt', label: 'Áo thun', icon: '👕', hairStyle: 3 },
-  { id: 'jacket', label: 'Thể thao', icon: '🏃', hairStyle: 0 },
-  { id: 'aodai', label: 'Áo dài', icon: '🌸', hairStyle: 1 },
-  { id: 'glasses', label: 'Kính cận', icon: '👓', hairStyle: 4 },
-  { id: 'cap', label: 'Mũ lưỡi trai', icon: '🧢', hairStyle: 5 },
-  { id: 'crown', label: 'Vương miện', icon: '👑', hairStyle: 2 },
+  { id: 'shirt', label: 'Shirt', icon: '👔', hairStyle: 4 },
+  { id: 'tshirt', label: 'T-Shirt', icon: '👕', hairStyle: 3 },
+  { id: 'jacket', label: 'Sporty', icon: '🏃', hairStyle: 0 },
+  { id: 'aodai', label: 'Ao Dai', icon: '🌸', hairStyle: 1 },
+  { id: 'glasses', label: 'Glasses', icon: '👓', hairStyle: 4 },
+  { id: 'cap', label: 'Cap', icon: '🧢', hairStyle: 5 },
+  { id: 'crown', label: 'Crown', icon: '👑', hairStyle: 2 },
 ];
 
 const VALID_OUTFIT_IDS = new Set(AVATAR_OUTFITS.map((o) => o.id));
@@ -988,7 +988,7 @@ export function renderEquippedPreview(canvas, state = {}, size = 104) {
     dir: 'down',
     color: state.color || '#2F855A',
     outfit: normalizeOutfit(state.outfit),
-    name: state.name || 'Người chơi',
+    name: state.name || 'Player',
     equipped: state.equipped || {},
     anim: 'idle',
     elapsed: 0.2,

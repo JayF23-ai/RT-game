@@ -1,19 +1,19 @@
 {
   "id": "workplace",
-  "title": "Chương 1: Công sở & Giao tiếp",
+  "title": "Chapter 1: Workplace & Communication",
   "boss": {
-    "name": "Quản Lý Deadline",
+    "name": "Deadline Manager",
     "icon": "👹",
     "hp": 480,
     "atk": 18,
-    "taunt": "Nộp báo cáo đúng hạn bằng tiếng Anh nếu muốn qua ải!"
+    "taunt": "Submit your report in English on time if you want to pass!"
   },
   "stages": [
     {
       "stage": 1,
-      "title": "Màn 1: Chào hỏi & Đồng nghiệp",
+      "title": "Stage 1: Greetings & Colleagues",
       "monster": {
-        "name": "Slime Thực Tập",
+        "name": "Intern Slime",
         "icon": "🟢",
         "hp": 180,
         "atk": 10
@@ -138,9 +138,9 @@
     },
     {
       "stage": 2,
-      "title": "Màn 2: Email & Báo cáo",
+      "title": "Stage 2: Emails & Reports",
       "monster": {
-        "name": "Bóng Ma Email",
+        "name": "Inbox Phantom",
         "icon": "👻",
         "hp": 195,
         "atk": 11
@@ -268,9 +268,9 @@
     },
     {
       "stage": 3,
-      "title": "Màn 3: Dự án & Nhiệm vụ",
+      "title": "Stage 3: Projects & Tasks",
       "monster": {
-        "name": "Yêu Tinh Tài Liệu",
+        "name": "Paperwork Imp",
         "icon": "👺",
         "hp": 210,
         "atk": 12
@@ -401,9 +401,9 @@
     },
     {
       "stage": 4,
-      "title": "Màn 4: Lương & Thăng tiến",
+      "title": "Stage 4: Presentations & Charts",
       "monster": {
-        "name": "Golem Hợp Đồng",
+        "name": "Slide Golem",
         "icon": "🗿",
         "hp": 225,
         "atk": 13
@@ -528,9 +528,9 @@
     },
     {
       "stage": 5,
-      "title": "Màn 5: Câu giao tiếp công sở",
+      "title": "Stage 5: Interviews & Growth",
       "monster": {
-        "name": "Hiệp Sĩ KPI",
+        "name": "HR Sentinel",
         "icon": "🛡️",
         "hp": 240,
         "atk": 14

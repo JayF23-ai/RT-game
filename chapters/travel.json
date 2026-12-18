@@ -1,19 +1,19 @@
 {
   "id": "travel",
-  "title": "Chương 2: Du lịch & Sân bay",
+  "title": "Chapter 2: Travel & Airport",
   "boss": {
-    "name": "Rồng Hải Quan",
+    "name": "Customs Overlord",
     "icon": "🐉",
     "hp": 500,
     "atk": 19,
-    "taunt": "Trình hộ chiếu và trả lời đúng để cất cánh!"
+    "taunt": "Clear every travel phrase to stamp your passport!"
   },
   "stages": [
     {
       "stage": 1,
-      "title": "Màn 1: Tại sân bay",
+      "title": "Stage 1: Airport & Boarding",
       "monster": {
-        "name": "Dơi Hành Lý",
+        "name": "Luggage Gremlin",
         "icon": "🦇",
         "hp": 185,
         "atk": 10
@@ -139,9 +139,9 @@
     },
     {
       "stage": 2,
-      "title": "Màn 2: Chuyến bay & Khởi hành",
+      "title": "Stage 2: Hotel Check-in",
       "monster": {
-        "name": "Mây Bão Trễ Chuyến",
+        "name": "Lobby Mimic",
         "icon": "⛈️",
         "hp": 200,
         "atk": 11
@@ -268,9 +268,9 @@
     },
     {
       "stage": 3,
-      "title": "Màn 3: Khách sạn & Đặt phòng",
+      "title": "Stage 3: Directions & Transit",
       "monster": {
-        "name": "Quái Vật Chìa Khóa",
+        "name": "Traffic Phantom",
         "icon": "🗝️",
         "hp": 215,
         "atk": 12
@@ -399,9 +399,9 @@
     },
     {
       "stage": 4,
-      "title": "Màn 4: Hỏi đường & Phương tiện",
+      "title": "Stage 4: Ordering Food",
       "monster": {
-        "name": "Mê Cung Ngã Tư",
+        "name": "Spicy Chef",
         "icon": "🧭",
         "hp": 230,
         "atk": 13
@@ -527,9 +527,9 @@
     },
     {
       "stage": 5,
-      "title": "Màn 5: Câu giao tiếp du lịch",
+      "title": "Stage 5: Sightseeing & Souvenirs",
       "monster": {
-        "name": "Thổ Địa Bản Đồ",
+        "name": "Map Trickster",
         "icon": "🗺️",
         "hp": 245,
         "atk": 14

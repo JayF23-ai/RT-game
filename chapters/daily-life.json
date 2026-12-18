@@ -1,19 +1,19 @@
 {
   "id": "daily-life",
-  "title": "Chương 4: Đời sống hàng ngày",
+  "title": "Chapter 4: Daily Life",
   "boss": {
-    "name": "Khổng Lồ Lười Biếng",
+    "name": "Procrastination Titan",
     "icon": "👾",
     "hp": 530,
     "atk": 20,
-    "taunt": "Dậy sớm, đi chợ và nấu ăn bằng tiếng Anh nào!"
+    "taunt": "Conquer everyday English to break free from laziness!"
   },
   "stages": [
     {
       "stage": 1,
-      "title": "Màn 1: Thói quen buổi sáng",
+      "title": "Stage 1: Morning Routine",
       "monster": {
-        "name": "Đồng Hồ Báo Thức",
+        "name": "Snooze Slime",
         "icon": "⏰",
         "hp": 185,
         "atk": 11
@@ -142,9 +142,9 @@
     },
     {
       "stage": 2,
-      "title": "Màn 2: Đi chợ & Siêu thị",
+      "title": "Stage 2: Shopping & Refunds",
       "monster": {
-        "name": "Xe Đẩy Siêu Thị",
+        "name": "Barcode Imp",
         "icon": "🛒",
         "hp": 200,
         "atk": 12
@@ -272,9 +272,9 @@
     },
     {
       "stage": 3,
-      "title": "Màn 3: Nhà bếp & Nấu ăn",
+      "title": "Stage 3: Home & Chores",
       "monster": {
-        "name": "Chảo Lửa Nóng",
+        "name": "Dust Bunny King",
         "icon": "🍳",
         "hp": 215,
         "atk": 13
@@ -400,9 +400,9 @@
     },
     {
       "stage": 4,
-      "title": "Màn 4: Sức khỏe & Thời tiết",
+      "title": "Stage 4: Health & Wellness",
       "monster": {
-        "name": "Virus Cảm Cúm",
+        "name": "Flu Specter",
         "icon": "🦠",
         "hp": 230,
         "atk": 14
@@ -525,9 +525,9 @@
     },
     {
       "stage": 5,
-      "title": "Màn 5: Giao tiếp đời thường",
+      "title": "Stage 5: Friends & Hobbies",
       "monster": {
-        "name": "Hàng Xóm Tinh Nghịch",
+        "name": "Couch Golem",
         "icon": "🏘️",
         "hp": 245,
         "atk": 15

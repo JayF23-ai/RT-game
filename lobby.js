@@ -13,7 +13,7 @@ import {
   normalizeOutfit,
   drawEquippedCharacter,
   renderEquippedPreview,
-} from './utils/character-renderer.js?v=20261222';
+} from './utils/character-renderer.js?v=20261224';
 
 export { AVATAR_OUTFITS, normalizeOutfit };
 
@@ -30,9 +30,9 @@ const CHAT_BUBBLE_MS = 4000;
 const GAME_ZONES = new Set(['word-chain', 'speed-quiz', 'word-scramble']);
 
 const STATUS_COLORS = {
-  online: '#22C55E',  // Xanh lá: Đang rảnh trong sảnh
-  waiting: '#FACC15', // Vàng: Đang chờ đối thủ trong khu trò chơi
-  playing: '#EF4444', // Đỏ: Đang trong ván đấu
+  online: '#22C55E',  // Green: Available in lobby
+  waiting: '#FACC15', // Yellow: Waiting for opponent in game zone
+  playing: '#EF4444', // Red: Currently in a match
 };
 
 const HAIR_PALETTES = [
@@ -58,12 +58,12 @@ const ICON_TO_HAIRSTYLE = {
 export const LOBBY_ZONES = [
   {
     id: 'word-chain',
-    title: 'Bàn Nối từ (Word Chain)',
-    shortTitle: 'Bàn Nối từ',
+    title: 'Word Chain Table',
+    shortTitle: 'Word Chain',
     subtitle: 'Word Chain',
-    desc: 'Bước vào cùng bạn để Thách đấu Solo hoặc Chơi với Bot',
+    desc: 'Step in with a friend for Solo Duel or Play vs Bot',
     icon: '🔤',
-    buttonText: 'Chơi với Bot',
+    buttonText: 'Play vs Bot',
     status: 'active',
     x: 245,
     y: 205,
@@ -76,12 +76,12 @@ export const LOBBY_ZONES = [
   },
   {
     id: 'speed-quiz',
-    title: 'Sân khấu Speed Quiz',
-    shortTitle: 'Sân khấu Speed Quiz',
-    subtitle: 'Sắp ra mắt',
-    desc: 'Trả lời nhanh nghĩa từ vựng · Đang phát triển',
+    title: 'Speed Quiz Stage',
+    shortTitle: 'Speed Quiz',
+    subtitle: 'Coming Soon',
+    desc: 'Rapid vocabulary trivia · Coming soon',
     icon: '⚡',
-    buttonText: 'Speed Quiz (Sắp ra mắt)',
+    buttonText: 'Speed Quiz (Coming Soon)',
     status: 'soon',
     x: 875,
     y: 205,
@@ -93,12 +93,12 @@ export const LOBBY_ZONES = [
   },
   {
     id: 'word-scramble',
-    title: 'Góc Xếp chữ (Word Scramble)',
-    shortTitle: 'Góc Xếp chữ',
+    title: 'Word Scramble Corner',
+    shortTitle: 'Word Scramble',
     subtitle: 'Word Scramble',
-    desc: 'Bước vào cùng bạn để Solo Xếp chữ (5 câu) hoặc Chơi với Bot',
+    desc: 'Step in with a friend for Solo Scramble (5 rounds) or Play vs Bot',
     icon: '🧩',
-    buttonText: 'Chơi với Bot',
+    buttonText: 'Play vs Bot',
     status: 'active',
     x: 245,
     y: 575,
@@ -110,12 +110,12 @@ export const LOBBY_ZONES = [
   },
   {
     id: 'leaderboard',
-    title: 'Bảng Xếp Hạng Tổng',
-    shortTitle: 'Bảng Xếp Hạng Tổng',
-    subtitle: 'Vinh danh thành viên',
-    desc: 'Xem điểm tổng thời gian thực của mọi thành viên',
+    title: 'Overall Leaderboard',
+    shortTitle: 'Leaderboard',
+    subtitle: 'Hall of Fame',
+    desc: 'View real-time scores across all players',
     icon: '🏆',
-    buttonText: 'Xem Bảng Xếp Hạng',
+    buttonText: 'View Leaderboard',
     status: 'active',
     x: 560,
     y: 350,
@@ -127,12 +127,12 @@ export const LOBBY_ZONES = [
   },
   {
     id: 'quest-dungeon',
-    title: 'Cửa Dungeon (Solo PvE)',
-    shortTitle: 'Cửa Dungeon',
-    subtitle: '5 Chương · Rương Gacha',
-    desc: 'Vào thẳng màn chọn chương · Săn trang bị & BXH Dungeon',
+    title: 'Dungeon Gate (Solo PvE)',
+    shortTitle: 'Dungeon Gate',
+    subtitle: '9 Chapters · Gacha Chests',
+    desc: 'Enter directly into Chapter Select · Hunt gear & climb Dungeon Rank',
     icon: '🏰',
-    buttonText: 'Vào Quest Dungeon',
+    buttonText: 'Enter Quest Dungeon',
     status: 'active',
     x: 560,
     y: 122,
@@ -157,15 +157,15 @@ const BOT_WAYPOINTS = [
 ];
 
 const BOT_PHRASES = [
-  'Solo Nối từ không?',
-  'Chào cả nhà!',
-  'Góc sofa mới êm ghê ✨',
-  'Đua Top Bảng Xếp Hạng nào!',
+  'Word Chain 1v1?',
+  'Hello everyone!',
+  'Cozy sofa lounge ✨',
+  'Let us climb the Leaderboard!',
 ];
 
 export const SIMULATED_BOTS_META = [
   { id: 'npc-mia', name: 'Bot Mia', color: '#E05A47', icon: '🐱', x: 428, y: 235 },
-  { id: 'npc-kien', name: 'Bot Kiên', color: '#0D9488', icon: '🐸', x: 735, y: 420 },
+  { id: 'npc-kien', name: 'Bot Kai', color: '#0D9488', icon: '🐸', x: 735, y: 420 },
 ];
 
 // Multi-layered potted plant positions (all Y-sorted & walk-around decorative)
@@ -234,7 +234,7 @@ export class Lobby2D {
     const spawnOffsetY = Math.round((Math.random() - 0.5) * 30);
 
     this.player = {
-      name: 'Người chơi',
+      name: 'Player',
       color: '#2F855A',
       icon: '🦊',
       x: 560 + spawnOffsetX,
@@ -468,7 +468,7 @@ export class Lobby2D {
   // ==========================================================================
 
   setPlayerProfile({ name, color, icon, outfit }) {
-    this.player.name = name || 'Người chơi';
+    this.player.name = name || 'Player';
     this.player.color = color || '#2F855A';
     this.player.outfit = normalizeOutfit(outfit);
     const meta = AVATAR_OUTFITS.find((o) => o.id === this.player.outfit);
@@ -530,7 +530,7 @@ export class Lobby2D {
 
         const existing = this.remotePlayers.get(id);
         if (existing) {
-          existing.name = data.name || 'Người chơi';
+          existing.name = data.name || 'Player';
           existing.color = data.color || '#2563EB';
           existing.outfit = outfit;
           existing.icon = data.icon || outfitMeta?.icon || '🧥';
@@ -564,7 +564,7 @@ export class Lobby2D {
           const isFreshChat = chatText && chatAt > 0 && Math.abs(serverNow - chatAt) <= 6500;
           this.remotePlayers.set(id, {
             id,
-            name: data.name || 'Người chơi',
+            name: data.name || 'Player',
             color: data.color || '#2563EB',
             outfit,
             icon: data.icon || outfitMeta?.icon || '🧥',
@@ -2135,7 +2135,7 @@ export class Lobby2D {
     ctx.fillStyle = '#2d6a5b';
     ctx.font = '700 11.5px "Be Vietnam Pro", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('🛋️ Khu chờ Sofa', x + w / 2 + 6, y + h + 48);
+    ctx.fillText('🛋️ Sofa Lounge', x + w / 2 + 6, y + h + 48);
     ctx.restore();
   }
 
@@ -2832,13 +2832,13 @@ export class Lobby2D {
     ctx.setLineDash([]);
 
     // Compact floor prompt badge at bottom arc of ring
-    let ringLabel = isInside ? '✨ SẴN SÀNG' : 'BƯỚC VÀO';
+    let ringLabel = isInside ? '✨ READY' : 'STEP IN';
     if (
       (zone.id === 'word-chain' || zone.id === 'word-scramble') &&
       remoteInZoneCount > 0 &&
       !isInside
     ) {
-      ringLabel = `⚔️ ${remoteInZoneCount}/2 CHỜ ĐẤU`;
+      ringLabel = `⚔️ ${remoteInZoneCount}/2 WAITING`;
     }
 
     ctx.font = '800 10px "Be Vietnam Pro", sans-serif';
@@ -2901,7 +2901,7 @@ export class Lobby2D {
       ctx.lineWidth = 1;
       ctx.stroke();
       ctx.fillStyle = '#92400e';
-      ctx.fillText('Sắp ra mắt', zone.x, badgeY + 0.5);
+      ctx.fillText('Coming Soon', zone.x, badgeY + 0.5);
     }
 
     // Small animated guide arrow (`mũi tên chỉ dẫn nhỏ`) when standing inside activation ring!
@@ -2965,7 +2965,7 @@ export class Lobby2D {
       : actor.status || computePlayerStatus({ zone: actor.zone, inMatch: actor.inMatch });
     const statusDotColor = STATUS_COLORS[statusKey] || STATUS_COLORS.online;
 
-    const baseName = actor.isPlayer ? `${actor.name} (Bạn)` : actor.name;
+    const baseName = actor.isPlayer ? `${actor.name} (You)` : actor.name;
     const displayLabel = `${actor.icon || ''} ${baseName}`.trim();
 
     ctx.save();

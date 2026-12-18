@@ -1,19 +1,19 @@
 {
   "id": "idioms-phrasal-verbs",
-  "title": "Chương 9: Thành ngữ & Cụm động từ",
+  "title": "Chapter 9: Idioms & Phrasal Verbs",
   "boss": {
-    "name": "Chúa Tể Thành Ngữ",
+    "name": "Idiom Dragon Lord",
     "icon": "🐉",
     "hp": 650,
     "atk": 24,
-    "taunt": "Đừng dịch từng chữ! Hãy giải đúng nghĩa bóng của thành ngữ để thắng ta!"
+    "taunt": "Do not translate literally! Master the true figurative meaning!"
   },
   "stages": [
     {
       "stage": 1,
-      "title": "Màn 1: Cụm động từ công việc",
+      "title": "Stage 1: Work Phrasal Verbs",
       "monster": {
-        "name": "Yêu Tinh Cụm Từ",
+        "name": "Phrasal Sprite",
         "icon": "🧚",
         "hp": 200,
         "atk": 13
@@ -143,9 +143,9 @@
     },
     {
       "stage": 2,
-      "title": "Màn 2: Cụm động từ đời sống",
+      "title": "Stage 2: Everyday Phrasal Verbs",
       "monster": {
-        "name": "Mèo Phrasal",
+        "name": "Clever Cat",
         "icon": "😼",
         "hp": 215,
         "atk": 14
@@ -275,9 +275,9 @@
     },
     {
       "stage": 3,
-      "title": "Màn 3: Thành ngữ dễ & thông dụng",
+      "title": "Stage 3: Classic Idioms",
       "monster": {
-        "name": "Hề Nghĩa Bóng",
+        "name": "Idiom Jester",
         "icon": "🃏",
         "hp": 230,
         "atk": 15
@@ -409,9 +409,9 @@
     },
     {
       "stage": 4,
-      "title": "Màn 4: Thành ngữ công sở & nỗ lực",
+      "title": "Stage 4: Workplace Idioms",
       "monster": {
-        "name": "Hiệp Sĩ Thành Ngữ",
+        "name": "Proverb Knight",
         "icon": "⚔️",
         "hp": 245,
         "atk": 16
@@ -545,9 +545,9 @@
     },
     {
       "stage": 5,
-      "title": "Màn 5: Thành ngữ đỉnh cao",
+      "title": "Stage 5: Master Expressions",
       "monster": {
-        "name": "Hộ Vệ Ngôn Từ",
+        "name": "Word Guardian",
         "icon": "🌟",
         "hp": 260,
         "atk": 17

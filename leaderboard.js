@@ -1,6 +1,7 @@
 // Real-time Overall Leaderboard synced with Firebase Realtime Database (`leaderboard`)
 
-import { nicknameToKey } from './firebase-client.js';
+import { nicknameToKey } from './firebase-client.js?v=20261224';
+import { t } from './utils/i18n.js?v=20261224';
 
 export class LeaderboardStore {
   constructor(realtimeService, { onUpdate } = {}) {
@@ -130,7 +131,7 @@ export class LeaderboardStore {
     return [...this.entries].sort((a, b) => {
       if (b.score !== a.score) return b.score - a.score;
       if (b.wordsPlayed !== a.wordsPlayed) return b.wordsPlayed - a.wordsPlayed;
-      return a.name.localeCompare(b.name, 'vi');
+      return a.name.localeCompare(b.name, 'en');
     });
   }
 
@@ -147,15 +148,15 @@ export class LeaderboardStore {
       summaryEl.innerHTML = `
         <div class="lb-stat">
           <div class="lb-stat__value">${rankLabel}</div>
-          <div class="lb-stat__label">Hạng của bạn</div>
+          <div class="lb-stat__label">${t('lb.yourRank')}</div>
         </div>
         <div class="lb-stat">
-          <div class="lb-stat__value">${myScore} đ</div>
-          <div class="lb-stat__label">Tổng điểm</div>
+          <div class="lb-stat__value">${t('common.ptsUnit', { n: myScore })}</div>
+          <div class="lb-stat__label">${t('lb.totalScore')}</div>
         </div>
         <div class="lb-stat">
           <div class="lb-stat__value">${myWords}</div>
-          <div class="lb-stat__label">Từ đã nối</div>
+          <div class="lb-stat__label">${t('lb.wordsPlayed')}</div>
         </div>
       `;
     }
@@ -166,7 +167,7 @@ export class LeaderboardStore {
     if (sorted.length === 0) {
       const emptyLi = document.createElement('li');
       emptyLi.className = 'lb-row';
-      emptyLi.textContent = 'Chưa có dữ liệu xếp hạng. Hãy chơi một ván Nối từ để ghi điểm đầu tiên!';
+      emptyLi.textContent = t('lb.empty');
       listEl.appendChild(emptyLi);
       return;
     }
@@ -197,20 +198,20 @@ export class LeaderboardStore {
       if (isMe) {
         const badge = document.createElement('span');
         badge.className = 'lb-badge';
-        badge.textContent = 'Bạn';
+        badge.textContent = t('common.you');
         nameRow.appendChild(badge);
       }
 
       const subEl = document.createElement('div');
       subEl.className = 'lb-sub';
-      subEl.textContent = `${member.wordsPlayed} từ đã hoàn thành`;
+      subEl.textContent = t('lb.wordsCompleted', { n: member.wordsPlayed });
 
       infoEl.appendChild(nameRow);
       infoEl.appendChild(subEl);
 
       const ptsEl = document.createElement('div');
       ptsEl.className = 'lb-points';
-      ptsEl.textContent = `${member.score} đ`;
+      ptsEl.textContent = t('common.ptsUnit', { n: member.score });
 
       li.appendChild(rankEl);
       li.appendChild(avatarEl);

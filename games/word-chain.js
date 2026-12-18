@@ -166,7 +166,7 @@ export class WordChainGame {
     this.botPool = [];
 
     this.mode = 'bot'; // 'bot' | 'pvp'
-    this.playerProfile = { name: 'Bạn', color: '#2F855A', icon: '🦊' };
+    this.playerProfile = { name: 'You', color: '#2F855A', icon: '🦊' };
     this.botProfile = { name: 'Bot Leo', color: '#2563EB', icon: '🦉' };
 
     // Shared state
@@ -313,7 +313,7 @@ export class WordChainGame {
     this.playerProfile = { ...playerProfile };
 
     if (this.els.modeBadge) {
-      this.els.modeBadge.textContent = 'Đấu với Bot';
+      this.els.modeBadge.textContent = 'vs Bot';
       this.els.modeBadge.classList.remove('wc-mode-badge--pvp');
     }
     this.els.restartTopBtn.hidden = false;
@@ -352,7 +352,7 @@ export class WordChainGame {
     this.renderSpotlight(starter.word, starter.meaning);
     this.appendHistory(
       'system',
-      `Từ mở đầu: ${starter.word.toUpperCase()} (${starter.meaning}) — Bắt đầu nối từ!`
+      `Starter word: ${starter.word.toUpperCase()} (${starter.meaning}) — Start chaining!`
     );
 
     this.beginBotTurn('player');
@@ -368,19 +368,19 @@ export class WordChainGame {
     this.els.playerCard.classList.toggle('wc-fighter--active', isPlayerTurn);
     this.els.botCard.classList.toggle('wc-fighter--active', !isPlayerTurn);
     this.els.turnLabel.textContent = isPlayerTurn
-      ? 'Lượt của bạn'
-      : `${this.botProfile.name} đang nghĩ...`;
+      ? 'Your turn'
+      : `${this.botProfile.name} is thinking...`;
 
     this.els.input.disabled = !isPlayerTurn;
     this.els.submitBtn.disabled = !isPlayerTurn;
     this.els.hintBtn.disabled = !isPlayerTurn;
 
     if (isPlayerTurn) {
-      this.els.input.placeholder = `Nhập từ bắt đầu bằng "${this.requiredLetter.toUpperCase()}"...`;
+      this.els.input.placeholder = `Type a word starting with "${this.requiredLetter.toUpperCase()}"...`;
       this.els.input.value = '';
       setTimeout(() => this.els.input.focus(), 20);
     } else {
-      this.els.input.placeholder = 'Đang chờ lượt của Bot...';
+      this.els.input.placeholder = 'Waiting for Bot turn...';
     }
 
     this.updateTimerUI();
@@ -479,8 +479,8 @@ export class WordChainGame {
     this.els.hintBtn.disabled = true;
 
     let emoji = '⏱️';
-    let title = 'Hết giờ!';
-    let subtitle = `Bạn đã hết ${TURN_DURATION_SEC} giây ở chữ cái "${this.requiredLetter.toUpperCase()}".`;
+    let title = "Time's Up!";
+    let subtitle = `You ran out of time (${TURN_DURATION_SEC}s) on letter "${this.requiredLetter.toUpperCase()}".`;
 
     if (reason === 'bot_out_of_words' || reason === 'timeout_bot') {
       const bonus = 10;
@@ -490,12 +490,12 @@ export class WordChainGame {
         this.onScoreEarned(bonus, 0);
       }
       emoji = '🏆';
-      title = 'Bạn đã chiến thắng!';
-      subtitle = `${this.botProfile.name} không tìm được từ nối tiếp! Thưởng +${bonus} điểm chiến thắng.`;
+      title = 'You Won!';
+      subtitle = `${this.botProfile.name} ran out of words! Bonus +${bonus} victory pts.`;
     } else if (this.playerScore > this.botScore) {
       emoji = '🎉';
-      title = 'Hết giờ — Điểm cao hơn Bot!';
-      subtitle = `Bạn đạt ${this.playerScore} điểm so với ${this.botScore} điểm của ${this.botProfile.name}.`;
+      title = "Time's Up — Higher Score than Bot!";
+      subtitle = `You scored ${this.playerScore} pts vs ${this.botScore} pts by ${this.botProfile.name}.`;
     }
 
     this.renderGameoverModal({
@@ -527,7 +527,7 @@ export class WordChainGame {
     this.isActive = true;
 
     if (this.els.modeBadge) {
-      this.els.modeBadge.textContent = '⚔️ Solo Trực Tuyến';
+      this.els.modeBadge.textContent = '⚔️ Solo PvP';
       this.els.modeBadge.classList.add('wc-mode-badge--pvp');
     }
     this.els.restartTopBtn.hidden = true;
@@ -563,7 +563,7 @@ export class WordChainGame {
     const me = players[myId] || { score: 0, wordsCount: 0, longestWord: '' };
     const oppId = Object.keys(players).find((id) => id !== myId) || this.opponentId;
     this.opponentId = oppId;
-    const opp = players[oppId] || this.opponentProfile || { name: 'Đối thủ', score: 0 };
+    const opp = players[oppId] || this.opponentProfile || { name: 'Opponent', score: 0 };
 
     if (opp.name) this.els.botName.textContent = opp.name;
     if (opp.icon) this.els.botAvatar.textContent = opp.icon;
@@ -617,7 +617,7 @@ export class WordChainGame {
 
       this.els.playerCard.classList.toggle('wc-fighter--active', isMyTurn);
       this.els.botCard.classList.toggle('wc-fighter--active', !isMyTurn);
-      this.els.turnLabel.textContent = isMyTurn ? 'Lượt của bạn' : `Lượt của ${opp.name}`;
+      this.els.turnLabel.textContent = isMyTurn ? 'Your turn' : `${opp.name}'s turn`;
 
       this.els.input.disabled = !isMyTurn;
       this.els.submitBtn.disabled = !isMyTurn;
@@ -628,11 +628,11 @@ export class WordChainGame {
         this.setFeedback('');
         if (isMyTurn) {
           this.els.input.value = '';
-          this.els.input.placeholder = `Nhập từ bắt đầu bằng "${this.requiredLetter.toUpperCase()}"...`;
+          this.els.input.placeholder = `Type a word starting with "${this.requiredLetter.toUpperCase()}"...`;
           setTimeout(() => this.els.input.focus(), 20);
         } else {
           this.els.input.value = '';
-          this.els.input.placeholder = `Đang chờ ${opp.name} nhập từ...`;
+          this.els.input.placeholder = `Waiting for ${opp.name}...`;
         }
       }
 
@@ -655,20 +655,20 @@ export class WordChainGame {
       }
 
       let emoji = iWon ? '🏆' : '⏱️';
-      let title = iWon ? 'Chiến thắng Solo!' : 'Kết thúc ván Solo';
+      let title = iWon ? 'Solo Victory!' : 'Solo Match Ended';
       let subtitle = '';
 
       if (iWon) {
         if (match.endReason === 'forfeit' || match.endReason === 'disconnect') {
-          subtitle = `${opp.name} đã rời trận đấu! Bạn được cộng +10 điểm thưởng chiến thắng.`;
+          subtitle = `${opp.name} left the match! You earned +10 bonus victory pts.`;
         } else {
-          subtitle = `${opp.name} đã hết ${TURN_DURATION_SEC} giây suy nghĩ! Bạn được cộng +10 điểm thưởng chiến thắng.`;
+          subtitle = `${opp.name} ran out of time (${TURN_DURATION_SEC}s)! You earned +10 bonus victory pts.`;
         }
       } else {
         if (match.endReason === 'forfeit') {
-          subtitle = `Bạn đã rời trận đấu. Chiến thắng thuộc về ${opp.name}.`;
+          subtitle = `You left the match. ${opp.name} wins.`;
         } else {
-          subtitle = `Bạn đã hết ${TURN_DURATION_SEC} giây ở chữ cái "${this.requiredLetter.toUpperCase()}". Chiến thắng thuộc về ${opp.name}!`;
+          subtitle = `You ran out of time (${TURN_DURATION_SEC}s) on letter "${this.requiredLetter.toUpperCase()}". ${opp.name} wins!`;
         }
       }
 
@@ -857,30 +857,30 @@ export class WordChainGame {
   validateWordInput() {
     const raw = this.els.input.value.trim().toLowerCase();
     if (!raw) {
-      this.setFeedback(`Hãy nhập một từ bắt đầu bằng chữ "${this.requiredLetter.toUpperCase()}"!`);
+      this.setFeedback(`Please enter a word starting with "${this.requiredLetter.toUpperCase()}"!`);
       return null;
     }
 
     if (!/^[a-z]{2,24}$/.test(raw)) {
-      this.setFeedback('Chỉ nhập 1 từ tiếng Anh hợp lệ (từ 2 chữ cái trở lên, không dấu cách).');
+      this.setFeedback('Enter 1 valid English word (at least 2 letters, no spaces).');
       return null;
     }
 
     if (raw[0] !== this.requiredLetter) {
       this.setFeedback(
-        `Chữ cái đầu phải là "${this.requiredLetter.toUpperCase()}" (trùng chữ cuối của "${this.currentWord.toUpperCase()}")!`
+        `First letter must be "${this.requiredLetter.toUpperCase()}" (matching the end of "${this.currentWord.toUpperCase()}")!`
       );
       return null;
     }
 
     if (this.usedWords.has(raw)) {
-      this.setFeedback(`Từ "${raw.toUpperCase()}" đã được dùng rồi, hãy chọn từ khác!`);
+      this.setFeedback(`"${raw.toUpperCase()}" was already used. Please choose another word!`);
       return null;
     }
 
     const sameStemWord = this.findSameStemWord(raw);
     if (sameStemWord) {
-      this.setFeedback(`Từ này cùng gốc với '${sameStemWord}', hãy chọn từ khác!`);
+      this.setFeedback(`Same root as '${sameStemWord}' — please choose a different word!`);
       return null;
     }
 
@@ -898,12 +898,12 @@ export class WordChainGame {
 
     if (match) {
       this.setFeedback(
-        `💡 Gợi ý: "${match.meaning}" (${match.word.length} chữ cái, bắt đầu bằng ${match.word[0].toUpperCase()}...)`,
+        `💡 Hint: "${match.meaning}" (${match.word.length} letters, starts with ${match.word[0].toUpperCase()}...)`,
         true
       );
     } else {
       this.setFeedback(
-        `💡 Hãy thử nghĩ một từ tiếng Anh bất kỳ bắt đầu bằng "${this.requiredLetter.toUpperCase()}"!`,
+        `💡 Try any valid English word starting with "${this.requiredLetter.toUpperCase()}"!`,
         true
       );
     }
@@ -954,16 +954,16 @@ export class WordChainGame {
 
     this.els.gameoverStats.innerHTML = `
       <div class="lb-stat">
-        <div class="lb-stat__value">+${score} đ</div>
-        <div class="lb-stat__label">Điểm trận này</div>
+        <div class="lb-stat__value">+${score} pts</div>
+        <div class="lb-stat__label">Match Score</div>
       </div>
       <div class="lb-stat">
         <div class="lb-stat__value">${wordsCount}</div>
-        <div class="lb-stat__label">Từ đã nối</div>
+        <div class="lb-stat__label">Words Chained</div>
       </div>
       <div class="lb-stat">
         <div class="lb-stat__value">${longestWord ? longestWord.toUpperCase() : '—'}</div>
-        <div class="lb-stat__label">Từ dài nhất</div>
+        <div class="lb-stat__label">Longest Word</div>
       </div>
     `;
 
@@ -977,8 +977,8 @@ export class WordChainGame {
 
     this.els.currentWord.innerHTML = `${head}<span class="last-char">${tail}</span>`;
     this.els.currentMeaning.textContent = meaning
-      ? `Nghĩa tiếng Việt: ${meaning}`
-      : 'Từ tiếng Anh hợp lệ';
+      ? `Meaning: ${meaning}`
+      : 'Valid English word';
     this.els.requiredLetter.textContent = tail;
   }
 
@@ -1009,7 +1009,7 @@ export class WordChainGame {
 
       const ptsSpan = document.createElement('span');
       ptsSpan.className = 'wc-msg__pts';
-      ptsSpan.textContent = `+${points} đ`;
+      ptsSpan.textContent = `+${points} pts`;
 
       row.appendChild(left);
       row.appendChild(ptsSpan);
@@ -1020,8 +1020,8 @@ export class WordChainGame {
   }
 
   updateScoreDisplay() {
-    this.els.playerScore.textContent = `${this.playerScore} đ`;
-    this.els.botScore.textContent = `${this.botScore} đ`;
+    this.els.playerScore.textContent = `${this.playerScore} pts`;
+    this.els.botScore.textContent = `${this.botScore} pts`;
   }
 
   setFeedback(message, isInfo = false) {

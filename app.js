@@ -4,12 +4,13 @@ import {
   normalizeOutfit,
   renderChibiPreview,
   computePlayerStatus,
-} from './lobby.js?v=20261223';
-import { LeaderboardStore } from './leaderboard.js?v=20261223';
-import { WordChainGame } from './games/word-chain.js?v=20261223';
-import { WordScrambleGame } from './games/word-scramble.js?v=20261223';
-import { QuestDungeonGame } from './games/quest-dungeon.js?v=20261223';
-import { RealtimeService } from './firebase-client.js?v=20261223';
+} from './lobby.js?v=20261224';
+import { LeaderboardStore } from './leaderboard.js?v=20261224';
+import { WordChainGame } from './games/word-chain.js?v=20261224';
+import { WordScrambleGame } from './games/word-scramble.js?v=20261224';
+import { QuestDungeonGame } from './games/quest-dungeon.js?v=20261224';
+import { RealtimeService } from './firebase-client.js?v=20261224';
+import { t } from './utils/i18n.js?v=20261224';
 
 const PROFILE_STORAGE_KEY = 'vocabhub_profile_v1';
 const SESSION_PROFILE_KEY = 'vocabhub_session_profile_v1';
@@ -30,14 +31,14 @@ const AVATAR_COLORS = [
 const AVATAR_ICONS = ['🦊', '🐼', '🐱', '🐶', '🦉', '🐸', '🚀', '⭐'];
 
 const SAMPLE_NICKNAMES = [
-  'Minh Khoa',
-  'Hà Linh',
-  'Quốc Bảo',
-  'Tuệ Nhi',
-  'Đức Anh',
-  'Ngọc Mai',
-  'Gia Bảo',
-  'Phương Vy',
+  'Alex',
+  'Mia',
+  'Leo',
+  'Chloe',
+  'Noah',
+  'Hana',
+  'Liam',
+  'Maya',
 ];
 
 const FALLBACK_VOCAB = [
@@ -320,7 +321,7 @@ class VocabHubApp {
       btn.className = 'swatch-btn';
       btn.style.backgroundColor = color;
       btn.setAttribute('role', 'radio');
-      btn.setAttribute('aria-label', `Màu ${color}`);
+      btn.setAttribute('aria-label', t('entry.colorLabel', { color }));
       btn.setAttribute('aria-checked', String(this.profile.color === color));
       btn.addEventListener('click', () => {
         this.profile.color = color;
@@ -335,7 +336,7 @@ class VocabHubApp {
       btn.type = 'button';
       btn.className = 'outfit-btn';
       btn.setAttribute('role', 'radio');
-      btn.setAttribute('aria-label', `Trang phục ${item.label}`);
+      btn.setAttribute('aria-label', t('entry.outfitLabel', { label: item.label }));
       btn.setAttribute('aria-checked', String(this.profile.outfit === item.id));
 
       const iconSpan = document.createElement('span');
@@ -379,7 +380,7 @@ class VocabHubApp {
       e.preventDefault();
       const name = this.els.nicknameInput.value.trim();
       if (name.length < 2) {
-        this.els.nicknameError.textContent = 'Vui lòng nhập Nickname từ 2 ký tự trở lên.';
+        this.els.nicknameError.textContent = t('entry.nicknameError');
         this.els.nicknameError.hidden = false;
         this.els.nicknameInput.focus();
         return;
@@ -405,7 +406,7 @@ class VocabHubApp {
       outfit: this.profile.outfit,
       name: this.profile.name,
     });
-    this.els.avatarPreviewName.textContent = this.profile.name || 'Người chơi';
+    this.els.avatarPreviewName.textContent = this.profile.name || t('common.player');
     this.els.avatarPreviewOutfit.textContent = `${outfitMeta.icon} ${outfitMeta.label}`;
 
     const colorBtns = this.els.colorPicker.querySelectorAll('.swatch-btn');
@@ -486,8 +487,8 @@ class VocabHubApp {
     }
     if (this.els.leaderboardPanelTitle) {
       this.els.leaderboardPanelTitle.textContent = isDungeon
-        ? '🏰 BXH Quest Dungeon'
-        : '🏆 Bảng Xếp Hạng Tổng';
+        ? t('lb.titleDungeon')
+        : t('lb.titleOverall');
     }
 
     if (isDungeon) {
@@ -617,15 +618,15 @@ class VocabHubApp {
     if (othersCount === 0) {
       const empty = document.createElement('li');
       empty.className = 'admin-empty';
-      empty.textContent = 'Hiện chưa có người chơi nào khác trong sảnh.';
+      empty.textContent = t('lobby.adminEmpty');
       listEl.appendChild(empty);
       return;
     }
 
     const statusLabels = {
-      online: '🟢 Đang rảnh trong sảnh',
-      waiting: '🟡 Đang chờ đấu',
-      playing: '🔴 Đang trong ván đấu',
+      online: t('lobby.status.online'),
+      waiting: t('lobby.status.waiting'),
+      playing: t('lobby.status.playing'),
     };
 
     for (const player of entries) {
@@ -645,7 +646,8 @@ class VocabHubApp {
 
       const nameEl = document.createElement('span');
       nameEl.className = 'admin-player-row__name';
-      nameEl.textContent = player.id === myId ? `${player.name} (Admin)` : player.name || 'Người chơi';
+      nameEl.textContent =
+        player.id === myId ? `${player.name} (${t('common.admin')})` : player.name || t('common.player');
 
       const statusKey =
         player.status || computePlayerStatus({ zone: player.zone, inMatch: player.inMatch });
@@ -662,7 +664,7 @@ class VocabHubApp {
       if (player.id === myId) {
         const badge = document.createElement('span');
         badge.className = 'lb-badge';
-        badge.textContent = 'Admin';
+        badge.textContent = t('common.admin');
         li.appendChild(badge);
       } else {
         const kickBtn = document.createElement('button');
@@ -684,7 +686,7 @@ class VocabHubApp {
       at: this.rt.getServerNow(),
     });
     await this.rt.removePath(`lobby/players/${target.id}`);
-    this.showToast(`🛡️ Đã mời ${target.name || 'người chơi'} ra khỏi sảnh.`);
+    this.showToast(t('lobby.kickedToast', { name: target.name || t('common.player') }));
   }
 
   async handleKickedFromLobby(kickData) {
@@ -712,7 +714,7 @@ class VocabHubApp {
     await this.rt.leaveLobby();
 
     this.navigateTo('entry');
-    this.showToast(`⚠️ Bạn đã bị quản trị viên (${kickData.by || 'JayF23'}) mời khỏi sảnh.`);
+    this.showToast(t('lobby.kickedNotice', { by: kickData.by || 'JayF23' }));
   }
 
   // ==========================================================================
@@ -799,17 +801,18 @@ class VocabHubApp {
 
     this.els.hudOnlineDot.classList.toggle('online-dot--demo', !isFirebase);
     if (isFirebase) {
-      this.els.hudOnlineText.textContent = `Online · ${count} người`;
+      this.els.hudOnlineText.textContent =
+        count === 1 ? t('lobby.onlineSingle') : t('lobby.onlineCount', { n: count });
     } else {
-      this.els.hudOnlineText.textContent = `Demo cục bộ · ${count} người`;
+      this.els.hudOnlineText.textContent = t('lobby.localDemoCount', { n: count });
     }
   }
 
   syncHud() {
     this.els.hudAvatar.textContent = this.profile.icon;
     this.els.hudAvatar.style.setProperty('--avatar-bg', this.profile.color);
-    this.els.hudNickname.textContent = this.profile.name || 'Người chơi';
-    this.els.hudScore.textContent = `${this.leaderboard.getPlayerScore()} điểm`;
+    this.els.hudNickname.textContent = this.profile.name || t('common.player');
+    this.els.hudScore.textContent = t('common.ptsUnit', { n: this.leaderboard.getPlayerScore() });
     this.els.hudAdminBtn.hidden = !this.isAdmin();
     this.updateOnlineIndicator();
   }
@@ -856,7 +859,7 @@ class VocabHubApp {
       if (!p || p.zone !== zoneId || p.inMatch) continue;
       candidatesMap.set(id, {
         id,
-        name: p.name || 'Người chơi',
+        name: p.name || t('common.player'),
         color: p.color || '#2563EB',
         icon: p.icon || '🧥',
         zoneEnteredAt: Number(p.zoneEnteredAt) || 1,
@@ -870,7 +873,7 @@ class VocabHubApp {
     ) {
       candidatesMap.set(myId, {
         id: myId,
-        name: this.profile.name || 'Người chơi',
+        name: this.profile.name || t('common.player'),
         color: this.profile.color,
         icon: this.profile.icon,
         zoneEnteredAt: this.myZoneEnteredAt || Number(this.lobbyPlayers?.[myId]?.zoneEnteredAt) || 1,
@@ -916,15 +919,17 @@ class VocabHubApp {
     if (MATCHMAKING_ZONES.has(zone.id)) {
       const pairing = this.getEligibleZonePartner(zone.id);
       if (pairing) {
-        this.els.zoneActionDesc.textContent = `${pairing.partner.name} đang đứng cùng bạn tại ${zone.shortTitle}!`;
+        this.els.zoneActionDesc.textContent = t('lobby.zonePartnerDesc', {
+          name: pairing.partner.name,
+          zone: zone.shortTitle,
+        });
         this.els.zoneActionBtn.textContent =
-          zone.id === 'word-scramble' ? '⚔️ Solo Xếp chữ' : '⚔️ Thách đấu Solo';
-        this.els.zoneSecondaryBtn.textContent = 'Chơi với Bot';
+          zone.id === 'word-scramble' ? t('lobby.zoneSoloWsBtn') : t('lobby.zoneSoloWcBtn');
+        this.els.zoneSecondaryBtn.textContent = t('lobby.playVsBot');
         this.els.zoneSecondaryBtn.hidden = false;
       } else {
-        this.els.zoneActionDesc.textContent =
-          'Đang có 1 mình bạn trong vòng sáng · Chờ bạn vào cùng hoặc tự test với Bot';
-        this.els.zoneActionBtn.textContent = 'Chơi với Bot';
+        this.els.zoneActionDesc.textContent = t('lobby.zoneAloneDesc');
+        this.els.zoneActionBtn.textContent = t('lobby.playVsBot');
       }
     } else {
       this.els.zoneActionDesc.textContent = zone.desc;
@@ -956,7 +961,7 @@ class VocabHubApp {
     } else if (zone.id === 'leaderboard') {
       this.navigateTo('leaderboard');
     } else {
-      this.showToast(`🚧 ${zone.shortTitle} đang được phát triển và sẽ sớm ra mắt!`);
+      this.showToast(t('lobby.zoneSoonToast', { title: zone.shortTitle }));
     }
   }
 
@@ -1004,7 +1009,7 @@ class VocabHubApp {
           this.activeChallengeData?.status === 'pending' && !this.els.soloModal.hidden;
         this.closeChallengeSubscription();
         if (wasPending) {
-          this.showToast(`Người chơi kia đã rời khỏi vòng sáng ${this.activeZone.shortTitle}.`);
+          this.showToast(t('solo.partnerLeftToast', { zone: this.activeZone.shortTitle }));
         }
       }
       return;
@@ -1116,7 +1121,7 @@ class VocabHubApp {
     if (ch.status === 'pending') {
       await this.rt.updatePath(`lobby/challenges/${zoneId}/${this.activeChallengePairId}`, {
         status: 'cancelled',
-        cancelledBy: this.profile.name || 'Người chơi',
+        cancelledBy: this.profile.name || t('common.player'),
       });
     }
   }
@@ -1139,7 +1144,7 @@ class VocabHubApp {
       this.dismissedChallengeVisitKeys.add(dismissToken);
       this.els.soloModal.hidden = true;
       if (wasOpen && challenge.cancelledBy && challenge.cancelledBy !== this.profile.name) {
-        this.showToast(`${challenge.cancelledBy} đã hủy lời mời thách đấu Solo.`);
+        this.showToast(t('solo.cancelledToast', { name: challenge.cancelledBy }));
       }
       return;
     }
@@ -1182,21 +1187,21 @@ class VocabHubApp {
 
     this.els.soloTitle.textContent =
       zoneId === 'word-scramble'
-        ? `Solo Xếp chữ: ${p1.name} vs ${p2.name}`
-        : `Thách đấu Solo: ${p1.name} vs ${p2.name}`;
+        ? t('solo.wsTitle', { p1: p1.name, p2: p2.name })
+        : t('solo.wcTitle', { p1: p1.name, p2: p2.name });
 
     this.els.soloAvatarA.textContent = p1.icon || '🧥';
     this.els.soloAvatarA.style.setProperty('--avatar-bg', p1.color || '#2F855A');
-    this.els.soloNameA.textContent = p1.id === myId ? `${p1.name} (Bạn)` : p1.name;
+    this.els.soloNameA.textContent = p1.id === myId ? `${p1.name} (${t('common.you')})` : p1.name;
     const p1Ready = accepted[p1.id] === true;
-    this.els.soloReadyA.textContent = p1Ready ? '✓ Đã Đồng ý' : 'Đang chờ...';
+    this.els.soloReadyA.textContent = p1Ready ? t('solo.ready') : t('solo.waiting');
     this.els.soloReadyA.classList.toggle('solo-fighter__status--ready', p1Ready);
 
     this.els.soloAvatarB.textContent = p2.icon || '🧥';
     this.els.soloAvatarB.style.setProperty('--avatar-bg', p2.color || '#2563EB');
-    this.els.soloNameB.textContent = p2.id === myId ? `${p2.name} (Bạn)` : p2.name;
+    this.els.soloNameB.textContent = p2.id === myId ? `${p2.name} (${t('common.you')})` : p2.name;
     const p2Ready = accepted[p2.id] === true;
-    this.els.soloReadyB.textContent = p2Ready ? '✓ Đã Đồng ý' : 'Đang chờ...';
+    this.els.soloReadyB.textContent = p2Ready ? t('solo.ready') : t('solo.waiting');
     this.els.soloReadyB.classList.toggle('solo-fighter__status--ready', p2Ready);
 
     const iAccepted = accepted[myId] === true;
@@ -1204,18 +1209,16 @@ class VocabHubApp {
     const partnerAccepted = accepted[partnerObj.id] === true;
 
     this.els.soloAcceptBtn.disabled = iAccepted;
-    this.els.soloAcceptBtn.textContent = iAccepted ? 'Đã Đồng ý ✓' : 'Đồng ý';
+    this.els.soloAcceptBtn.textContent = iAccepted ? t('common.accepted') : t('common.accept');
 
     if (iAccepted && !partnerAccepted) {
-      this.els.soloStatus.textContent = `Bạn đã sẵn sàng! Đang chờ ${partnerObj.name} bấm Đồng ý...`;
+      this.els.soloStatus.textContent = t('solo.waitingPartner', { name: partnerObj.name });
     } else if (!iAccepted && partnerAccepted) {
-      this.els.soloStatus.textContent = `${partnerObj.name} đã Đồng ý! Bấm Đồng ý để vào ván đấu ngay.`;
+      this.els.soloStatus.textContent = t('solo.partnerReady', { name: partnerObj.name });
     } else if (zoneId === 'word-scramble') {
-      this.els.soloStatus.textContent =
-        'Cả 2 cùng bấm Đồng ý để đua Xếp chữ 5 câu (15 giây/câu, xếp càng nhanh điểm càng cao!).';
+      this.els.soloStatus.textContent = t('solo.wsPrompt');
     } else {
-      this.els.soloStatus.textContent =
-        'Cả 2 cùng bấm Đồng ý để bắt đầu ván Nối từ thời gian thực (25 giây/lượt).';
+      this.els.soloStatus.textContent = t('solo.wcPrompt');
     }
 
     this.els.soloModal.hidden = false;
@@ -1251,7 +1254,11 @@ class VocabHubApp {
         history: [
           {
             type: 'system',
-            text: `Từ mở đầu: ${starter.word.toUpperCase()} (${starter.meaning}) — ${p1.name} đi lượt đầu!`,
+            text: t('wc.starterSystem', {
+              word: starter.word.toUpperCase(),
+              meaning: starter.meaning,
+              name: p1.name,
+            }),
             ts: now,
           },
         ],

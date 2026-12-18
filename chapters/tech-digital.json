@@ -1,19 +1,19 @@
 {
   "id": "tech-digital",
-  "title": "Chương 7: Công nghệ & Thời đại số",
+  "title": "Chapter 7: Tech & Digital Age",
   "boss": {
-    "name": "AI Lỗi Hệ Thống",
+    "name": "Rogue System AI",
     "icon": "🤖",
     "hp": 600,
     "atk": 22,
-    "taunt": "Giải mã các thuật ngữ công nghệ để vá lỗ hổng hệ thống!"
+    "taunt": "Decode the tech terminology to patch the core breach!"
   },
   "stages": [
     {
       "stage": 1,
-      "title": "Màn 1: Phần mềm & Giao diện",
+      "title": "Stage 1: Software & UI",
       "monster": {
-        "name": "Bug Nhảy Múa",
+        "name": "Glitch Bug",
         "icon": "🐛",
         "hp": 195,
         "atk": 12
@@ -141,9 +141,9 @@
     },
     {
       "stage": 2,
-      "title": "Màn 2: Đám mây & Dữ liệu",
+      "title": "Stage 2: Cloud & Data",
       "monster": {
-        "name": "Đám Mây Quá Tải",
+        "name": "Overload Cloud",
         "icon": "☁️",
         "hp": 210,
         "atk": 13
@@ -270,9 +270,9 @@
     },
     {
       "stage": 3,
-      "title": "Màn 3: Bảo mật & Quyền riêng tư",
+      "title": "Stage 3: Security & Privacy",
       "monster": {
-        "name": "Hacker Bóng Đêm",
+        "name": "Shadow Hacker",
         "icon": "🥷",
         "hp": 225,
         "atk": 14
@@ -400,9 +400,9 @@
     },
     {
       "stage": 4,
-      "title": "Màn 4: AI & Tự động hóa",
+      "title": "Stage 4: AI & Automation",
       "monster": {
-        "name": "Lõi Thuật Toán",
+        "name": "Algorithm Core",
         "icon": "🧠",
         "hp": 240,
         "atk": 15
@@ -532,9 +532,9 @@
     },
     {
       "stage": 5,
-      "title": "Màn 5: Triển khai & Vận hành",
+      "title": "Stage 5: Deployment & Ops",
       "monster": {
-        "name": "Máy Chủ Quá Nhiệt",
+        "name": "Overheated Server",
         "icon": "🔥",
         "hp": 255,
         "atk": 16

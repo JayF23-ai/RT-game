@@ -1,19 +1,19 @@
 {
   "id": "business-negotiation",
-  "title": "Chương 6: Đàm phán & Kinh doanh",
+  "title": "Chapter 6: Business & Negotiation",
   "boss": {
-    "name": "Trùm Thương Lượng",
+    "name": "Deal Broker Mogul",
     "icon": "🎩",
     "hp": 580,
     "atk": 21,
-    "taunt": "Chứng minh bản lĩnh thương thuyết bằng tiếng Anh để chốt hợp đồng!"
+    "taunt": "Prove your negotiation vocabulary to seal the contract!"
   },
   "stages": [
     {
       "stage": 1,
-      "title": "Màn 1: Đề xuất & Báo giá",
+      "title": "Stage 1: Proposals & Quotes",
       "monster": {
-        "name": "Golem Báo Giá",
+        "name": "Invoice Golem",
         "icon": "🧾",
         "hp": 195,
         "atk": 12
@@ -141,9 +141,9 @@
     },
     {
       "stage": 2,
-      "title": "Màn 2: Thương lượng & Nhượng bộ",
+      "title": "Stage 2: Bargaining & Leverage",
       "monster": {
-        "name": "Kỵ Sĩ Mặc Cả",
+        "name": "Bargain Knight",
         "icon": "⚖️",
         "hp": 210,
         "atk": 13
@@ -272,9 +272,9 @@
     },
     {
       "stage": 3,
-      "title": "Màn 3: Hợp đồng & Điều khoản",
+      "title": "Stage 3: Contracts & Clauses",
       "monster": {
-        "name": "Rồng Điều Khoản",
+        "name": "Contract Wyrm",
         "icon": "📜",
         "hp": 225,
         "atk": 14
@@ -405,9 +405,9 @@
     },
     {
       "stage": 4,
-      "title": "Màn 4: Doanh thu & Lợi nhuận",
+      "title": "Stage 4: Revenue & Margins",
       "monster": {
-        "name": "Quái Vật Lợi Nhuận",
+        "name": "Profit Beast",
         "icon": "💹",
         "hp": 240,
         "atk": 15
@@ -532,9 +532,9 @@
     },
     {
       "stage": 5,
-      "title": "Màn 5: Chốt Deal & Quan hệ đối tác",
+      "title": "Stage 5: Closing & Partnerships",
       "monster": {
-        "name": "Thủ Lĩnh Liên Minh",
+        "name": "Alliance Lion",
         "icon": "🦁",
         "hp": 255,
         "atk": 16

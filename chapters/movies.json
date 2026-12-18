@@ -1,19 +1,19 @@
 {
   "id": "movies",
-  "title": "Chương 3: Phim ảnh & Giải trí",
+  "title": "Chapter 3: Movies & Entertainment",
   "boss": {
-    "name": "Đạo Diễn Bóng Tối",
+    "name": "Box Office Director",
     "icon": "🎭",
     "hp": 520,
     "atk": 20,
-    "taunt": "Ánh đèn đã bật! Diễn đúng lời thoại tiếng Anh nào!"
+    "taunt": "Lights, camera, action! Nail the cinema vocabulary to win!"
   },
   "stages": [
     {
       "stage": 1,
-      "title": "Màn 1: Rạp chiếu phim",
+      "title": "Stage 1: Movie Genres",
       "monster": {
-        "name": "Quái Bỏng Ngô",
+        "name": "Popcorn Slime",
         "icon": "🍿",
         "hp": 190,
         "atk": 11
@@ -134,9 +134,9 @@
     },
     {
       "stage": 2,
-      "title": "Màn 2: Thể loại phim",
+      "title": "Stage 2: Cast & Crew",
       "monster": {
-        "name": "Hồn Ma Kinh Dị",
+        "name": "Spotlight Ghost",
         "icon": "🎃",
         "hp": 205,
         "atk": 12
@@ -261,9 +261,9 @@
     },
     {
       "stage": 3,
-      "title": "Màn 3: Cốt truyện & Nhân vật",
+      "title": "Stage 3: Story & Plot Twists",
       "monster": {
-        "name": "Phản Diện Kịch Bản",
+        "name": "Spoiler Goblin",
         "icon": "🦹",
         "hp": 220,
         "atk": 13
@@ -388,9 +388,9 @@
     },
     {
       "stage": 4,
-      "title": "Màn 4: Âm nhạc & Cảm nhận",
+      "title": "Stage 4: Sound & Subtitles",
       "monster": {
-        "name": "Loa Khổng Lồ",
+        "name": "Projector Drake",
         "icon": "🔊",
         "hp": 235,
         "atk": 14
@@ -517,9 +517,9 @@
     },
     {
       "stage": 5,
-      "title": "Màn 5: Câu cảm thán phim ảnh",
+      "title": "Stage 5: Reviews & Awards",
       "monster": {
-        "name": "Nhà Phê Bình Khó Tính",
+        "name": "Harsh Critic",
         "icon": "🧐",
         "hp": 250,
         "atk": 15

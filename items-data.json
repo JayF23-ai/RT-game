@@ -1,7 +1,7 @@
 [
   {
     "id": "wp_pencil_blade",
-    "name": "Bút Chì Gỗ",
+    "name": "Wooden Pencil",
     "slot": "weapon",
     "rarity": "common",
     "visual": "pencil",
@@ -9,11 +9,11 @@
     "hp": 0,
     "crit": 0,
     "hintDiscount": 0,
-    "desc": "Vũ khí tập sự gọn nhẹ cho người mới vào hầm ngục từ vựng."
+    "desc": "A light starter weapon for new vocabulary dungeon explorers."
   },
   {
     "id": "wp_fountain_sword",
-    "name": "Kiếm Bút Máy",
+    "name": "Fountain Pen Blade",
     "slot": "weapon",
     "rarity": "rare",
     "visual": "fountain_sword",
@@ -21,11 +21,11 @@
     "hp": 0,
     "crit": 3,
     "hintDiscount": 0,
-    "desc": "Ngòi mực xanh sắc bén giúp tung đòn đánh mạnh hơn."
+    "desc": "A sharp blue-ink nib that strikes much harder."
   },
   {
     "id": "wp_grammar_halberd",
-    "name": "Trường Kiếm Ngữ Pháp",
+    "name": "Grammar Halberd",
     "slot": "weapon",
     "rarity": "epic",
     "visual": "grammar_sword",
@@ -33,11 +33,11 @@
     "hp": 10,
     "crit": 5,
     "hintDiscount": 0,
-    "desc": "Thanh kiếm tím rèn từ 12 thì tiếng Anh chuẩn xác."
+    "desc": "An epic violet blade forged from all 12 English tenses."
   },
   {
     "id": "wp_lexicon_excalibur",
-    "name": "Thánh Kiếm Từ Điển",
+    "name": "Lexicon Excalibur",
     "slot": "weapon",
     "rarity": "legendary",
     "visual": "golden_sword",
@@ -45,11 +45,11 @@
     "hp": 15,
     "crit": 10,
     "hintDiscount": 0,
-    "desc": "Vũ khí huyền thoại ánh vàng phát sáng khi ra đòn chí mạng."
+    "desc": "A legendary golden blade that shines brightly on critical hits."
   },
   {
     "id": "sh_notebook_cover",
-    "name": "Bìa Vở Cứng",
+    "name": "Hardcover Notebook",
     "slot": "shield",
     "rarity": "common",
     "visual": "notebook_shield",
@@ -57,11 +57,11 @@
     "hp": 25,
     "crit": 0,
     "hintDiscount": 0,
-    "desc": "Tấm chắn đơn giản giúp chịu thêm sát thương từ quái."
+    "desc": "A sturdy notebook cover that absorbs extra monster damage."
   },
   {
     "id": "sh_dictionary_shield",
-    "name": "Khiên Từ Điển",
+    "name": "Dictionary Shield",
     "slot": "shield",
     "rarity": "rare",
     "visual": "dict_shield",
@@ -69,11 +69,11 @@
     "hp": 50,
     "crit": 0,
     "hintDiscount": 0,
-    "desc": "Cuốn từ điển dày 1000 trang đỡ đòn cực kỳ vững chắc."
+    "desc": "A thick 1,000-page dictionary built to block heavy attacks."
   },
   {
     "id": "sh_scholar_aegis",
-    "name": "Giáp Học Thuật",
+    "name": "Scholar Aegis",
     "slot": "shield",
     "rarity": "epic",
     "visual": "epic_shield",
@@ -81,11 +81,11 @@
     "hp": 85,
     "crit": 3,
     "hintDiscount": 0,
-    "desc": "Chiếc khiên sử thi khắc phù hiệu ngôn ngữ tăng sinh lực."
+    "desc": "An epic shield etched with linguistic runes to boost max HP."
   },
   {
     "id": "sh_encyclopedia_wall",
-    "name": "Khiên Bách Khoa Hoàng Kim",
+    "name": "Golden Encyclopedia Wall",
     "slot": "shield",
     "rarity": "legendary",
     "visual": "golden_shield",
@@ -93,11 +93,11 @@
     "hp": 135,
     "crit": 5,
     "hintDiscount": 0,
-    "desc": "Bảo vật phòng thủ tối thượng giúp tăng mạnh HP tối đa."
+    "desc": "The ultimate defensive relic granting massive max HP."
   },
   {
     "id": "ch_lucky_eraser",
-    "name": "Tẩy May Mắn",
+    "name": "Lucky Eraser",
     "slot": "charm",
     "rarity": "common",
     "visual": "eraser_charm",
@@ -105,11 +105,11 @@
     "hp": 5,
     "crit": 5,
     "hintDiscount": 2,
-    "desc": "Giúp tăng nhẹ tỉ lệ chí mạng và giảm 2 điểm phí Gợi ý."
+    "desc": "Slightly boosts CRIT rate and reduces Hint cost by 2 pts."
   },
   {
     "id": "ch_vocab_compass",
-    "name": "La Bàn Từ Vựng",
+    "name": "Vocab Compass",
     "slot": "charm",
     "rarity": "rare",
     "visual": "compass",
@@ -117,11 +117,11 @@
     "hp": 10,
     "crit": 12,
     "hintDiscount": 4,
-    "desc": "Chiếc la bàn chỉ hướng nghĩa đúng và tăng CRIT %."
+    "desc": "Points toward the right meaning and boosts CRIT rate."
   },
   {
     "id": "ch_scholar_lens",
-    "name": "Kính Lúp Giải Nghĩa",
+    "name": "Scholar Magnifier",
     "slot": "charm",
     "rarity": "epic",
     "visual": "lens_charm",
@@ -129,11 +129,11 @@
     "hp": 15,
     "crit": 18,
     "hintDiscount": 6,
-    "desc": "Phát hiện điểm yếu của quái vật và giảm mạnh phí Gợi ý."
+    "desc": "Reveals monster weaknesses and greatly cuts Hint cost."
   },
   {
     "id": "ch_crown_bookmark",
-    "name": "Dấu Trang Vương Miện",
+    "name": "Crown Bookmark",
     "slot": "charm",
     "rarity": "legendary",
     "visual": "crown_bookmark",
@@ -141,6 +141,6 @@
     "hp": 25,
     "crit": 28,
     "hintDiscount": 10,
-    "desc": "Phụ kiện huyền thoại tăng mạnh CRIT % và miễn giảm tối đa phí Gợi ý."
+    "desc": "A legendary charm granting high CRIT % and maximum Hint savings."
   }
 ]

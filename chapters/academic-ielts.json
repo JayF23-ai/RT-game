@@ -1,19 +1,19 @@
 {
   "id": "academic-ielts",
-  "title": "Chương 8: Học thuật & IELTS Nâng cao",
+  "title": "Chapter 8: Academic & IELTS Pro",
   "boss": {
-    "name": "Giám Khảo Band 9.0",
+    "name": "Band 9.0 Examiner",
     "icon": "🦉",
     "hp": 620,
     "atk": 23,
-    "taunt": "Chỉ những vốn từ học thuật sắc bén nhất mới vượt qua được phòng thi này!"
+    "taunt": "Only the sharpest academic vocabulary survives this exam!"
   },
   "stages": [
     {
       "stage": 1,
-      "title": "Màn 1: Phân tích & Lập luận",
+      "title": "Stage 1: Analysis & Arguments",
       "monster": {
-        "name": "Cú Luận Điểm",
+        "name": "Logic Owl",
         "icon": "📚",
         "hp": 200,
         "atk": 13
@@ -147,9 +147,9 @@
     },
     {
       "stage": 2,
-      "title": "Màn 2: Xã hội & Đô thị hóa",
+      "title": "Stage 2: Society & Urbanization",
       "monster": {
-        "name": "Khổng Lồ Đô Thị",
+        "name": "Metro Colossus",
         "icon": "🏙️",
         "hp": 215,
         "atk": 14
@@ -277,9 +277,9 @@
     },
     {
       "stage": 3,
-      "title": "Màn 3: Khoa học & Môi trường",
+      "title": "Stage 3: Science & Ecology",
       "monster": {
-        "name": "Bão Sinh Thái",
+        "name": "Eco Tempest",
         "icon": "🌪️",
         "hp": 230,
         "atk": 15
@@ -407,9 +407,9 @@
     },
     {
       "stage": 4,
-      "title": "Màn 4: Kinh tế & Chính sách",
+      "title": "Stage 4: Economics & Policy",
       "monster": {
-        "name": "Ma Trận Chính Sách",
+        "name": "Policy Matrix",
         "icon": "🏛️",
         "hp": 245,
         "atk": 16
@@ -540,9 +540,9 @@
     },
     {
       "stage": 5,
-      "title": "Màn 5: Động từ & Tính từ Band 8",
+      "title": "Stage 5: Band 8 Verbs & Adjectives",
       "monster": {
-        "name": "Phượng Hoàng Học Thuật",
+        "name": "Scholar Phoenix",
         "icon": "🦅",
         "hp": 260,
         "atk": 17

@@ -2,12 +2,13 @@
 // Lazy-loads 5 chapters from chapters/chapters-index.json, persists detailed progress in localStorage
 // per Nickname, and syncs milestone summaries to Firebase RTDB `dungeonLeaderboard/{playerKey}`.
 
-import { nicknameToKey } from '../firebase-client.js?v=20261223';
+import { nicknameToKey } from '../firebase-client.js?v=20261224';
+import { t } from '../utils/i18n.js?v=20261224';
 import {
   RARITY_META,
   drawEquippedCharacter,
   renderEquippedPreview,
-} from '../utils/character-renderer.js?v=20261223';
+} from '../utils/character-renderer.js?v=20261224';
 
 const BASE_HP = 100;
 const BASE_ATK = 22;
@@ -17,9 +18,9 @@ const DUNGEON_LB_CACHE_KEY = 'vocabhub_dungeon_lb_cache_v1';
 const SFX_MUTE_KEY = 'vocabhub_qd_muted_v1';
 
 const SLOT_LABELS = {
-  weapon: '⚔️ Vũ khí',
-  shield: '🛡️ Khiên / Giáp',
-  charm: '✨ Phụ kiện',
+  weapon: '⚔️ Weapon',
+  shield: '🛡️ Shield / Armor',
+  charm: '✨ Accessory',
 };
 
 // Lightweight zero-asset Web Audio synthesizer for combat & 3-step Gacha chest
@@ -164,7 +165,7 @@ export class QuestDungeonGame {
     this.onEquipmentChange = onEquipmentChange;
     this.onExit = onExit;
 
-    this.playerProfile = { name: 'Người chơi', color: '#2F855A', outfit: 'hoodie', icon: '🧥' };
+    this.playerProfile = { name: 'Player', color: '#2F855A', outfit: 'hoodie', icon: '🧥' };
     this.itemsCatalog = [];
     this.itemsMap = new Map();
     this.chaptersIndex = [];
@@ -212,7 +213,7 @@ export class QuestDungeonGame {
     this.heroMaxHp = BASE_HP;
     this.enemyHp = 180;
     this.enemyMaxHp = 180;
-    this.enemyMeta = { name: 'Quái vật', icon: '👾', atk: 12 };
+    this.enemyMeta = { name: 'Monster', icon: '👾', atk: 12 };
 
     // Battle Canvas VFX state
     this.heroAnim = 'idle';
@@ -307,7 +308,7 @@ export class QuestDungeonGame {
 
   async loadItemsData() {
     try {
-      const res = await fetch('./items-data.json?v=20261221');
+      const res = await fetch('./items-data.json?v=20261224');
       if (!res.ok) throw new Error('HTTP error');
       const data = await res.json();
       if (Array.isArray(data)) {
@@ -318,20 +319,20 @@ export class QuestDungeonGame {
         }
       }
     } catch (err) {
-      console.warn('[QuestDungeon] Không tải được items-data.json:', err);
+      console.warn('[QuestDungeon] Failed to load items-data.json:', err);
     }
   }
 
   async loadChaptersIndex() {
     try {
-      const res = await fetch('./chapters/chapters-index.json?v=20261221');
+      const res = await fetch('./chapters/chapters-index.json?v=20261224');
       if (!res.ok) throw new Error('HTTP error');
       const data = await res.json();
       if (Array.isArray(data)) {
         this.chaptersIndex = data;
       }
     } catch (err) {
-      console.warn('[QuestDungeon] Không tải được chapters-index.json:', err);
+      console.warn('[QuestDungeon] Failed to load chapters-index.json:', err);
     }
   }
 
@@ -339,8 +340,8 @@ export class QuestDungeonGame {
     if (this.chapterCache.has(chapterMeta.id)) {
       return this.chapterCache.get(chapterMeta.id);
     }
-    const res = await fetch(`./${chapterMeta.file}?v=20261221`);
-    if (!res.ok) throw new Error(`Không tải được ${chapterMeta.file}`);
+    const res = await fetch(`./${chapterMeta.file}?v=20261224`);
+    if (!res.ok) throw new Error(`Failed to load ${chapterMeta.file}`);
     const data = await res.json();
     this.chapterCache.set(chapterMeta.id, data);
     return data;
@@ -633,7 +634,7 @@ export class QuestDungeonGame {
     try {
       await this.rt.setPath(`dungeonLeaderboard/${entry.key}`, entry);
     } catch (err) {
-      console.warn('[QuestDungeon] Lỗi đồng bộ dungeonLeaderboard (đã giữ bản cục bộ):', err);
+      console.warn('[QuestDungeon] Failed to sync dungeonLeaderboard (kept local copy):', err);
     }
     this.notifyLeaderboardUI();
   }
@@ -695,15 +696,15 @@ export class QuestDungeonGame {
       summaryEl.innerHTML = `
         <div class="lb-stat">
           <div class="lb-stat__value">${myIdx >= 0 ? `#${myIdx + 1}` : '—'}</div>
-          <div class="lb-stat__label">Hạng Dungeon</div>
+          <div class="lb-stat__label">${t('qd.lbRank')}</div>
         </div>
         <div class="lb-stat">
           <div class="lb-stat__value">${myEntry ? myEntry.stagesCleared : localCounts.stagesCleared}/${localCounts.totalStages}${isMeMax ? ' 👑' : ''}</div>
-          <div class="lb-stat__label">${isMeMax ? 'MAX · Hoàn thành' : 'Màn đã vượt'}</div>
+          <div class="lb-stat__label">${isMeMax ? t('qd.lbMaxLabel') : t('qd.lbStages')}</div>
         </div>
         <div class="lb-stat">
           <div class="lb-stat__value">⚡ ${myEntry ? myEntry.powerScore : localStats.powerScore}</div>
-          <div class="lb-stat__label">Lực chiến</div>
+          <div class="lb-stat__label">${t('qd.lbPower')}</div>
         </div>
       `;
     }
@@ -714,7 +715,7 @@ export class QuestDungeonGame {
     if (sorted.length === 0) {
       const empty = document.createElement('li');
       empty.className = 'lb-row';
-      empty.textContent = 'Chưa có thám hiểm giả nào ghi danh. Hãy vượt ải đầu tiên trong Quest Dungeon!';
+      empty.textContent = t('qd.lbEmpty');
       listEl.appendChild(empty);
       return;
     }
@@ -737,14 +738,14 @@ export class QuestDungeonGame {
         <div class="lb-info">
           <div class="lb-name">
             ${this.escapeHtml(member.nickname || member.name)}
-            ${isMe ? '<span class="lb-badge">Bạn</span>' : ''}
-            ${isMax ? '<span class="qd-max-badge">👑 MAX · Hoàn thành</span>' : ''}
+            ${isMe ? `<span class="lb-badge">${t('common.you')}</span>` : ''}
+            ${isMax ? `<span class="qd-max-badge">${t('qd.maxBadge')}</span>` : ''}
           </div>
           <div class="lb-sub">
-            🏰 ${member.chaptersCleared}/${localCounts.totalChapters} chương · ${member.stagesCleared}/${localCounts.totalStages} màn · ⚡ ${member.powerScore} (${gearCount}/3 đồ)
+            ${t('qd.lbRowSub', { ch: member.chaptersCleared, totalCh: localCounts.totalChapters, st: member.stagesCleared, totalSt: localCounts.totalStages, power: member.powerScore, gear: gearCount })}
           </div>
         </div>
-        <div class="lb-points">${member.dungeonScore} đ</div>
+        <div class="lb-points">${member.dungeonScore} pts</div>
       `;
       listEl.appendChild(li);
     });
@@ -849,7 +850,7 @@ export class QuestDungeonGame {
     if (!this.els.soundBtn) return;
     this.els.soundBtn.textContent = this.sfx.muted ? '🔇' : '🔊';
     this.els.soundBtn.setAttribute('aria-pressed', String(!this.sfx.muted));
-    this.els.soundBtn.title = this.sfx.muted ? 'Đang tắt âm thanh (Bấm để bật)' : 'Đang bật âm thanh (Bấm để tắt)';
+    this.els.soundBtn.title = this.sfx.muted ? t('qd.soundOffTitle') : t('qd.soundOnTitle');
   }
 
   clearChestTimers() {
@@ -898,9 +899,9 @@ export class QuestDungeonGame {
       <span class="qd-stat-pill">⚔️ ATK ${stats.atk}</span>
       <span class="qd-stat-pill">❤️ HP ${stats.maxHp}</span>
       <span class="qd-stat-pill">💥 CRIT ${stats.crit}%</span>
-      <span class="qd-stat-pill">⚡ Lực chiến ${stats.powerScore}</span>
-      <span class="qd-stat-pill">🏰 ${counts.chaptersCleared}/${counts.totalChapters} Chương</span>
-      ${counts.completedAll ? '<span class="qd-stat-pill qd-stat-pill--max">👑 MAX · Hoàn thành 100%</span>' : ''}
+      <span class="qd-stat-pill">⚡ Power ${stats.powerScore}</span>
+      ${`<span class="qd-stat-pill">${t('qd.chaptersCount', { cleared: counts.chaptersCleared, total: counts.totalChapters })}</span>`}
+      ${counts.completedAll ? `<span class="qd-stat-pill qd-stat-pill--max">${t('qd.maxBadgeFull')}</span>` : ''}
     `;
   }
 
@@ -935,14 +936,14 @@ export class QuestDungeonGame {
   async openChapter(chapterMeta) {
     this.selectedChapterMeta = chapterMeta;
     this.els.stagesChapterTitle.textContent = `${chapterMeta.icon} ${chapterMeta.title}`;
-    this.els.stagesList.innerHTML = '<div class="qd-loading">Đang tải dữ liệu chương...</div>';
+    this.els.stagesList.innerHTML = `<div class="qd-loading">${t('qd.loadingChapter')}</div>`;
     this.showSubView('stages');
 
     try {
       this.selectedChapterData = await this.loadChapterData(chapterMeta);
       this.renderStagesList();
     } catch (err) {
-      this.els.stagesList.innerHTML = `<div class="qd-loading">Không tải được chương: ${this.escapeHtml(err.message)}</div>`;
+      this.els.stagesList.innerHTML = `<div class="qd-loading">${t('qd.loadChapterErr', { msg: this.escapeHtml(err.message) })}</div>`;
     }
   }
 
@@ -969,13 +970,13 @@ export class QuestDungeonGame {
           <span class="qd-stage-icon">${st.monster.icon}</span>
           <div>
             <div class="qd-stage-title">${this.escapeHtml(st.title)}</div>
-            <div class="qd-stage-sub">${this.escapeHtml(st.monster.name)} · ${st.questions.length} từ · ❤️ ${st.monster.hp} HP · Rương Bạc 🥈</div>
+            <div class="qd-stage-sub">${t('qd.stageSub', { monster: this.escapeHtml(st.monster.name), words: st.questions.length, hp: st.monster.hp })}</div>
           </div>
         </div>
         <button type="button" class="btn ${isCleared ? 'btn--surface' : 'btn--primary'} btn--sm" ${
         !isUnlocked ? 'disabled' : ''
       }>
-          ${!isUnlocked ? '🔒 Khóa' : isCleared ? 'Chơi lại' : 'Chiến đấu'}
+          ${!isUnlocked ? t('qd.locked') : isCleared ? t('qd.replay') : t('qd.fight')}
         </button>
       `;
       if (isUnlocked) {
@@ -996,13 +997,13 @@ export class QuestDungeonGame {
         <span class="qd-stage-icon">${ch.boss.icon}</span>
         <div>
           <div class="qd-stage-title">👑 BOSS: ${this.escapeHtml(ch.boss.name)}</div>
-          <div class="qd-stage-sub">3 Pha · 14 câu tổng hợp (ưu tiên câu sai/gợi ý) · ❤️ ${ch.boss.hp} HP · Rương Vàng 🏆</div>
+          <div class="qd-stage-sub">${t('qd.bossSub', { hp: ch.boss.hp })}</div>
         </div>
       </div>
       <button type="button" class="btn ${bossCleared ? 'btn--surface' : 'btn--primary'} btn--sm" ${
       !allNormalsCleared ? 'disabled' : ''
     }>
-        ${!allNormalsCleared ? '🔒 Vượt 5 màn' : bossCleared ? 'Đấu lại Boss' : '⚔️ Hạ Boss'}
+        ${!allNormalsCleared ? t('qd.clear5ToUnlock') : bossCleared ? t('qd.rematchBoss') : t('qd.fightBoss')}
       </button>
     `;
     if (allNormalsCleared) {
@@ -1120,25 +1121,25 @@ export class QuestDungeonGame {
     const stats = this.getTotalStats();
     this.els.battleCombo.hidden = this.combo < 2;
     this.els.battleCombo.textContent = `🔥 x${this.combo}`;
-    this.els.battleScore.textContent = `${this.stageScore} đ`;
+    this.els.battleScore.textContent = `${this.stageScore} pts`;
 
     if (this.els.learnedBadge) {
-      this.els.learnedBadge.textContent = `Đã học: ${this.learnedQuestionIds.size}/${this.requiredLearnCount} từ`;
+      this.els.learnedBadge.textContent = t('qd.learned', { done: this.learnedQuestionIds.size, total: this.requiredLearnCount });
     }
     if (this.els.bossPhaseBadge) {
       if (this.isBossStage) {
         this.els.bossPhaseBadge.hidden = false;
-        const phaseLabels = { 1: 'Pha 1/3', 2: '🔥 Pha 2/3', 3: '⚡ Pha 3/3' };
-        this.els.bossPhaseBadge.textContent = phaseLabels[this.bossPhase] || 'Pha 1/3';
+        const phaseLabels = { 1: t('qd.phase1'), 2: t('qd.phase2'), 3: t('qd.phase3') };
+        this.els.bossPhaseBadge.textContent = phaseLabels[this.bossPhase] || t('qd.phase1');
         this.els.bossPhaseBadge.dataset.phase = String(this.bossPhase);
       } else {
         this.els.bossPhaseBadge.hidden = true;
       }
     }
 
-    this.els.hintBtn.textContent = `💡 Gợi ý (-${stats.hintCost}đ · ${this.hintsLeft})`;
+    this.els.hintBtn.textContent = t('qd.hintBtn', { cost: stats.hintCost, left: this.hintsLeft });
     this.els.hintBtn.disabled = this.hintsLeft <= 0 || this.hintUsedOnCurrentQ || this.answeringLocked;
-    this.els.potionBtn.textContent = `🧪 Hồi máu (${this.potionsLeft})`;
+    this.els.potionBtn.textContent = t('qd.potionBtn', { left: this.potionsLeft });
     this.els.potionBtn.disabled =
       this.potionsLeft <= 0 || this.heroHp >= this.heroMaxHp || this.answeringLocked;
   }
@@ -1153,8 +1154,8 @@ export class QuestDungeonGame {
 
     this.hintUsedOnCurrentQ = false;
     this.els.qDirection.textContent =
-      q.direction === 'vi-to-en' ? '🇻🇳 → 🇬🇧 Dịch sang Tiếng Anh' : '🇬🇧 → 🇻🇳 Dịch sang Tiếng Việt';
-    this.els.qProgress.textContent = `Câu ${(this.questionIdx % this.stageQuestions.length) + 1}/${this.stageQuestions.length}`;
+      q.direction === 'vi-to-en' ? t('qd.dirViEn') : t('qd.dirEnVi');
+    this.els.qProgress.textContent = t('qd.questionProgress', { cur: (this.questionIdx % this.stageQuestions.length) + 1, total: this.stageQuestions.length });
     this.els.qPrompt.textContent = q.prompt;
     this.els.qInput.value = '';
     this.els.qInput.disabled = false;
@@ -1253,7 +1254,7 @@ export class QuestDungeonGame {
           this.shakeTimer = 0.36;
           this.sfx.playBossPhase();
           const phaseBanner =
-            nextPhase === 2 ? '🔥 PHA 2: CUỒNG NỘ!' : '⚡ PHA 3: TUYỆT KỸ CUỐI!';
+            nextPhase === 2 ? t('qd.phase2Banner') : t('qd.phase3Banner');
           this.spawnFloatingText(phaseBanner, 180, 48, '#FBBF24', 15);
         }
       }
@@ -1274,7 +1275,7 @@ export class QuestDungeonGame {
       }
       if (saveDirty) this.persistSave();
 
-      this.els.qFeedback.textContent = `✅ Chính xác! ${q.meaning} — ${q.explanation}`;
+      this.els.qFeedback.textContent = `${t('qd.correctFeedback', { meaning: q.meaning })} — ${q.explanation}`;
       this.els.qFeedback.className = 'qd-q-feedback qd-q-feedback--ok';
     } else {
       this.combo = 0;
@@ -1311,7 +1312,7 @@ export class QuestDungeonGame {
         16
       );
 
-      this.els.qFeedback.textContent = `❌ Đáp án đúng: "${q.displayAnswer}" — ${q.explanation}`;
+      this.els.qFeedback.textContent = `${t('qd.wrongFeedback', { answer: q.displayAnswer })} — ${q.explanation}`;
       this.els.qFeedback.className = 'qd-q-feedback qd-q-feedback--err';
     }
 
@@ -1368,7 +1369,7 @@ export class QuestDungeonGame {
     }
 
     const preview = q.displayAnswer.slice(0, Math.min(3, q.displayAnswer.length));
-    this.els.qFeedback.textContent = `💡 Gợi ý: Bắt đầu bằng "${preview}..." (${q.explanation})`;
+    this.els.qFeedback.textContent = `${t('qd.hintFeedback', { preview })} (${q.explanation})`;
     this.els.qFeedback.className = 'qd-q-feedback qd-q-feedback--info';
     this.updateBattleHud();
   }
@@ -1439,11 +1440,11 @@ export class QuestDungeonGame {
     this.stopBattleLoop();
 
     this.els.resultEmoji.textContent = '💀';
-    this.els.resultTitle.textContent = 'Thất bại!';
-    this.els.resultSubtitle.textContent = `${this.enemyMeta.name} quá mạnh! Hãy trang bị thêm đồ hoặc thử lại nhé.`;
+    this.els.resultTitle.textContent = t('qd.defeatTitle');
+    this.els.resultSubtitle.textContent = t('qd.defeatSub', { enemy: this.enemyMeta.name });
     this.els.chestBox.hidden = true;
     this.els.bossRecap.hidden = true;
-    this.els.resultPrimaryBtn.textContent = 'Thử lại màn này';
+    this.els.resultPrimaryBtn.textContent = t('qd.retryStage');
     this.els.resultPrimaryBtn.onclick = () => {
       this.els.resultModal.hidden = true;
       this.startStageBattle(this.currentStageNum);
@@ -1500,9 +1501,9 @@ export class QuestDungeonGame {
 
     this.els.resultEmoji.textContent = this.isBossStage ? '👑' : '🎉';
     this.els.resultTitle.textContent = this.isBossStage
-      ? `Hạ gục Boss ${this.enemyMeta.name}!`
-      : `Vượt qua Màn ${this.currentStageNum}!`;
-    this.els.resultSubtitle.textContent = `Đã học: ${this.learnedQuestionIds.size}/${this.requiredLearnCount} từ · Điểm màn này: +${totalEarned} đ · Kỷ lục: ${this.saveData.bestScore} đ`;
+      ? t('qd.bossVictoryTitle', { name: this.enemyMeta.name })
+      : t('qd.stageVictoryTitle', { n: this.currentStageNum });
+    this.els.resultSubtitle.textContent = t('qd.victorySub', { done: this.learnedQuestionIds.size, total: this.requiredLearnCount, earned: totalEarned, best: this.saveData.bestScore });
 
     // 3-Step Animated Gacha Chest Reveal
     this.startChestRevealSequence(chestType, reward);
@@ -1511,7 +1512,7 @@ export class QuestDungeonGame {
     if (this.isBossStage && this.encounteredQuestions.length > 0) {
       this.els.bossRecap.hidden = false;
       this.els.bossRecap.innerHTML = `
-        <div class="qd-recap-title">📖 Tổng kết ${this.encounteredQuestions.length} từ/câu đã gặp trong trận Boss:</div>
+        <div class="qd-recap-title">${t('qd.bossRecapTitle', { n: this.encounteredQuestions.length })}</div>
         <ul class="qd-recap-list">
           ${this.encounteredQuestions
             .map(
@@ -1528,15 +1529,15 @@ export class QuestDungeonGame {
     const progressCounts = this.getProgressCounts();
     if (this.currentStageNum < 6) {
       this.els.resultPrimaryBtn.textContent =
-        this.currentStageNum === 5 ? '⚔️ Thách đấu BOSS' : `Màn tiếp theo (Màn ${this.currentStageNum + 1})`;
+        this.currentStageNum === 5 ? t('qd.challengeBossBtn') : t('qd.nextStageBtn', { n: this.currentStageNum + 1 });
       this.els.resultPrimaryBtn.onclick = () => {
         this.clearChestTimers();
         this.els.resultModal.hidden = true;
         this.startStageBattle(this.currentStageNum + 1);
       };
     } else if (progressCounts.completedAll) {
-      this.els.resultSubtitle.textContent = `👑 MAX · Hoàn thành 100% Dungeon! Điểm màn này: +${totalEarned} đ · Kỷ lục: ${this.saveData.bestScore} đ`;
-      this.els.resultPrimaryBtn.textContent = '🏆 Xem BXH Dungeon';
+      this.els.resultSubtitle.textContent = t('qd.victoryMaxSub', { earned: totalEarned, best: this.saveData.bestScore });
+      this.els.resultPrimaryBtn.textContent = t('qd.viewDungeonLbBtn');
       this.els.resultPrimaryBtn.onclick = () => {
         this.clearChestTimers();
         this.els.resultModal.hidden = true;
@@ -1545,7 +1546,7 @@ export class QuestDungeonGame {
         this.els.dungeonLbModal.hidden = false;
       };
     } else {
-      this.els.resultPrimaryBtn.textContent = '🎒 Xem Trang bị';
+      this.els.resultPrimaryBtn.textContent = t('qd.viewGearBtn');
       this.els.resultPrimaryBtn.onclick = () => {
         this.clearChestTimers();
         this.els.resultModal.hidden = true;
@@ -1561,7 +1562,7 @@ export class QuestDungeonGame {
   startChestRevealSequence(chestType, reward) {
     const rMeta = RARITY_META[reward.item.rarity] || RARITY_META.common;
     const isGold = chestType === 'gold';
-    const chestLabel = isGold ? '🏆 Rương Vàng' : '🥈 Rương Bạc';
+    const chestLabel = isGold ? t('qd.goldChest') : t('qd.silverChest');
     const chestIcon = isGold ? '🎁' : '🧰';
 
     this.els.chestBox.hidden = false;
@@ -1573,9 +1574,9 @@ export class QuestDungeonGame {
     this.els.chestBox.innerHTML = `
       <div class="qd-chest-stage">
         <div class="qd-chest-header"><span>${chestLabel}</span></div>
-        <button type="button" class="qd-chest-trigger" id="qd-chest-open-trigger" aria-label="Chạm để mở rương">
+        <button type="button" class="qd-chest-trigger" id="qd-chest-open-trigger" aria-label="Tap to open chest">
           <span class="qd-chest-icon qd-chest-icon--shake">${chestIcon}</span>
-          <span class="qd-chest-cta">✨ Chạm để mở (hoặc tự mở...)</span>
+          <span class="qd-chest-cta">${t('qd.chestTapToOpen')}</span>
         </button>
       </div>
     `;
@@ -1593,13 +1594,13 @@ export class QuestDungeonGame {
         <div class="qd-chest-stage">
           <div class="qd-chest-header">
             <span>${chestLabel}</span>
-            <span class="qd-rarity-tag" style="background:${rMeta.color};color:#fff;">Đang mở...</span>
+            <span class="qd-rarity-tag" style="background:${rMeta.color};color:#fff;">${t('qd.chestOpening')}</span>
           </div>
           <div class="qd-chest-charge-wrap">
             <div class="qd-chest-aura"></div>
             <span class="qd-chest-icon qd-chest-icon--charge">${chestIcon}</span>
           </div>
-          <div class="qd-chest-cta">Ánh sáng bậc ${rMeta.label} đang bùng lên!</div>
+          <div class="qd-chest-cta">${t('qd.chestGlow', { rarity: rMeta.label })}</div>
         </div>
       `;
       this.sfx.playChestCharge(reward.item.rarity);
@@ -1630,7 +1631,7 @@ export class QuestDungeonGame {
       resolved.atk > 0 ? `+${resolved.atk} ATK` : '',
       resolved.hp > 0 ? `+${resolved.hp} HP` : '',
       resolved.crit > 0 ? `+${resolved.crit}% CRIT` : '',
-      resolved.hintDiscount > 0 ? `-${resolved.hintDiscount}đ Gợi ý` : '',
+      resolved.hintDiscount > 0 ? `-${resolved.hintDiscount} hint pts` : '',
     ]
       .filter(Boolean)
       .join(' · ');
@@ -1640,7 +1641,7 @@ export class QuestDungeonGame {
       <div class="qd-chest-rays" aria-hidden="true"></div>
       <div class="qd-chest-sparkles" aria-hidden="true">✨ ⭐ ✨</div>
       <div class="qd-chest-header">
-        <span>${isGold ? '🏆 Rương Vàng' : '🥈 Rương Bạc'}</span>
+        <span>${isGold ? t('qd.goldChest') : t('qd.silverChest')}</span>
         <span class="qd-rarity-tag" style="background:${rMeta.color};color:#fff;">${rMeta.label}</span>
       </div>
       <div class="qd-chest-item-name" style="color:${rMeta.color};">${this.escapeHtml(reward.item.name)} (Lv.${reward.newLevel})</div>
@@ -1648,24 +1649,24 @@ export class QuestDungeonGame {
       <div class="qd-chest-item-note">
         ${
           reward.upgraded
-            ? '⬆️ Trùng trang bị — Tự động cường hóa +1 tăng chỉ số!'
+            ? t('qd.chestDupNote')
             : reward.autoEquipped
-              ? '✨ Đã tự động trang bị vào ô trống!'
-              : '🎒 Đã cất vào kho trang bị.'
+              ? t('qd.chestAutoEquipNote')
+              : t('qd.chestStoredNote')
         }
       </div>
       <div class="qd-chest-equip-row">
         <button type="button" id="qd-chest-equip-btn" class="btn ${isEquipped ? 'btn--surface' : 'btn--primary'} btn--sm" ${
       isEquipped ? 'disabled' : ''
     }>
-          ${isEquipped ? '✅ Đang mặc' : '⚡ Mặc ngay'}
+          ${isEquipped ? t('qd.equippedDone') : t('qd.equipNow')}
         </button>
       </div>
       <div class="qd-chest-rates-mini">
         ${
           isGold
-            ? 'Tỉ lệ Rương Vàng: Hiếm 72% · Sử thi 23% · Huyền thoại 5%'
-            : 'Tỉ lệ Rương Bạc: Thường 82% · Hiếm 15% · Sử thi 2.5% · Huyền thoại 0.5%'
+            ? t('qd.goldRatesMini')
+            : t('qd.silverRatesMini')
         }
       </div>
     `;
@@ -1681,7 +1682,7 @@ export class QuestDungeonGame {
           this.onEquipmentChange(this.getCompactEquippedPayload());
         }
         this.syncDungeonLeaderboardMilestone();
-        equipBtn.textContent = '✅ Đã mặc!';
+        equipBtn.textContent = t('qd.equippedDone');
         equipBtn.disabled = true;
         equipBtn.className = 'btn btn--surface btn--sm';
       });
@@ -1720,7 +1721,7 @@ export class QuestDungeonGame {
       { key: 'atk', label: 'ATK', delta: (candidate.atk || 0) - (base.atk || 0) },
       { key: 'hp', label: 'HP', delta: (candidate.hp || 0) - (base.hp || 0) },
       { key: 'crit', label: '% CRIT', delta: (candidate.crit || 0) - (base.crit || 0) },
-      { key: 'hintDiscount', label: 'đ Gợi ý', delta: (candidate.hintDiscount || 0) - (base.hintDiscount || 0), invertPrefix: true },
+      { key: 'hintDiscount', label: 'hint pts', delta: (candidate.hintDiscount || 0) - (base.hintDiscount || 0), invertPrefix: true },
     ].filter((d) => d.delta !== 0);
 
     return diffs
@@ -1728,7 +1729,7 @@ export class QuestDungeonGame {
         const isPositive = d.delta > 0;
         const sign = d.delta > 0 ? '+' : '';
         const text = d.invertPrefix
-          ? `${isPositive ? 'Giảm thêm ' : 'Giảm ít hơn '}${Math.abs(d.delta)}đ Gợi ý`
+          ? t(isPositive ? 'qd.deltaHintMore' : 'qd.deltaHintLess', { n: Math.abs(d.delta) })
           : `${sign}${d.delta} ${d.label}`;
         return `<span class="qd-delta ${isPositive ? 'qd-delta--pos' : 'qd-delta--neg'}">${text}</span>`;
       })
@@ -1768,7 +1769,7 @@ export class QuestDungeonGame {
       <div class="qd-gear-stat"><span>❤️ HP</span><strong>${stats.maxHp}</strong></div>
       <div class="qd-gear-stat"><span>💥 CRIT</span><strong>${stats.crit}%</strong></div>
       <div class="qd-gear-stat"><span>⚡ Power</span><strong>${stats.powerScore}</strong></div>
-      <div class="qd-gear-stat qd-gear-stat--wide"><span>💡 Phí Gợi ý</span><strong>${stats.hintCost} đ</strong></div>
+      <div class="qd-gear-stat qd-gear-stat--wide"><span>💡 ${t('qd.statHintCost')}</span><strong>${stats.hintCost} pts</strong></div>
     `;
 
     // Show/hide Tháo button for currently selected concrete slot
@@ -1779,7 +1780,7 @@ export class QuestDungeonGame {
       const equippedInSelected = activeConcrete ? eq[activeConcrete] : null;
       if (equippedInSelected) {
         this.els.gearUnequipBtn.hidden = false;
-        this.els.gearUnequipBtn.textContent = `✕ Tháo ${equippedInSelected.name}`;
+        this.els.gearUnequipBtn.textContent = t('qd.unequipBtn', { name: equippedInSelected.name });
       } else {
         this.els.gearUnequipBtn.hidden = true;
       }
@@ -1819,10 +1820,10 @@ export class QuestDungeonGame {
           <span class="qd-slot-card__icon" aria-hidden="true">${item ? this.getItemIcon(item) : '＋'}</span>
           <div class="qd-slot-card__meta">
             <div class="qd-slot-card__name">${
-              item ? this.escapeHtml(item.name) : 'Trống'
+              item ? this.escapeHtml(item.name) : t('qd.emptySlot')
             }</div>
             <div class="qd-slot-card__sub">${
-              item ? `+${item.level} · ${rMeta.label}` : 'Chạm để chọn đồ'
+              item ? `+${item.level} · ${rMeta.label}` : t('qd.tapToPick')
             }</div>
           </div>
         </div>
@@ -1854,8 +1855,8 @@ export class QuestDungeonGame {
 
     if (this.els.gearFilterTitle) {
       this.els.gearFilterTitle.textContent = isAllMode
-        ? `🎒 Tất cả trang bị (${filteredItems.length})`
-        : `${SLOT_LABELS[this.selectedSlot] || 'Trang bị'} (${filteredItems.length})`;
+        ? t('qd.allGearTitle', { n: filteredItems.length })
+        : `${SLOT_LABELS[this.selectedSlot] || 'Gear'} (${filteredItems.length})`;
     }
     if (this.els.gearAllChip) {
       this.els.gearAllChip.classList.toggle('qd-filter-chip--active', isAllMode);
@@ -1865,12 +1866,12 @@ export class QuestDungeonGame {
     // Render Filtered Inventory List
     this.els.gearBag.innerHTML = '';
     if (filteredItems.length === 0) {
-      const slotName = isAllMode ? 'trang bị' : (SLOT_LABELS[this.selectedSlot] || 'trang bị');
+      const slotName = isAllMode ? 'gear' : (SLOT_LABELS[this.selectedSlot] || 'gear');
       this.els.gearBag.innerHTML = `
         <div class="qd-bag-empty">
           <div class="qd-bag-empty__icon" aria-hidden="true">🧰</div>
-          <div class="qd-bag-empty__title">Chưa có ${this.escapeHtml(slotName)} nào</div>
-          <div class="qd-bag-empty__desc">Vượt các màn Quest Dungeon để mở Rương Bạc &amp; Rương Vàng săn đồ mới!</div>
+          <div class="qd-bag-empty__title">${t('qd.emptyBagTitle', { slot: this.escapeHtml(slotName) })}</div>
+          <div class="qd-bag-empty__desc">${t('qd.emptyBagDesc')}</div>
         </div>
       `;
       return;
@@ -1885,7 +1886,7 @@ export class QuestDungeonGame {
         resolved.atk > 0 ? `+${resolved.atk} ATK` : '',
         resolved.hp > 0 ? `+${resolved.hp} HP` : '',
         resolved.crit > 0 ? `+${resolved.crit}% CRIT` : '',
-        resolved.hintDiscount > 0 ? `-${resolved.hintDiscount}đ Gợi ý` : '',
+        resolved.hintDiscount > 0 ? `-${resolved.hintDiscount} hint pts` : '',
       ].filter(Boolean);
 
       const deltaHtml = isEquipped ? '' : this.formatStatDeltas(resolved, currentInSlot);
@@ -1902,7 +1903,7 @@ export class QuestDungeonGame {
             <span>${this.escapeHtml(resolved.name)}</span>
             <span class="qd-level-pill">+${resolved.level}</span>
             <span class="qd-rarity-tag" style="background:${rMeta.color};color:#fff;">${rMeta.label}</span>
-            ${isEquipped ? '<span class="qd-equipped-pill">Đang mặc</span>' : ''}
+            ${isEquipped ? `<span class="qd-equipped-pill">${t('qd.tagEquipped')}</span>` : ''}
           </div>
           <div class="qd-bag-row__stats">${statParts.join(' · ')}</div>
           ${deltaHtml ? `<div class="qd-bag-row__deltas">${deltaHtml}</div>` : ''}
@@ -1912,7 +1913,7 @@ export class QuestDungeonGame {
           class="btn ${isEquipped ? 'btn--surface' : 'btn--primary'} qd-equip-action-btn"
           ${isEquipped ? 'disabled' : ''}
         >
-          ${isEquipped ? 'Đang dùng' : 'Mặc'}
+          ${isEquipped ? t('qd.btnInUse') : t('qd.btnEquip')}
         </button>
       `;
 

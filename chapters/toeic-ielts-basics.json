@@ -1,19 +1,19 @@
 {
   "id": "toeic-ielts-basics",
-  "title": "Chương 5: Nền tảng TOEIC & IELTS",
+  "title": "Chapter 5: TOEIC & IELTS Basics",
   "boss": {
-    "name": "Học Giả Cổ Đại",
+    "name": "Exam Guardian",
     "icon": "🧙",
     "hp": 560,
     "atk": 22,
-    "taunt": "Chứng minh vốn từ học thuật để chinh phục đỉnh cao!"
+    "taunt": "Master core exam vocabulary to claim your high band!"
   },
   "stages": [
     {
       "stage": 1,
-      "title": "Màn 1: Động từ học thuật cốt lõi",
+      "title": "Stage 1: Data & Trends",
       "monster": {
-        "name": "Cú Đêm Ôn Thi",
+        "name": "Chart Hydra",
         "icon": "🦉",
         "hp": 195,
         "atk": 12
@@ -141,9 +141,9 @@
     },
     {
       "stage": 2,
-      "title": "Màn 2: Kinh doanh & Tài chính (TOEIC)",
+      "title": "Stage 2: Rules & Eligibility",
       "monster": {
-        "name": "Biểu Đồ Biến Động",
+        "name": "Policy Knight",
         "icon": "📈",
         "hp": 210,
         "atk": 13
@@ -265,9 +265,9 @@
     },
     {
       "stage": 3,
-      "title": "Màn 3: Tính từ mô tả xu hướng",
+      "title": "Stage 3: Energy & Environment",
       "monster": {
-        "name": "Thần Số Liệu",
+        "name": "Smog Elemental",
         "icon": "📊",
         "hp": 225,
         "atk": 14
@@ -391,9 +391,9 @@
     },
     {
       "stage": 4,
-      "title": "Màn 4: Nguyên nhân & Kết quả",
+      "title": "Stage 4: Education & Research",
       "monster": {
-        "name": "Bão Từ Nối",
+        "name": "Thesis Gargoyle",
         "icon": "🌪️",
         "hp": 240,
         "atk": 15
@@ -521,9 +521,9 @@
     },
     {
       "stage": 5,
-      "title": "Màn 5: Câu học thuật thực chiến",
+      "title": "Stage 5: Academic Connectors",
       "monster": {
-        "name": "Người Gác Đền IELTS",
+        "name": "Syntax Warden",
         "icon": "🏛️",
         "hp": 255,
         "atk": 16
