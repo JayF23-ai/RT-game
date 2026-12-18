@@ -4,12 +4,12 @@ import {
   normalizeOutfit,
   renderChibiPreview,
   computePlayerStatus,
-} from './lobby.js?v=20261219';
-import { LeaderboardStore } from './leaderboard.js?v=20261219';
-import { WordChainGame } from './games/word-chain.js?v=20261219';
-import { WordScrambleGame } from './games/word-scramble.js?v=20261219';
-import { QuestDungeonGame } from './games/quest-dungeon.js?v=20261219';
-import { RealtimeService } from './firebase-client.js?v=20261219';
+} from './lobby.js?v=20261220';
+import { LeaderboardStore } from './leaderboard.js?v=20261220';
+import { WordChainGame } from './games/word-chain.js?v=20261220';
+import { WordScrambleGame } from './games/word-scramble.js?v=20261220';
+import { QuestDungeonGame } from './games/quest-dungeon.js?v=20261220';
+import { RealtimeService } from './firebase-client.js?v=20261220';
 
 const PROFILE_STORAGE_KEY = 'vocabhub_profile_v1';
 const SESSION_PROFILE_KEY = 'vocabhub_session_profile_v1';
@@ -252,6 +252,7 @@ class VocabHubApp {
     this.wordChain.setVocabData(this.vocabData);
     this.wordScramble.setVocabData(this.vocabData);
     this.leaderboard.startListening();
+    this.questDungeon.startLeaderboardListener();
 
     this.rt.onConnectionChange(() => {
       this.updateOnlineIndicator();

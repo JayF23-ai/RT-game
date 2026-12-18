@@ -248,14 +248,21 @@ export class RealtimeService {
     this.localWrite(path, null, false);
   }
 
-  subscribePath(path, callback) {
+  subscribePath(path, callback, onError) {
     const cleanPath = path.replace(/^\/+|\/+$/g, '');
     if (this.mode === 'firebase') {
       const { ref, onValue } = this.fbApi;
       const targetRef = ref(this.db, cleanPath);
-      const unsub = onValue(targetRef, (snapshot) => {
-        callback(snapshot.val());
-      });
+      const unsub = onValue(
+        targetRef,
+        (snapshot) => {
+          callback(snapshot.val());
+        },
+        (err) => {
+          console.warn(`[RealtimeService] Lỗi đọc ${cleanPath}:`, err?.message || err);
+          if (typeof onError === 'function') onError(err);
+        }
+      );
       return unsub;
     }
 

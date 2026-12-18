@@ -2,17 +2,18 @@
 // Lazy-loads 5 chapters from chapters/chapters-index.json, persists detailed progress in localStorage
 // per Nickname, and syncs milestone summaries to Firebase RTDB `dungeonLeaderboard/{playerKey}`.
 
-import { nicknameToKey } from '../firebase-client.js?v=20261219';
+import { nicknameToKey } from '../firebase-client.js?v=20261220';
 import {
   RARITY_META,
   drawEquippedCharacter,
   renderEquippedPreview,
-} from '../utils/character-renderer.js?v=20261219';
+} from '../utils/character-renderer.js?v=20261220';
 
 const BASE_HP = 100;
 const BASE_ATK = 22;
 const BASE_CRIT = 10;
 const BASE_HINT_COST = 12;
+const DUNGEON_LB_CACHE_KEY = 'vocabhub_dungeon_lb_cache_v1';
 
 const SLOT_LABELS = {
   weapon: '⚔️ Vũ khí',
@@ -57,6 +58,7 @@ export class QuestDungeonGame {
     // Separate Firebase `dungeonLeaderboard` entries
     this.dungeonLeaderboardEntries = [];
     this.lbUnsubscribe = null;
+    this.lbSubscribedMode = null;
     this.onDungeonLeaderboardUpdate = null;
 
     // Navigation sub-view state: 'chapters' | 'stages' | 'battle'
@@ -167,13 +169,13 @@ export class QuestDungeonGame {
   }
 
   async init() {
+    this.loadCachedLeaderboard();
     await Promise.all([this.loadItemsData(), this.loadChaptersIndex()]);
-    this.startLeaderboardListener();
   }
 
   async loadItemsData() {
     try {
-      const res = await fetch('./items-data.json?v=20261218');
+      const res = await fetch('./items-data.json?v=20261220');
       if (!res.ok) throw new Error('HTTP error');
       const data = await res.json();
       if (Array.isArray(data)) {
@@ -190,7 +192,7 @@ export class QuestDungeonGame {
 
   async loadChaptersIndex() {
     try {
-      const res = await fetch('./chapters/chapters-index.json?v=20261218');
+      const res = await fetch('./chapters/chapters-index.json?v=20261220');
       if (!res.ok) throw new Error('HTTP error');
       const data = await res.json();
       if (Array.isArray(data)) {
@@ -205,7 +207,7 @@ export class QuestDungeonGame {
     if (this.chapterCache.has(chapterMeta.id)) {
       return this.chapterCache.get(chapterMeta.id);
     }
-    const res = await fetch(`./${chapterMeta.file}?v=20261218`);
+    const res = await fetch(`./${chapterMeta.file}?v=20261220`);
     if (!res.ok) throw new Error(`Không tải được ${chapterMeta.file}`);
     const data = await res.json();
     this.chapterCache.set(chapterMeta.id, data);
@@ -314,78 +316,238 @@ export class QuestDungeonGame {
   }
 
   getProgressCounts() {
+    const chapterIds =
+      this.chaptersIndex.length > 0
+        ? this.chaptersIndex.map((c) => c.id)
+        : Object.keys(this.saveData.clearedStages || {});
+    const totalChapters = Math.max(5, this.chaptersIndex.length || 5);
+    const totalStages = totalChapters * 6;
+
     let stagesCleared = 0;
     let chaptersCleared = 0;
-    for (const ch of this.chaptersIndex) {
-      const arr = Array.isArray(this.saveData.clearedStages[ch.id])
-        ? this.saveData.clearedStages[ch.id]
+    for (const chId of chapterIds) {
+      const arr = Array.isArray(this.saveData.clearedStages?.[chId])
+        ? this.saveData.clearedStages[chId]
         : [];
-      stagesCleared += arr.length;
-      if (arr.includes(6)) chaptersCleared += 1;
+      const uniqueStages = new Set(arr.map((n) => Number(n)).filter((n) => n >= 1 && n <= 6));
+      stagesCleared += uniqueStages.size;
+      if (uniqueStages.has(6)) chaptersCleared += 1;
     }
-    return { chaptersCleared, stagesCleared };
+
+    const completedAll = chaptersCleared >= totalChapters && stagesCleared >= totalStages;
+    return { chaptersCleared, stagesCleared, totalChapters, totalStages, completedAll };
   }
 
   // ==========================================================================
   // SEPARATE FIREBASE DUNGEON LEADERBOARD (`dungeonLeaderboard/{playerKey}`)
   // ==========================================================================
 
-  startLeaderboardListener() {
-    if (this.lbUnsubscribe || !this.rt) return;
-    this.lbUnsubscribe = this.rt.subscribePath('dungeonLeaderboard', (data) => {
-      if (data && typeof data === 'object') {
-        this.dungeonLeaderboardEntries = Object.entries(data)
-          .filter(([, val]) => val && typeof val === 'object' && val.name)
-          .map(([key, val]) => ({
-            key,
-            name: String(val.name),
-            color: val.color || '#2F855A',
-            icon: val.icon || '🧥',
-            chaptersCleared: Number(val.chaptersCleared) || 0,
-            stagesCleared: Number(val.stagesCleared) || 0,
-            dungeonScore: Number(val.dungeonScore) || 0,
-            powerScore: Number(val.powerScore) || 0,
-            equipped: val.equipped || {},
-          }));
-      } else {
-        this.dungeonLeaderboardEntries = [];
-      }
+  normalizeLeaderboardEntry(key, val) {
+    if (!val || typeof val !== 'object') return null;
+    const rawName = String(val.nickname || val.name || '').trim();
+    if (!rawName) return null;
 
-      if (!this.els.dungeonLbModal.hidden) {
-        this.renderDungeonLeaderboard(this.els.dungeonLbList, this.els.dungeonLbSummary);
-      }
-      if (this.onDungeonLeaderboardUpdate) {
-        this.onDungeonLeaderboardUpdate(this.dungeonLeaderboardEntries);
-      }
-    });
+    const totalChapters = Math.max(5, this.chaptersIndex.length || 5);
+    const totalStages = totalChapters * 6;
+    const chaptersCleared = Math.max(0, Number(val.chaptersCleared) || 0);
+    const stagesCleared = Math.max(0, Number(val.stagesCleared) || 0);
+    const dungeonScore = Math.max(0, Number(val.dungeonScore) || 0);
+    const powerScore = Math.max(0, Number(val.powerScore) || 0);
+    const equipped = val.equipped && typeof val.equipped === 'object' ? val.equipped : {};
+    const completedAll =
+      Boolean(val.completedAll) || (chaptersCleared >= totalChapters && stagesCleared >= totalStages);
+
+    return {
+      key: String(key || val.key || nicknameToKey(rawName)),
+      name: rawName,
+      nickname: rawName,
+      color: val.color || '#2F855A',
+      outfit: val.outfit || 'hoodie',
+      icon: val.icon || '🧥',
+      chaptersCleared,
+      stagesCleared,
+      dungeonScore,
+      powerScore,
+      equipped: {
+        weapon: equipped.weapon || null,
+        shield: equipped.shield || null,
+        charm: equipped.charm || null,
+      },
+      completedAll,
+      updatedAt: Number(val.updatedAt) || 0,
+    };
   }
 
-  // Writes ONLY on milestones (new stage clear, boss defeat, new high score, gear change)
-  async syncDungeonLeaderboardMilestone() {
-    const key = nicknameToKey(this.playerProfile.name);
-    if (!key || !this.rt) return;
+  loadCachedLeaderboard() {
+    try {
+      const raw = localStorage.getItem(DUNGEON_LB_CACHE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        this.dungeonLeaderboardEntries = parsed
+          .map((e) => this.normalizeLeaderboardEntry(e?.key, e))
+          .filter(Boolean);
+      }
+    } catch {
+      // Ignore cache read errors
+    }
+  }
+
+  saveCachedLeaderboard() {
+    try {
+      localStorage.setItem(DUNGEON_LB_CACHE_KEY, JSON.stringify(this.dungeonLeaderboardEntries));
+    } catch {
+      // Ignore cache write errors
+    }
+  }
+
+  upsertLocalEntryInCache(entry) {
+    if (!entry || !entry.key) return;
+    const idx = this.dungeonLeaderboardEntries.findIndex((e) => e.key === entry.key);
+    if (idx >= 0) {
+      this.dungeonLeaderboardEntries[idx] = entry;
+    } else {
+      this.dungeonLeaderboardEntries.push(entry);
+    }
+    this.saveCachedLeaderboard();
+  }
+
+  buildLocalLeaderboardEntry() {
+    const rawName = String(this.playerProfile?.name || '').trim();
+    if (!rawName) return null;
+    const key = nicknameToKey(rawName);
+    if (!key) return null;
 
     const stats = this.getTotalStats();
     const counts = this.getProgressCounts();
-
-    await this.rt.setPath(`dungeonLeaderboard/${key}`, {
+    return {
       key,
-      name: this.playerProfile.name,
-      color: this.playerProfile.color,
+      name: rawName,
+      nickname: rawName,
+      color: this.playerProfile.color || '#2F855A',
       outfit: this.playerProfile.outfit || 'hoodie',
       icon: this.playerProfile.icon || '🧥',
       chaptersCleared: counts.chaptersCleared,
       stagesCleared: counts.stagesCleared,
-      dungeonScore: this.saveData.bestScore,
+      dungeonScore: Math.max(0, Number(this.saveData?.bestScore) || 0),
       powerScore: stats.powerScore,
       equipped: this.getCompactEquippedPayload(),
-      updatedAt: this.rt.getServerNow(),
-    });
+      completedAll: counts.completedAll,
+      updatedAt: this.rt ? this.rt.getServerNow() : Date.now(),
+    };
+  }
+
+  notifyLeaderboardUI() {
+    if (this.els.dungeonLbModal && !this.els.dungeonLbModal.hidden) {
+      this.renderDungeonLeaderboard(this.els.dungeonLbList, this.els.dungeonLbSummary);
+    }
+    if (this.onDungeonLeaderboardUpdate) {
+      this.onDungeonLeaderboardUpdate(this.dungeonLeaderboardEntries);
+    }
+  }
+
+  startLeaderboardListener() {
+    if (!this.rt) return;
+    // Re-subscribe if RealtimeService switched from local fallback to live Firebase
+    if (this.lbUnsubscribe && this.lbSubscribedMode === this.rt.mode) return;
+    if (this.lbUnsubscribe) {
+      try {
+        this.lbUnsubscribe();
+      } catch {
+        // Ignore cleanup errors
+      }
+      this.lbUnsubscribe = null;
+    }
+
+    this.lbSubscribedMode = this.rt.mode;
+    this.lbUnsubscribe = this.rt.subscribePath(
+      'dungeonLeaderboard',
+      (data) => {
+        if (data && typeof data === 'object') {
+          const parsed = Object.entries(data)
+            .map(([key, val]) => this.normalizeLeaderboardEntry(key, val))
+            .filter(Boolean);
+          if (parsed.length > 0) {
+            this.dungeonLeaderboardEntries = parsed;
+            this.saveCachedLeaderboard();
+          }
+        }
+        this.notifyLeaderboardUI();
+      },
+      () => {
+        // Firebase query failed or missing index: keep cached/local data instead of clearing
+        if (this.dungeonLeaderboardEntries.length === 0) {
+          this.loadCachedLeaderboard();
+        }
+        this.notifyLeaderboardUI();
+      }
+    );
+  }
+
+  // Writes ONLY on milestones (new stage clear, boss defeat, new high score, gear change)
+  async syncDungeonLeaderboardMilestone() {
+    const entry = this.buildLocalLeaderboardEntry();
+    if (!entry) return;
+
+    // Always update local cache immediately so BXH is never empty even offline
+    this.upsertLocalEntryInCache(entry);
+
+    if (!this.rt) {
+      this.notifyLeaderboardUI();
+      return;
+    }
+
+    try {
+      await this.rt.setPath(`dungeonLeaderboard/${entry.key}`, entry);
+    } catch (err) {
+      console.warn('[QuestDungeon] Lỗi đồng bộ dungeonLeaderboard (đã giữ bản cục bộ):', err);
+    }
+    this.notifyLeaderboardUI();
   }
 
   renderDungeonLeaderboard(listEl, summaryEl) {
-    const myKey = nicknameToKey(this.playerProfile.name);
-    const sorted = [...this.dungeonLeaderboardEntries].sort((a, b) => {
+    const localEntry = this.buildLocalLeaderboardEntry();
+    const myKey = localEntry?.key || nicknameToKey(this.playerProfile?.name || '');
+    const localCounts = this.getProgressCounts();
+    const localStats = this.getTotalStats();
+
+    // Merge remote/cached entries with current player's local entry safely
+    const mergedMap = new Map();
+    for (const item of this.dungeonLeaderboardEntries || []) {
+      const normalized = this.normalizeLeaderboardEntry(item?.key, item);
+      if (normalized) {
+        mergedMap.set(normalized.key, normalized);
+      }
+    }
+
+    if (localEntry) {
+      const remoteMe = mergedMap.get(localEntry.key);
+      if (!remoteMe) {
+        mergedMap.set(localEntry.key, localEntry);
+      } else {
+        const chaptersCleared = Math.max(remoteMe.chaptersCleared, localEntry.chaptersCleared);
+        const stagesCleared = Math.max(remoteMe.stagesCleared, localEntry.stagesCleared);
+        const dungeonScore = Math.max(remoteMe.dungeonScore, localEntry.dungeonScore);
+        const powerScore = Math.max(remoteMe.powerScore, localEntry.powerScore);
+        const completedAll =
+          remoteMe.completedAll ||
+          localEntry.completedAll ||
+          (chaptersCleared >= localCounts.totalChapters && stagesCleared >= localCounts.totalStages);
+
+        mergedMap.set(localEntry.key, {
+          ...remoteMe,
+          ...localEntry,
+          chaptersCleared,
+          stagesCleared,
+          dungeonScore,
+          powerScore,
+          completedAll,
+        });
+      }
+    }
+
+    // Sort priority: chaptersCleared -> stagesCleared -> dungeonScore -> powerScore
+    const sorted = Array.from(mergedMap.values()).sort((a, b) => {
       if (b.chaptersCleared !== a.chaptersCleared) return b.chaptersCleared - a.chaptersCleared;
       if (b.stagesCleared !== a.stagesCleared) return b.stagesCleared - a.stagesCleared;
       if (b.dungeonScore !== a.dungeonScore) return b.dungeonScore - a.dungeonScore;
@@ -393,9 +555,8 @@ export class QuestDungeonGame {
     });
 
     const myIdx = sorted.findIndex((e) => e.key === myKey);
-    const myEntry = myIdx >= 0 ? sorted[myIdx] : null;
-    const localCounts = this.getProgressCounts();
-    const localStats = this.getTotalStats();
+    const myEntry = myIdx >= 0 ? sorted[myIdx] : localEntry;
+    const isMeMax = Boolean(myEntry?.completedAll || localCounts.completedAll);
 
     if (summaryEl) {
       summaryEl.innerHTML = `
@@ -404,8 +565,8 @@ export class QuestDungeonGame {
           <div class="lb-stat__label">Hạng Dungeon</div>
         </div>
         <div class="lb-stat">
-          <div class="lb-stat__value">${myEntry ? myEntry.stagesCleared : localCounts.stagesCleared}/30</div>
-          <div class="lb-stat__label">Màn đã vượt</div>
+          <div class="lb-stat__value">${myEntry ? myEntry.stagesCleared : localCounts.stagesCleared}/${localCounts.totalStages}${isMeMax ? ' 👑' : ''}</div>
+          <div class="lb-stat__label">${isMeMax ? 'MAX · Hoàn thành' : 'Màn đã vượt'}</div>
         </div>
         <div class="lb-stat">
           <div class="lb-stat__value">⚡ ${myEntry ? myEntry.powerScore : localStats.powerScore}</div>
@@ -432,17 +593,22 @@ export class QuestDungeonGame {
 
       const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
       const gearCount = ['weapon', 'shield', 'charm'].filter((s) => member.equipped?.[s]).length;
+      const isMax =
+        Boolean(member.completedAll) ||
+        (member.chaptersCleared >= localCounts.totalChapters &&
+          member.stagesCleared >= localCounts.totalStages);
 
       li.innerHTML = `
         <div class="lb-rank">${medal}</div>
         <span class="mini-avatar" style="--avatar-bg: ${member.color};">${member.icon}</span>
         <div class="lb-info">
           <div class="lb-name">
-            ${this.escapeHtml(member.name)}
+            ${this.escapeHtml(member.nickname || member.name)}
             ${isMe ? '<span class="lb-badge">Bạn</span>' : ''}
+            ${isMax ? '<span class="qd-max-badge">👑 MAX · Hoàn thành</span>' : ''}
           </div>
           <div class="lb-sub">
-            🏰 ${member.chaptersCleared}/5 chương · ${member.stagesCleared} màn · ⚡ ${member.powerScore} (${gearCount}/3 đồ)
+            🏰 ${member.chaptersCleared}/${localCounts.totalChapters} chương · ${member.stagesCleared}/${localCounts.totalStages} màn · ⚡ ${member.powerScore} (${gearCount}/3 đồ)
           </div>
         </div>
         <div class="lb-points">${member.dungeonScore} đ</div>
@@ -545,7 +711,8 @@ export class QuestDungeonGame {
       <span class="qd-stat-pill">❤️ HP ${stats.maxHp}</span>
       <span class="qd-stat-pill">💥 CRIT ${stats.crit}%</span>
       <span class="qd-stat-pill">⚡ Lực chiến ${stats.powerScore}</span>
-      <span class="qd-stat-pill">🏰 ${counts.chaptersCleared}/5 Chương</span>
+      <span class="qd-stat-pill">🏰 ${counts.chaptersCleared}/${counts.totalChapters} Chương</span>
+      ${counts.completedAll ? '<span class="qd-stat-pill qd-stat-pill--max">👑 MAX · Hoàn thành 100%</span>' : ''}
     `;
   }
 
@@ -1104,12 +1271,22 @@ export class QuestDungeonGame {
       this.els.bossRecap.hidden = true;
     }
 
+    const progressCounts = this.getProgressCounts();
     if (this.currentStageNum < 6) {
       this.els.resultPrimaryBtn.textContent =
         this.currentStageNum === 5 ? '⚔️ Thách đấu BOSS' : `Màn tiếp theo (Màn ${this.currentStageNum + 1})`;
       this.els.resultPrimaryBtn.onclick = () => {
         this.els.resultModal.hidden = true;
         this.startStageBattle(this.currentStageNum + 1);
+      };
+    } else if (progressCounts.completedAll) {
+      this.els.resultSubtitle.textContent = `👑 MAX · Hoàn thành 100% Dungeon! Điểm màn này: +${totalEarned} đ · Kỷ lục: ${this.saveData.bestScore} đ`;
+      this.els.resultPrimaryBtn.textContent = '🏆 Xem BXH Dungeon';
+      this.els.resultPrimaryBtn.onclick = () => {
+        this.els.resultModal.hidden = true;
+        this.showSubView('chapters');
+        this.renderDungeonLeaderboard(this.els.dungeonLbList, this.els.dungeonLbSummary);
+        this.els.dungeonLbModal.hidden = false;
       };
     } else {
       this.els.resultPrimaryBtn.textContent = '🎒 Xem Trang bị';
