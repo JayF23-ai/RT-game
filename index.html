@@ -26,10 +26,17 @@
 
         <div class="entry-card">
           <div class="avatar-stage">
-            <div id="avatar-preview" class="avatar-preview" style="--avatar-bg: #2F855A;">
-              <span id="avatar-preview-icon" class="avatar-preview__icon" aria-hidden="true">🦊</span>
+            <canvas
+              id="avatar-preview-canvas"
+              width="96"
+              height="96"
+              class="avatar-preview-canvas"
+              aria-label="Xem trước nhân vật 2.5D"
+            ></canvas>
+            <div class="avatar-preview__meta">
+              <div id="avatar-preview-name" class="avatar-preview__tag">Người chơi</div>
+              <div id="avatar-preview-outfit" class="avatar-preview__outfit">🧥 Hoodie</div>
             </div>
-            <div id="avatar-preview-name" class="avatar-preview__tag">Người chơi</div>
           </div>
 
           <form id="entry-form" class="entry-form" novalidate>
@@ -58,8 +65,8 @@
             </div>
 
             <div class="field">
-              <span class="field__label">Chọn biểu tượng avatar</span>
-              <div id="icon-picker" class="picker-grid picker-grid--icons" role="radiogroup" aria-label="Biểu tượng avatar"></div>
+              <span class="field__label">Chọn trang phục nhân vật</span>
+              <div id="outfit-picker" class="picker-grid picker-grid--outfits" role="radiogroup" aria-label="Trang phục nhân vật"></div>
             </div>
 
             <button type="submit" id="enter-lobby-btn" class="btn btn--primary btn--lg btn--full">

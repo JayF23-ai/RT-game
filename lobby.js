@@ -35,6 +35,23 @@ const HAIR_PALETTES = [
   { main: '#7C2D12', dark: '#541C09', light: '#9A3B1B' }, // Copper
 ];
 
+export const AVATAR_OUTFITS = [
+  { id: 'hoodie', label: 'Hoodie', icon: '🧥', hairStyle: 0 },
+  { id: 'shirt', label: 'Sơ mi', icon: '👔', hairStyle: 4 },
+  { id: 'tshirt', label: 'Áo thun', icon: '👕', hairStyle: 3 },
+  { id: 'jacket', label: 'Thể thao', icon: '🏃', hairStyle: 0 },
+  { id: 'aodai', label: 'Áo dài', icon: '🌸', hairStyle: 1 },
+  { id: 'glasses', label: 'Kính cận', icon: '👓', hairStyle: 4 },
+  { id: 'cap', label: 'Mũ lưỡi trai', icon: '🧢', hairStyle: 5 },
+  { id: 'crown', label: 'Vương miện', icon: '👑', hairStyle: 2 },
+];
+
+const VALID_OUTFIT_IDS = new Set(AVATAR_OUTFITS.map((o) => o.id));
+
+export function normalizeOutfit(outfit) {
+  return VALID_OUTFIT_IDS.has(outfit) ? outfit : 'hoodie';
+}
+
 const ICON_TO_HAIRSTYLE = {
   '🦊': 0, // Spiky parted fringe
   '🐼': 1, // Rounded bob with bangs
@@ -440,10 +457,12 @@ export class Lobby2D {
   // PUBLIC API (100% COMPATIBLE WITH APP.JS & FIREBASE RTDB)
   // ==========================================================================
 
-  setPlayerProfile({ name, color, icon }) {
+  setPlayerProfile({ name, color, icon, outfit }) {
     this.player.name = name || 'Người chơi';
     this.player.color = color || '#2F855A';
-    this.player.icon = icon || '🦊';
+    this.player.outfit = normalizeOutfit(outfit);
+    const meta = AVATAR_OUTFITS.find((o) => o.id === this.player.outfit);
+    this.player.icon = icon || meta?.icon || '🧥';
   }
 
   showLocalChatBubble(text) {
@@ -477,6 +496,8 @@ export class Lobby2D {
         const zone = data.zone || '';
         const inMatch = data.inMatch || null;
         const status = data.status || computePlayerStatus({ zone, inMatch });
+        const outfit = normalizeOutfit(data.outfit);
+        const outfitMeta = AVATAR_OUTFITS.find((o) => o.id === outfit);
         const chatText = typeof data.chatText === 'string' ? data.chatText.trim().slice(0, 30) : '';
         const chatAt = Number(data.chatAt) || 0;
 
@@ -486,7 +507,8 @@ export class Lobby2D {
         if (existing) {
           existing.name = data.name || 'Người chơi';
           existing.color = data.color || '#2563EB';
-          existing.icon = data.icon || '🐼';
+          existing.outfit = outfit;
+          existing.icon = data.icon || outfitMeta?.icon || '🧥';
           existing.zone = zone;
           existing.inMatch = inMatch;
           existing.status = status;
@@ -518,7 +540,8 @@ export class Lobby2D {
             id,
             name: data.name || 'Người chơi',
             color: data.color || '#2563EB',
-            icon: data.icon || '🐼',
+            outfit,
+            icon: data.icon || outfitMeta?.icon || '🧥',
             zone,
             inMatch,
             status,
@@ -2216,12 +2239,17 @@ export class Lobby2D {
     const fy = typeof actor.facingY === 'number' ? actor.facingY : 1;
     const facingBack = fy < -0.62 && Math.abs(fx) < 0.58;
 
-    const hairHash = hashString(`${actor.name || ''}_${actor.icon || ''}`);
+    const outfit = normalizeOutfit(actor.outfit);
+    const outfitMeta = AVATAR_OUTFITS.find((o) => o.id === outfit);
+
+    const hairHash = hashString(`${actor.name || ''}_${outfit}`);
     const hairPalette = HAIR_PALETTES[hairHash % HAIR_PALETTES.length];
     const hairStyle =
-      ICON_TO_HAIRSTYLE[actor.icon] !== undefined
-        ? ICON_TO_HAIRSTYLE[actor.icon]
-        : hairHash % 6;
+      outfitMeta?.hairStyle !== undefined
+        ? outfitMeta.hairStyle
+        : ICON_TO_HAIRSTYLE[actor.icon] !== undefined
+          ? ICON_TO_HAIRSTYLE[actor.icon]
+          : hairHash % 6;
 
     const shirtMain = actor.color || '#2F855A';
     const shirtDark = shadeHex(shirtMain, -32);
@@ -2324,17 +2352,66 @@ export class Lobby2D {
     ctx.lineWidth = 1.6;
     ctx.stroke();
 
-    // Crisp white shirt collar / hoodie strings on front
+    // Outfit-specific torso details
     if (!facingBack) {
-      ctx.beginPath();
-      ctx.moveTo(x - 4.5, bodyY - 7);
-      ctx.lineTo(x, bodyY - 3);
-      ctx.lineTo(x + 4.5, bodyY - 7);
-      ctx.fillStyle = '#ffffff';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(30, 41, 59, 0.45)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
+      if (outfit === 'hoodie') {
+        // Hoodie pocket & white drawstrings
+        this.roundRect(ctx, x - 5.5, bodyY + 1, 11, 5.5, 2.5);
+        ctx.fillStyle = shirtDark;
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(x - 2.5, bodyY - 6.5);
+        ctx.lineTo(x - 2.5, bodyY - 1);
+        ctx.moveTo(x + 2.5, bodyY - 6.5);
+        ctx.lineTo(x + 2.5, bodyY - 1);
+        ctx.stroke();
+      } else if (outfit === 'shirt') {
+        // Crisp white collar + dark tie
+        ctx.beginPath();
+        ctx.moveTo(x - 5.5, bodyY - 7);
+        ctx.lineTo(x, bodyY - 2);
+        ctx.lineTo(x + 5.5, bodyY - 7);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(x - 1.3, bodyY - 3, 2.6, 8);
+      } else if (outfit === 'tshirt') {
+        // Sporty white chest stripe
+        ctx.fillStyle = 'rgba(255,255,255,0.85)';
+        ctx.fillRect(x - 9.5, bodyY - 1, 19, 3);
+      } else if (outfit === 'jacket') {
+        // Zip-up track jacket center zip + white shoulder piping
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(x, bodyY - 7);
+        ctx.lineTo(x, bodyY + 7.5);
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.7)';
+        ctx.fillRect(x - 9.5, bodyY - 6, 3, 12);
+        ctx.fillRect(x + 6.5, bodyY - 6, 3, 12);
+      } else if (outfit === 'aodai') {
+        // Traditional Áo dài stand collar + long front flap
+        this.roundRect(ctx, x - 4, bodyY - 8.5, 8, 3.5, 1.5);
+        ctx.fillStyle = '#fef3c7';
+        ctx.fill();
+        this.roundRect(ctx, x - 6, bodyY + 4, 12, 7.5, 3);
+        ctx.fillStyle = shirtMain;
+        ctx.fill();
+        ctx.strokeStyle = '#fde68a';
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+      } else {
+        // Clean collar for glasses / cap / crown
+        ctx.beginPath();
+        ctx.moveTo(x - 4.5, bodyY - 7);
+        ctx.lineTo(x, bodyY - 3);
+        ctx.lineTo(x + 4.5, bodyY - 7);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+      }
     }
 
     // 5. Chibi Head, Hair & Directional Eyes
@@ -2434,6 +2511,42 @@ export class Lobby2D {
 
       // Front Hair & Bangs (`kiểu tóc`)
       this.drawHairFrontLayer(ctx, headX, headY, headW, headH, hairStyle, hairPalette, shirtMain);
+
+      // Cute Glasses accessory
+      if (outfit === 'glasses') {
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 1.6;
+        ctx.fillStyle = 'rgba(224, 242, 254, 0.38)';
+        for (const gx of [leftEyeX, rightEyeX]) {
+          ctx.beginPath();
+          ctx.arc(gx, eyeY + 0.3, 3.6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.beginPath();
+        ctx.moveTo(leftEyeX + 3.6, eyeY + 0.3);
+        ctx.lineTo(rightEyeX - 3.6, eyeY + 0.3);
+        ctx.stroke();
+      }
+
+      // Golden Crown accessory
+      if (outfit === 'crown') {
+        const cy = headY - headH / 2 - 2;
+        ctx.beginPath();
+        ctx.moveTo(headX - 7, cy + 1);
+        ctx.lineTo(headX - 8, cy - 6);
+        ctx.lineTo(headX - 3, cy - 2);
+        ctx.lineTo(headX, cy - 8);
+        ctx.lineTo(headX + 3, cy - 2);
+        ctx.lineTo(headX + 8, cy - 6);
+        ctx.lineTo(headX + 7, cy + 1);
+        ctx.closePath();
+        ctx.fillStyle = '#fbbf24';
+        ctx.fill();
+        ctx.strokeStyle = '#b45309';
+        ctx.lineWidth = 1.3;
+        ctx.stroke();
+      }
     }
 
     ctx.restore();
@@ -2842,3 +2955,52 @@ export class Lobby2D {
     return `rgba(${r}, ${g}, ${b}, ${alpha})`;
   }
 }
+
+export function renderChibiPreview(canvas, { color, outfit, name } = {}) {
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const size = 96;
+
+  if (canvas.width !== size * dpr || canvas.height !== size * dpr) {
+    canvas.width = size * dpr;
+    canvas.height = size * dpr;
+  }
+
+  ctx.save();
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, size, size);
+
+  // Soft pastel circular backdrop
+  ctx.beginPath();
+  ctx.arc(size / 2, size / 2, 42, 0, Math.PI * 2);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = color || '#2F855A';
+  ctx.stroke();
+
+  // Scale up 2.5D Chibi character cleanly inside the preview frame
+  ctx.translate(size / 2, size / 2 + 12);
+  ctx.scale(1.55, 1.55);
+
+  const previewHelper = Object.create(Lobby2D.prototype);
+  previewHelper.elapsed = 0.2;
+  previewHelper.drawChibiCharacter(ctx, {
+    x: 0,
+    y: 0,
+    color: color || '#2F855A',
+    outfit: normalizeOutfit(outfit),
+    name: name || 'Người chơi',
+    moving: false,
+    walkPhase: 0,
+    facingX: 0,
+    facingY: 1,
+    idleSeed: 0.4,
+    isPlayer: false,
+    inMatch: false,
+  });
+
+  ctx.restore();
+}
+

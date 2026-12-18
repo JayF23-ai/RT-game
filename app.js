@@ -1,4 +1,10 @@
-import { Lobby2D, computePlayerStatus } from './lobby.js';
+import {
+  Lobby2D,
+  AVATAR_OUTFITS,
+  normalizeOutfit,
+  renderChibiPreview,
+  computePlayerStatus,
+} from './lobby.js';
 import { LeaderboardStore } from './leaderboard.js';
 import { WordChainGame } from './games/word-chain.js';
 import { RealtimeService } from './firebase-client.js';
@@ -80,10 +86,10 @@ class VocabHubApp {
       nicknameError: document.getElementById('nickname-error'),
       randomNameBtn: document.getElementById('random-name-btn'),
       colorPicker: document.getElementById('color-picker'),
-      iconPicker: document.getElementById('icon-picker'),
-      avatarPreview: document.getElementById('avatar-preview'),
-      avatarPreviewIcon: document.getElementById('avatar-preview-icon'),
+      outfitPicker: document.getElementById('outfit-picker'),
+      avatarPreviewCanvas: document.getElementById('avatar-preview-canvas'),
       avatarPreviewName: document.getElementById('avatar-preview-name'),
+      avatarPreviewOutfit: document.getElementById('avatar-preview-outfit'),
 
       lobbyCanvas: document.getElementById('lobby-canvas'),
       hudAvatar: document.getElementById('hud-avatar'),
@@ -190,10 +196,13 @@ class VocabHubApp {
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && parsed.name) {
+          const outfit = normalizeOutfit(parsed.outfit);
+          const outfitMeta = AVATAR_OUTFITS.find((o) => o.id === outfit);
           return {
             name: String(parsed.name).slice(0, 16),
             color: AVATAR_COLORS.includes(parsed.color) ? parsed.color : AVATAR_COLORS[0],
-            icon: AVATAR_ICONS.includes(parsed.icon) ? parsed.icon : AVATAR_ICONS[0],
+            outfit,
+            icon: outfitMeta ? outfitMeta.icon : AVATAR_OUTFITS[0].icon,
           };
         }
       }
@@ -203,7 +212,8 @@ class VocabHubApp {
     return {
       name: '',
       color: AVATAR_COLORS[0],
-      icon: AVATAR_ICONS[0],
+      outfit: AVATAR_OUTFITS[0].id,
+      icon: AVATAR_OUTFITS[0].icon,
     };
   }
 
@@ -249,20 +259,33 @@ class VocabHubApp {
       this.els.colorPicker.appendChild(btn);
     });
 
-    this.els.iconPicker.innerHTML = '';
-    AVATAR_ICONS.forEach((icon) => {
+    this.els.outfitPicker.innerHTML = '';
+    AVATAR_OUTFITS.forEach((item) => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'icon-btn';
-      btn.textContent = icon;
+      btn.className = 'outfit-btn';
       btn.setAttribute('role', 'radio');
-      btn.setAttribute('aria-label', `Biểu tượng ${icon}`);
-      btn.setAttribute('aria-checked', String(this.profile.icon === icon));
+      btn.setAttribute('aria-label', `Trang phục ${item.label}`);
+      btn.setAttribute('aria-checked', String(this.profile.outfit === item.id));
+
+      const iconSpan = document.createElement('span');
+      iconSpan.className = 'outfit-btn__icon';
+      iconSpan.setAttribute('aria-hidden', 'true');
+      iconSpan.textContent = item.icon;
+
+      const labelSpan = document.createElement('span');
+      labelSpan.className = 'outfit-btn__label';
+      labelSpan.textContent = item.label;
+
+      btn.appendChild(iconSpan);
+      btn.appendChild(labelSpan);
+
       btn.addEventListener('click', () => {
-        this.profile.icon = icon;
+        this.profile.outfit = item.id;
+        this.profile.icon = item.icon;
         this.updateEntryPreview();
       });
-      this.els.iconPicker.appendChild(btn);
+      this.els.outfitPicker.appendChild(btn);
     });
 
     this.els.nicknameInput.value = this.profile.name;
@@ -303,18 +326,26 @@ class VocabHubApp {
   }
 
   updateEntryPreview() {
-    this.els.avatarPreview.style.setProperty('--avatar-bg', this.profile.color);
-    this.els.avatarPreviewIcon.textContent = this.profile.icon;
+    const outfitMeta = AVATAR_OUTFITS.find((o) => o.id === this.profile.outfit) || AVATAR_OUTFITS[0];
+    this.profile.outfit = outfitMeta.id;
+    this.profile.icon = outfitMeta.icon;
+
+    renderChibiPreview(this.els.avatarPreviewCanvas, {
+      color: this.profile.color,
+      outfit: this.profile.outfit,
+      name: this.profile.name,
+    });
     this.els.avatarPreviewName.textContent = this.profile.name || 'Người chơi';
+    this.els.avatarPreviewOutfit.textContent = `${outfitMeta.icon} ${outfitMeta.label}`;
 
     const colorBtns = this.els.colorPicker.querySelectorAll('.swatch-btn');
     colorBtns.forEach((btn, idx) => {
       btn.setAttribute('aria-checked', String(AVATAR_COLORS[idx] === this.profile.color));
     });
 
-    const iconBtns = this.els.iconPicker.querySelectorAll('.icon-btn');
-    iconBtns.forEach((btn, idx) => {
-      btn.setAttribute('aria-checked', String(AVATAR_ICONS[idx] === this.profile.icon));
+    const outfitBtns = this.els.outfitPicker.querySelectorAll('.outfit-btn');
+    outfitBtns.forEach((btn, idx) => {
+      btn.setAttribute('aria-checked', String(AVATAR_OUTFITS[idx].id === this.profile.outfit));
     });
   }
 
@@ -582,6 +613,7 @@ class VocabHubApp {
       {
         name: this.profile.name,
         color: this.profile.color,
+        outfit: this.profile.outfit,
         icon: this.profile.icon,
         x: snap.x,
         y: snap.y,
@@ -623,6 +655,7 @@ class VocabHubApp {
     const payload = {
       name: this.profile.name,
       color: this.profile.color,
+      outfit: this.profile.outfit,
       icon: this.profile.icon,
       x,
       y,
