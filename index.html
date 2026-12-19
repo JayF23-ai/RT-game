@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=20261226" />
+  <link rel="stylesheet" href="style.css?v=20261227" />
 </head>
 <body>
   <div id="app">
@@ -455,7 +455,7 @@
           <button type="button" id="qd-back-lobby-btn" class="btn btn--surface btn--sm">
             ← Lobby
           </button>
-          <h2 class="qd-title">🏰 Quest Dungeon</h2>
+          <h2 class="qd-title">🏰 Dungeon Tower</h2>
           <div class="qd-header__actions">
             <button type="button" id="qd-sound-btn" class="btn btn--surface btn--sm" title="Toggle sound" aria-label="Toggle sound">
               🔊
@@ -469,23 +469,23 @@
           </div>
         </header>
 
-        <!-- Sub-view A: Chapter Select Hub -->
+        <!-- Sub-view A: Data-Driven Vertical Tower Floor Selector -->
         <div id="qd-view-hub" class="qd-subview">
           <div id="qd-hero-stats-bar" class="qd-stats-bar"></div>
           <div class="qd-section-head">
-            <h3>Select Adventure Chapter (9 Chapters · Solo PvE)</h3>
-            <p>Clear 5 monster stages to unlock the 3-phase Chapter Boss &amp; win Gacha Chests!</p>
+            <h3 id="qd-tower-title">Dungeon Tower · Solo PvE</h3>
+            <p id="qd-tower-subtitle">Climb each floor, clear 5 monster stages + the 3-phase Boss, and win Gacha Chests!</p>
           </div>
-          <div id="qd-chapters-grid" class="qd-chapters-grid"></div>
+          <div id="qd-chapters-grid" class="qd-tower-floors"></div>
         </div>
 
-        <!-- Sub-view B: Stages List for Selected Chapter -->
+        <!-- Sub-view B: Stages List for Selected Floor -->
         <div id="qd-view-stages" class="qd-subview" hidden>
           <div class="qd-stages-top">
             <button type="button" id="qd-stages-back-btn" class="btn btn--ghost btn--sm">
-              ← Chapters
+              ← Tower Floors
             </button>
-            <h3 id="qd-stages-chapter-title" class="qd-stages-title">Chapter</h3>
+            <h3 id="qd-stages-chapter-title" class="qd-stages-title">Floor</h3>
           </div>
           <div id="qd-stages-list" class="qd-stages-list"></div>
         </div>
@@ -630,6 +630,6 @@
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   </div>
 
-  <script type="module" src="app.js?v=20261226"></script>
+  <script type="module" src="app.js?v=20261227"></script>
 </body>
 </html>

@@ -114,8 +114,8 @@ export const EN = {
   'ws.statOpponent': 'Opponent',
 
   // Quest Dungeon
-  'qd.chaptersCount': '🏰 {cleared}/{total} Chapters',
-  'qd.maxBadgeFull': '👑 MAX · Completed 100%',
+  'qd.chaptersCount': '🏰 {cleared}/{total} Floors',
+  'qd.maxBadgeFull': '👑 MAX · Tower Cleared',
   'qd.maxBadge': '👑 MAX · Completed',
   'qd.loadingChapter': 'Loading chapter data...',
   'qd.loadChapterErr': 'Failed to load chapter: {msg}',
@@ -187,13 +187,20 @@ export const EN = {
   'qd.soundOnTitle': 'Sound ON (Click to mute)',
   'qd.soundOffTitle': 'Sound OFF (Click to unmute)',
 
-  // Dungeon Leaderboard
+  // Dungeon Leaderboard & Tower Floor Selector
+  'qd.towerTitle': 'Dungeon Tower · {total} Floors · Solo PvE',
+  'qd.towerSubtitle': 'Climb each floor, clear 5 stages + the 3-phase Boss, and win Gacha Chests!',
+  'qd.floorBadge': 'F{n}',
+  'qd.floorCleared': '✅ Cleared',
+  'qd.floorCurrent': '🔥 Climb Next',
+  'qd.floorInProgress': '⚔️ {done}/6',
+  'qd.floorOpen': '🏰 Enter',
   'qd.lbRank': 'Dungeon Rank',
   'qd.lbStages': 'Stages Cleared',
   'qd.lbMaxLabel': 'MAX · Completed',
   'qd.lbPower': 'Power',
-  'qd.lbEmpty': 'No adventurers ranked yet. Clear Stage 1 in Quest Dungeon to join!',
-  'qd.lbRowSub': '🏰 {ch}/{totalCh} ch · {st}/{totalSt} stages · ⚡ {power} ({gear}/3 gear)',
+  'qd.lbEmpty': 'No adventurers ranked yet. Clear Stage 1 in the Dungeon Tower to join!',
+  'qd.lbRowSub': '🏰 {ch}/{totalCh} fl · {st}/{totalSt} stages · ⚡ {power} ({gear}/3 gear)',
 };
 
 // Optional Vietnamese fallback labels for vocabulary direction/help context

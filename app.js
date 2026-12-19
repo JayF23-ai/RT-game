@@ -4,13 +4,13 @@ import {
   normalizeOutfit,
   renderChibiPreview,
   computePlayerStatus,
-} from './lobby.js?v=20261226';
-import { LeaderboardStore } from './leaderboard.js?v=20261226';
-import { WordChainGame } from './games/word-chain.js?v=20261226';
-import { WordScrambleGame } from './games/word-scramble.js?v=20261226';
-import { QuestDungeonGame } from './games/quest-dungeon.js?v=20261226';
-import { RealtimeService } from './firebase-client.js?v=20261226';
-import { t } from './utils/i18n.js?v=20261226';
+} from './lobby.js?v=20261227';
+import { LeaderboardStore } from './leaderboard.js?v=20261227';
+import { WordChainGame } from './games/word-chain.js?v=20261227';
+import { WordScrambleGame } from './games/word-scramble.js?v=20261227';
+import { QuestDungeonGame } from './games/quest-dungeon.js?v=20261227';
+import { RealtimeService } from './firebase-client.js?v=20261227';
+import { t } from './utils/i18n.js?v=20261227';
 
 const PROFILE_STORAGE_KEY = 'vocabhub_profile_v1';
 const SESSION_PROFILE_KEY = 'vocabhub_session_profile_v1';
@@ -776,7 +776,7 @@ class VocabHubApp {
   }
 
   handleLocalPlayerSync({ x, y, zone, status, zoneChanged }) {
-    if (!this.hasEnteredLobby) return;
+    if (!this.hasEnteredLobby || this.currentScreen !== 'lobby') return;
     const payload = {
       name: this.profile.name,
       color: this.profile.color,

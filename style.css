@@ -2041,19 +2041,26 @@ input[type="text"]:focus {
   color: var(--ink-secondary);
 }
 
+/* Data-Driven Vertical Dungeon Tower Floor Selector */
+.qd-tower-floors,
 .qd-chapters-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  display: flex;
+  flex-direction: column;
   gap: 10px;
+  max-height: min(64vh, 560px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 4px 4px 12px 2px;
 }
 
-.qd-chapter-card {
+.qd-tower-floor {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
   width: 100%;
   text-align: left;
-  padding: 14px;
+  padding: 12px 14px;
   border-radius: var(--radius-md);
   border: 1.5px solid var(--border-soft);
   border-left: 5px solid var(--chapter-accent, #2F855A);
@@ -2061,61 +2068,157 @@ input[type="text"]:focus {
   font-family: inherit;
   cursor: pointer;
   box-shadow: var(--shadow-sm);
-  transition: transform 0.14s ease, box-shadow 0.14s ease;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
 }
 
-.qd-chapter-card:hover {
+.qd-tower-floor:hover {
   transform: translateY(-2px);
   box-shadow: var(--shadow-md);
 }
 
-.qd-chapter-card--cleared {
+.qd-tower-floor--cleared {
   background: linear-gradient(135deg, #ffffff 0%, #f0fdf4 100%);
+  border-color: #bbf7d0;
 }
 
-.qd-chapter-card__icon {
-  font-size: 1.9rem;
-  width: 48px;
-  height: 48px;
-  border-radius: 14px;
+.qd-tower-floor--next {
+  border-color: var(--chapter-accent, #b91c1c);
+  box-shadow: 0 4px 14px rgba(185, 28, 28, 0.12);
+}
+
+.qd-tower-floor__rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.qd-tower-floor__num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 42px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--chapter-accent, #2F855A);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+
+.qd-tower-floor__icon {
+  font-size: 1.55rem;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
   background: #f8fafc;
   border: 1px solid #e2e8f0;
   display: grid;
   place-items: center;
-  flex-shrink: 0;
 }
 
-.qd-chapter-card__body {
+.qd-tower-floor__body {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
   min-width: 0;
   flex: 1;
 }
 
-.qd-chapter-card__title {
-  font-size: 0.96rem;
-  font-weight: 800;
-  color: var(--ink-primary);
-}
-
-.qd-chapter-card__sub {
-  font-size: 0.78rem;
-  color: var(--ink-secondary);
-}
-
-.qd-chapter-card__meta {
+.qd-tower-floor__top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+.qd-tower-floor__title {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--ink-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.qd-tower-floor__sub {
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
+}
+
+.qd-tower-floor__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
   margin-top: 4px;
-  font-size: 0.76rem;
+  flex-wrap: wrap;
+}
+
+.qd-tower-floor__boss {
+  font-size: 0.75rem;
   font-weight: 700;
   color: #475569;
 }
 
+.qd-tower-floor__prog-wrap {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-left: auto;
+}
+
+.qd-tower-floor__prog-bar {
+  width: 68px;
+  height: 7px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  overflow: hidden;
+}
+
+.qd-tower-floor__prog-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--chapter-accent, #2F855A);
+  transition: width 0.25s ease;
+}
+
+.qd-floor-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.qd-floor-status--cleared {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.qd-floor-status--next {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.qd-floor-status--progress {
+  background: #e0f2fe;
+  color: #075985;
+}
+
+.qd-floor-status--open {
+  background: #f1f5f9;
+  color: #475569;
+}
+
 .qd-chapter-progress {
+  font-size: 0.76rem;
+  font-weight: 800;
   color: var(--chapter-accent, #2F855A);
 }
 

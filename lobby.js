@@ -13,12 +13,12 @@ import {
   normalizeOutfit,
   drawEquippedCharacter,
   renderEquippedPreview,
-} from './utils/character-renderer.js?v=20261224';
+} from './utils/character-renderer.js?v=20261227';
 
 export { AVATAR_OUTFITS, normalizeOutfit };
 
-const WORLD_WIDTH = 1120;
-const WORLD_HEIGHT = 760;
+const WORLD_WIDTH = 1520;
+const WORLD_HEIGHT = 820;
 const MIN_WALK_X = 56;
 const MAX_WALK_X = WORLD_WIDTH - 56;
 const MIN_WALK_Y = 98; // Keeps character feet below the 2.5D top wall baseboard
@@ -127,20 +127,20 @@ export const LOBBY_ZONES = [
   },
   {
     id: 'quest-dungeon',
-    title: 'Dungeon Gate (Solo PvE)',
-    shortTitle: 'Dungeon Gate',
-    subtitle: '9 Chapters · Gacha Chests',
-    desc: 'Enter directly into Chapter Select · Hunt gear & climb Dungeon Rank',
+    title: 'Dungeon Tower (Solo PvE)',
+    shortTitle: 'Dungeon Tower',
+    subtitle: 'Climb Floors · Gacha Chests',
+    desc: 'Enter the Tower Floor Selector · Clear Bosses & hunt gear',
     icon: '🏰',
-    buttonText: 'Enter Quest Dungeon',
+    buttonText: 'Enter Dungeon Tower',
     status: 'active',
-    x: 560,
-    y: 122,
-    ringX: 560,
-    ringY: 204,
-    ringR: 46,
+    x: 1316,
+    y: 318,
+    ringX: 1316,
+    ringY: 468,
+    ringR: 52,
     accent: '#B91C1C',
-    obstacle: { x: 506, y: 98, w: 108, h: 48 },
+    obstacle: { x: 1230, y: 214, w: 172, h: 174 },
   },
 ];
 
@@ -154,13 +154,14 @@ const BOT_WAYPOINTS = [
   { x: 396, y: 392 },
   { x: 842, y: 562 },
   { x: 560, y: 280 },
+  { x: 1020, y: 398 },
 ];
 
 const BOT_PHRASES = [
   'Word Chain 1v1?',
   'Hello everyone!',
   'Cozy sofa lounge ✨',
-  'Let us climb the Leaderboard!',
+  'Dungeon Tower is to the right! 🏰',
 ];
 
 export const SIMULATED_BOTS_META = [
@@ -171,14 +172,16 @@ export const SIMULATED_BOTS_META = [
 // Multi-layered potted plant positions (all Y-sorted & walk-around decorative)
 const POTTED_PLANTS = [
   { x: 76, y: 122, scale: 1.08 },
-  { x: WORLD_WIDTH - 76, y: 122, scale: 1.08 },
+  { x: 1068, y: 122, scale: 1.04 },
   { x: 76, y: WORLD_HEIGHT - 68, scale: 1.08 },
-  { x: WORLD_WIDTH - 76, y: WORLD_HEIGHT - 68, scale: 1.08 },
+  { x: 1068, y: WORLD_HEIGHT - 68, scale: 1.04 },
   { x: 400, y: 132, scale: 0.92 },
   { x: 720, y: 132, scale: 0.92 },
   { x: 468, y: 358, scale: 0.86 },
   { x: 652, y: 358, scale: 0.86 },
   { x: 746, y: 668, scale: 0.94 },
+  { x: 1076, y: 308, scale: 0.96 },
+  { x: 1076, y: 488, scale: 0.96 },
 ];
 
 export function computePlayerStatus({ zone = '', inMatch = null } = {}) {
@@ -480,8 +483,8 @@ export class Lobby2D {
   }
 
   stepOutOfDungeonZone() {
-    this.player.x = 560;
-    this.player.y = 268;
+    this.player.x = 1316;
+    this.player.y = 554;
     this.player.target = null;
     this.player.moving = false;
     this.player.facingX = 0;
@@ -1065,9 +1068,48 @@ export class Lobby2D {
     this.roundRect(ctx, 24, 20, WORLD_WIDTH - 48, WORLD_HEIGHT - 44, 24);
     ctx.clip();
 
-    // A) Warm horizontal wood plank floor across common areas
+    // A) Warm horizontal wood plank floor across common lounge areas
     ctx.fillStyle = this.patterns.wood;
-    ctx.fillRect(24, 84, WORLD_WIDTH - 48, WORLD_HEIGHT - 108);
+    ctx.fillRect(24, 84, 1074, WORLD_HEIGHT - 108);
+
+    // A2) Dedicated Dungeon Tower District — Stone Courtyard (x: 1096..WORLD_WIDTH - 24)
+    const courtX = 1096;
+    const courtW = WORLD_WIDTH - 24 - courtX;
+    ctx.fillStyle = '#313847';
+    ctx.fillRect(courtX, 84, courtW, WORLD_HEIGHT - 108);
+
+    // Subtle stone flagstone grid inside the Dungeon Tower courtyard
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.34)';
+    ctx.lineWidth = 1.4;
+    for (let sy = 96; sy < WORLD_HEIGHT - 24; sy += 36) {
+      ctx.beginPath();
+      ctx.moveTo(courtX, sy);
+      ctx.lineTo(WORLD_WIDTH - 24, sy);
+      ctx.stroke();
+      const rowOffset = ((sy - 96) / 36) % 2 === 0 ? 0 : 24;
+      for (let sx = courtX + rowOffset; sx < WORLD_WIDTH - 24; sx += 48) {
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx, Math.min(WORLD_HEIGHT - 24, sy + 36));
+        ctx.stroke();
+      }
+    }
+
+    // Atmospheric mystic crimson/amber glow around Dungeon Tower foundation
+    const towerAura = ctx.createRadialGradient(1316, 360, 26, 1316, 360, 220);
+    towerAura.addColorStop(0, 'rgba(220, 38, 38, 0.22)');
+    towerAura.addColorStop(0.55, 'rgba(245, 158, 11, 0.1)');
+    towerAura.addColorStop(1, 'rgba(15, 23, 42, 0)');
+    ctx.fillStyle = towerAura;
+    ctx.fillRect(courtX, 84, courtW, WORLD_HEIGHT - 108);
+
+    // Stone border masonry dividing the cozy lobby from the Dungeon Courtyard
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(courtX - 6, 84, 12, 268);
+    ctx.fillRect(courtX - 6, 444, 12, WORLD_HEIGHT - 468);
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(courtX - 4, 84, 3, 268);
+    ctx.fillRect(courtX - 4, 444, 3, WORLD_HEIGHT - 468);
 
     // B) Pastel / cream ceramic tile floor for the Grand Central Lobby Plaza & Main Walkways
     ctx.save();
@@ -1075,9 +1117,9 @@ export class Lobby2D {
     // Grand central hall rectangle with rounded corners
     this.addSubRoundRect(ctx, 412, 248, 296, 292, 36);
     // Horizontal main promenade connecting left & right wings
-    this.addSubRoundRect(ctx, 240, 356, 640, 84, 28);
+    this.addSubRoundRect(ctx, 240, 356, 680, 84, 28);
     // South entrance foyer walkway
-    this.addSubRoundRect(ctx, 502, 520, 116, 204, 16);
+    this.addSubRoundRect(ctx, 502, 520, 116, WORLD_HEIGHT - 556, 16);
     ctx.fillStyle = this.patterns.tile;
     ctx.fill();
 
@@ -1085,6 +1127,35 @@ export class Lobby2D {
     ctx.lineWidth = 3;
     ctx.strokeStyle = 'rgba(186, 158, 120, 0.55)';
     ctx.stroke();
+    ctx.restore();
+
+    // B2) Cobblestone Adventure Path leading from main promenade to the Dungeon Tower Gate
+    ctx.save();
+    this.roundRect(ctx, 916, 362, 316, 72, 22);
+    ctx.fillStyle = '#475569';
+    ctx.fill();
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Vertical cobblestone spur down into the Tower activation ring
+    this.roundRect(ctx, 1256, 384, 120, 146, 26);
+    ctx.fillStyle = '#475569';
+    ctx.fill();
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Glowing amber rune stepping stones guiding the player to the Tower
+    const stonePulse = 0.5 + Math.sin(this.elapsed * 3.2) * 0.25;
+    for (let sx = 948; sx <= 1228; sx += 46) {
+      this.roundRect(ctx, sx, 386, 28, 24, 7);
+      ctx.fillStyle = '#64748b';
+      ctx.fill();
+      ctx.strokeStyle = `rgba(251, 191, 36, ${stonePulse})`;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
     ctx.restore();
 
     // Soft ambient floor shadow along left, right, and top walls
@@ -1095,18 +1166,20 @@ export class Lobby2D {
     ctx.fillRect(36, 88, WORLD_WIDTH - 72, 20);
 
     // C) 2.5D Top Architectural Wall (Roof Cap + Vertical Elevation Face + Wainscoting)
-    // Wall plaster upper face
+    // Wall plaster upper face (warm cream in lounge, dark slate stone in Dungeon Courtyard)
     ctx.fillStyle = '#efe5d4';
-    ctx.fillRect(24, 34, WORLD_WIDTH - 48, 34);
+    ctx.fillRect(24, 34, 1072, 34);
+    ctx.fillStyle = '#3b4252';
+    ctx.fillRect(courtX, 34, courtW, 50);
 
-    // Warm oak wainscoting lower paneling
+    // Warm oak wainscoting lower paneling (lounge only)
     ctx.fillStyle = '#d6be9c';
-    ctx.fillRect(24, 68, WORLD_WIDTH - 48, 16);
+    ctx.fillRect(24, 68, 1072, 16);
 
     // Subtle vertical wainscoting grooves
     ctx.strokeStyle = 'rgba(138, 106, 70, 0.28)';
     ctx.lineWidth = 1;
-    for (let x = 48; x < WORLD_WIDTH - 40; x += 28) {
+    for (let x = 48; x < courtX - 4; x += 28) {
       ctx.beginPath();
       ctx.moveTo(x, 69);
       ctx.lineTo(x, 84);
@@ -1115,21 +1188,23 @@ export class Lobby2D {
 
     // Chair rail & floor baseboard molding
     ctx.fillStyle = '#b99972';
-    ctx.fillRect(24, 66, WORLD_WIDTH - 48, 3);
+    ctx.fillRect(24, 66, 1072, 3);
     ctx.fillStyle = '#9c7b56';
-    ctx.fillRect(24, 84, WORLD_WIDTH - 48, 4.5);
+    ctx.fillRect(24, 84, 1072, 4.5);
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(courtX, 84, courtW, 4.5);
 
-    // Sunlit windows with wooden frames & sills on the vertical wall face
+    // Sunlit windows with wooden frames & sills on the lounge wall face
     const windowXs = [156, 310, 722, 876];
     for (const wx of windowXs) {
       this.drawWallWindow(ctx, wx, 39, 86, 34);
     }
 
-    // Center wall decorative VocabHub crest plaque & wall clock
+    // Center wall decorative VocabHub crest plaque
     this.drawCenterWallDecor(ctx, 560, 40);
 
     // Warm wall sconces casting golden glow
-    const sconceXs = [118, 274, 428, 692, 846, 1000];
+    const sconceXs = [118, 274, 428, 692, 846, 1000, 1146, 1446];
     for (const sx of sconceXs) {
       this.drawWallSconce(ctx, sx, 48);
     }
@@ -1161,7 +1236,7 @@ export class Lobby2D {
     ctx.fillStyle = '#4a3d36';
     this.roundRect(ctx, 26, WORLD_HEIGHT - 36, 476, 13, 6);
     ctx.fill();
-    this.roundRect(ctx, 618, WORLD_HEIGHT - 36, 476, 13, 6);
+    this.roundRect(ctx, 618, WORLD_HEIGHT - 36, WORLD_WIDTH - 618 - 26, 13, 6);
     ctx.fill();
 
     // Coir welcome mat at south doorway
@@ -1355,8 +1430,14 @@ export class Lobby2D {
     list.push({ sortY: 706, draw: (c) => this.drawBookshelf25D(c, 396, 666, 94, 40) });
     list.push({ sortY: 706, draw: (c) => this.drawBookshelf25D(c, 630, 666, 94, 40) });
 
-    // 2. Quest Dungeon 2.5D Stone Portal Archway in top-center alcove
-    list.push({ sortY: 150, draw: (c) => this.drawDungeonPortal25D(c, 506, 86, 108, 62) });
+    // 2. Study Alcove Desk in top-center alcove (restored after moving Dungeon to its own Tower District)
+    list.push({ sortY: 174, draw: (c) => this.drawStudyAlcoveDesk(c, 514, 124, 92, 46) });
+
+    // 2b. Dedicated Dungeon Tower District — Directional Sign, Courtyard Braziers & Multi-Story Tower
+    list.push({ sortY: 356, draw: (c) => this.drawTowerDirectionSign25D(c, 1022, 326) });
+    list.push({ sortY: 350, draw: (c) => this.drawCourtyardBrazier25D(c, 1118, 336) });
+    list.push({ sortY: 468, draw: (c) => this.drawCourtyardBrazier25D(c, 1118, 454) });
+    list.push({ sortY: 394, draw: (c) => this.drawDungeonTower25D(c, 1222, 134, 188, 260) });
 
     // 3. Zone 1 — Word Chain Study Table & Chairs
     list.push({ sortY: 168, draw: (c) => this.drawChairBack25D(c, 198, 154, '#5fa37a') });
@@ -1867,103 +1948,346 @@ export class Lobby2D {
     ctx.restore();
   }
 
-  drawDungeonPortal25D(ctx, x, y, w, h) {
+  drawTowerDirectionSign25D(ctx, x, y) {
     ctx.save();
-    const cx = x + w / 2;
-    const pulse = 0.72 + Math.sin(this.elapsed * 3.4) * 0.24;
-
     // Ground shadow
     ctx.beginPath();
-    ctx.ellipse(cx, y + h + 4, w * 0.56, 12, 0, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.24)';
+    ctx.ellipse(x, y + 26, 18, 6, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.2)';
     ctx.fill();
 
-    // Stone dais / steps
-    this.roundRect(ctx, x - 6, y + h - 8, w + 12, 16, 6);
-    ctx.fillStyle = '#64748b';
+    // Wooden post
+    ctx.fillStyle = '#6b4728';
+    ctx.fillRect(x - 3.5, y - 4, 7, 30);
+    ctx.strokeStyle = '#432814';
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(x - 3.5, y - 4, 7, 30);
+
+    // Arrow-shaped signpost board pointing right toward Dungeon Tower
+    ctx.beginPath();
+    ctx.moveTo(x - 42, y - 16);
+    ctx.lineTo(x + 34, y - 16);
+    ctx.lineTo(x + 48, y - 4);
+    ctx.lineTo(x + 34, y + 8);
+    ctx.lineTo(x - 42, y + 8);
+    ctx.closePath();
+    ctx.fillStyle = '#7c2d12';
     ctx.fill();
-    ctx.strokeStyle = '#334155';
-    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 1.8;
     ctx.stroke();
 
-    // Outer stone arch frame
+    ctx.fillStyle = '#fef3c7';
+    ctx.font = '800 9.5px "Be Vietnam Pro", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('🏰 TOWER →', x + 1, y - 4);
+    ctx.restore();
+  }
+
+  drawCourtyardBrazier25D(ctx, x, y) {
+    ctx.save();
+    const flicker = Math.sin(this.elapsed * 8.5 + y * 0.1) * 1.8;
+
+    // Warm ground glow
+    const glow = ctx.createRadialGradient(x, y - 4, 4, x, y - 4, 42 + flicker * 2);
+    glow.addColorStop(0, 'rgba(251, 146, 60, 0.42)');
+    glow.addColorStop(0.55, 'rgba(245, 158, 11, 0.16)');
+    glow.addColorStop(1, 'rgba(245, 158, 11, 0)');
+    ctx.fillStyle = glow;
     ctx.beginPath();
-    ctx.moveTo(x + 4, y + h);
-    ctx.lineTo(x + 4, y + 24);
-    ctx.quadraticCurveTo(x + 4, y - 4, cx, y - 4);
-    ctx.quadraticCurveTo(x + w - 4, y - 4, x + w - 4, y + 24);
-    ctx.lineTo(x + w - 4, y + h);
+    ctx.arc(x, y - 4, 44, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Stone pedestal base
+    ctx.beginPath();
+    ctx.ellipse(x, y + 12, 14, 6, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+    ctx.fill();
+
+    this.roundRect(ctx, x - 9, y - 2, 18, 14, 4);
+    ctx.fillStyle = '#475569';
+    ctx.fill();
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Iron fire bowl
+    ctx.beginPath();
+    ctx.ellipse(x, y - 3, 12, 6, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#1e293b';
+    ctx.fill();
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    // Layered animated flame
+    ctx.beginPath();
+    ctx.moveTo(x - 7, y - 3);
+    ctx.quadraticCurveTo(x - 4, y - 16 - flicker, x, y - 21 - flicker);
+    ctx.quadraticCurveTo(x + 4, y - 16 - flicker, x + 7, y - 3);
     ctx.closePath();
+    ctx.fillStyle = '#f97316';
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(x - 3.5, y - 3);
+    ctx.quadraticCurveTo(x, y - 13 - flicker * 0.7, x + 3.5, y - 3);
+    ctx.closePath();
+    ctx.fillStyle = '#fef08a';
+    ctx.fill();
+    ctx.restore();
+  }
+
+  drawDungeonTower25D(ctx, x, y, w, h) {
+    ctx.save();
+    const cx = x + w / 2;
+    const baseY = y + h;
+    const pulse = 0.72 + Math.sin(this.elapsed * 3.4) * 0.24;
+    const flicker = Math.sin(this.elapsed * 9.2) * 1.6;
+    const floatY = Math.sin(this.elapsed * 2.8) * 4;
+
+    // 1. Animated arcane ground aura + deep drop shadow
+    ctx.beginPath();
+    ctx.ellipse(cx, baseY + 6, w * 0.62, 22, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.38)';
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.ellipse(cx, baseY + 4, w * 0.58 + Math.sin(this.elapsed * 2.5) * 4, 19, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(251, 191, 36, ${0.38 * pulse})`;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // 2. Wide Stepped Stone Foundation Dais
+    this.roundRect(ctx, x - 12, baseY - 14, w + 24, 24, 9);
     ctx.fillStyle = '#475569';
     ctx.fill();
     ctx.strokeStyle = '#1e293b';
     ctx.lineWidth = 2.2;
     ctx.stroke();
 
-    // Stone brick accents on pillars
-    ctx.strokeStyle = 'rgba(15, 23, 42, 0.35)';
+    // 3. Story 1 (Ground Fortified Keep: wide stone walls + gate)
+    const s1X = x + 6;
+    const s1Y = y + 146;
+    const s1W = w - 12;
+    const s1H = h - 146;
+    this.roundRect(ctx, s1X, s1Y, s1W, s1H, 8);
+    ctx.fillStyle = '#475569';
+    ctx.fill();
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+
+    // Side shadow bevel on Story 1 for 2.5D depth
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+    ctx.fillRect(s1X + s1W - 22, s1Y + 2, 20, s1H - 4);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+    ctx.fillRect(s1X + 2, s1Y + 2, 16, s1H - 4);
+
+    // Masonry brick courses on Story 1
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.32)';
     ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.moveTo(x + 4, y + 36);
-    ctx.lineTo(x + 20, y + 36);
-    ctx.moveTo(x + w - 20, y + 36);
-    ctx.lineTo(x + w - 4, y + 36);
-    ctx.moveTo(x + 4, y + 49);
-    ctx.lineTo(x + 20, y + 49);
-    ctx.moveTo(x + w - 20, y + 49);
-    ctx.lineTo(x + w - 4, y + 49);
+    for (let by = s1Y + 22; by < baseY - 10; by += 20) {
+      ctx.beginPath();
+      ctx.moveTo(s1X + 4, by);
+      ctx.lineTo(s1X + s1W - 4, by);
+      ctx.stroke();
+    }
+
+    // Story 1 Battlement Ledge
+    this.roundRect(ctx, s1X - 6, s1Y - 8, s1W + 12, 12, 4);
+    ctx.fillStyle = '#64748b';
+    ctx.fill();
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 1.8;
     ctx.stroke();
 
-    // Inner glowing portal vortex
-    ctx.beginPath();
-    ctx.moveTo(x + 20, y + h);
-    ctx.lineTo(x + 20, y + 26);
-    ctx.quadraticCurveTo(x + 20, y + 8, cx, y + 8);
-    ctx.quadraticCurveTo(x + w - 20, y + 8, x + w - 20, y + 26);
-    ctx.lineTo(x + w - 20, y + h);
-    ctx.closePath();
-    const grad = ctx.createRadialGradient(cx, y + 36, 4, cx, y + 36, 36);
-    grad.addColorStop(0, `rgba(251, 191, 36, ${0.88 * pulse})`);
-    grad.addColorStop(0.5, `rgba(185, 28, 28, ${0.85 * pulse})`);
-    grad.addColorStop(1, '#1e1b4b');
-    ctx.fillStyle = grad;
+    // 4. Story 2 (Middle Keep with Arched Windows & Crimson-Gold Banners)
+    const s2X = x + 22;
+    const s2Y = y + 72;
+    const s2W = w - 44;
+    const s2H = 74;
+    this.roundRect(ctx, s2X, s2Y, s2W, s2H, 6);
+    ctx.fillStyle = '#526074';
     ctx.fill();
-    ctx.strokeStyle = '#f59e0b';
-    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 2.2;
     ctx.stroke();
 
-    // Keystone emblem at top of arch
-    this.roundRect(ctx, cx - 10, y - 7, 20, 14, 4);
-    ctx.fillStyle = '#334155';
+    // Story 2 depth shading
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+    ctx.fillRect(s2X + s2W - 18, s2Y + 2, 16, s2H - 4);
+
+    // Glowing Gothic arched windows on Story 2
+    for (const wx of [cx - 32, cx, cx + 32]) {
+      ctx.beginPath();
+      ctx.moveTo(wx - 7, s2Y + 42);
+      ctx.lineTo(wx - 7, s2Y + 24);
+      ctx.quadraticCurveTo(wx, s2Y + 14, wx + 7, s2Y + 24);
+      ctx.lineTo(wx + 7, s2Y + 42);
+      ctx.closePath();
+      ctx.fillStyle = `rgba(251, 191, 36, ${0.78 * pulse})`;
+      ctx.fill();
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    }
+
+    // Hanging crimson & gold banners flanking Story 2
+    for (const bx of [s2X + 9, s2X + s2W - 21]) {
+      ctx.beginPath();
+      ctx.moveTo(bx, s2Y + 12);
+      ctx.lineTo(bx + 12, s2Y + 12);
+      ctx.lineTo(bx + 12, s2Y + 52);
+      ctx.lineTo(bx + 6, s2Y + 44);
+      ctx.lineTo(bx, s2Y + 52);
+      ctx.closePath();
+      ctx.fillStyle = '#b91c1c';
+      ctx.fill();
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+    }
+
+    // Story 2 Battlement Ledge
+    this.roundRect(ctx, s2X - 5, s2Y - 8, s2W + 10, 11, 4);
+    ctx.fillStyle = '#64748b';
+    ctx.fill();
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    // 5. Story 3 (Upper Spire Crown + Crenellations + Floating Arcane Beacon)
+    const s3X = x + 42;
+    const s3Y = y + 18;
+    const s3W = w - 84;
+    const s3H = 54;
+    this.roundRect(ctx, s3X, s3Y, s3W, s3H, 5);
+    ctx.fillStyle = '#5c6b80';
+    ctx.fill();
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    // Crenellated roof battlements (merlons)
+    const merlonW = 14;
+    for (let mx = s3X - 4; mx <= s3X + s3W - 10; mx += 22) {
+      this.roundRect(ctx, mx, s3Y - 10, merlonW, 13, 3);
+      ctx.fillStyle = '#64748b';
+      ctx.fill();
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    }
+
+    // Spire center emblem window
+    ctx.beginPath();
+    ctx.arc(cx, s3Y + 28, 10, 0, Math.PI * 2);
+    ctx.fillStyle = '#1e1b4b';
     ctx.fill();
     ctx.strokeStyle = '#f59e0b';
-    ctx.lineWidth = 1.4;
+    ctx.lineWidth = 2;
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(cx, y, 3.2, 0, Math.PI * 2);
+    ctx.arc(cx, s3Y + 28, 5, 0, Math.PI * 2);
     ctx.fillStyle = `rgba(253, 224, 71, ${pulse})`;
     ctx.fill();
 
-    // Twin flickering torches flanking the gate
-    const flicker = Math.sin(this.elapsed * 9) * 1.4;
-    for (const tx of [x + 11, x + w - 11]) {
-      // Sconce
+    // Floating Arcane Beacon Crystal above Tower Crown
+    const crystalY = s3Y - 22 + floatY;
+    const beaconGlow = ctx.createRadialGradient(cx, crystalY, 2, cx, crystalY, 22);
+    beaconGlow.addColorStop(0, `rgba(253, 224, 71, ${0.65 * pulse})`);
+    beaconGlow.addColorStop(1, 'rgba(245, 158, 11, 0)');
+    ctx.fillStyle = beaconGlow;
+    ctx.beginPath();
+    ctx.arc(cx, crystalY, 22, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(cx, crystalY - 11);
+    ctx.lineTo(cx + 8, crystalY);
+    ctx.lineTo(cx, crystalY + 11);
+    ctx.lineTo(cx - 8, crystalY);
+    ctx.closePath();
+    ctx.fillStyle = '#fbbf24';
+    ctx.fill();
+    ctx.strokeStyle = '#fef3c7';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    // 6. Grand Glowing Portal Gate on Ground Floor
+    const gateW = 76;
+    const gateH = 74;
+    const gx = cx - gateW / 2;
+    const gy = baseY - gateH;
+
+    // Stone gate arch frame
+    ctx.beginPath();
+    ctx.moveTo(gx - 8, baseY);
+    ctx.lineTo(gx - 8, gy + 28);
+    ctx.quadraticCurveTo(gx - 8, gy - 6, cx, gy - 6);
+    ctx.quadraticCurveTo(gx + gateW + 8, gy - 6, gx + gateW + 8, gy + 28);
+    ctx.lineTo(gx + gateW + 8, baseY);
+    ctx.closePath();
+    ctx.fillStyle = '#334155';
+    ctx.fill();
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    // Inner swirling portal vortex
+    ctx.beginPath();
+    ctx.moveTo(gx, baseY);
+    ctx.lineTo(gx, gy + 30);
+    ctx.quadraticCurveTo(gx, gy + 4, cx, gy + 4);
+    ctx.quadraticCurveTo(gx + gateW, gy + 4, gx + gateW, gy + 30);
+    ctx.lineTo(gx + gateW, baseY);
+    ctx.closePath();
+
+    const vortexGrad = ctx.createRadialGradient(cx, gy + 42, 5, cx, gy + 42, 46);
+    vortexGrad.addColorStop(0, `rgba(254, 240, 138, ${0.95 * pulse})`);
+    vortexGrad.addColorStop(0.42, `rgba(220, 38, 38, ${0.9 * pulse})`);
+    vortexGrad.addColorStop(0.8, '#312e81');
+    vortexGrad.addColorStop(1, '#0f172a');
+    ctx.fillStyle = vortexGrad;
+    ctx.fill();
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Rotating arcane ring inside portal
+    ctx.save();
+    ctx.translate(cx, gy + 42);
+    ctx.rotate(this.elapsed * 1.4);
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    ctx.arc(0, 0, 20, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(254, 243, 199, ${0.65 * pulse})`;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    // 7. Twin Flickering Wall Torches Flanking the Gate
+    for (const tx of [gx - 18, gx + gateW + 18]) {
       ctx.fillStyle = '#1e293b';
-      ctx.fillRect(tx - 2.5, y + 25, 5, 10);
-      // Glow halo
+      ctx.fillRect(tx - 3, gy + 26, 6, 13);
+
       ctx.beginPath();
-      ctx.arc(tx, y + 22, 9 + flicker * 0.5, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(251, 146, 60, 0.28)';
+      ctx.arc(tx, gy + 22, 13 + flicker * 0.7, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(251, 146, 60, 0.34)';
       ctx.fill();
-      // Flame
+
       ctx.beginPath();
-      ctx.moveTo(tx - 3.5, y + 25);
-      ctx.quadraticCurveTo(tx, y + 14 - flicker, tx + 3.5, y + 25);
+      ctx.moveTo(tx - 4.5, gy + 26);
+      ctx.quadraticCurveTo(tx, gy + 12 - flicker, tx + 4.5, gy + 26);
       ctx.closePath();
       ctx.fillStyle = '#fb923c';
       ctx.fill();
+
       ctx.beginPath();
-      ctx.arc(tx, y + 22.5, 2, 0, Math.PI * 2);
+      ctx.arc(tx, gy + 23, 2.5, 0, Math.PI * 2);
       ctx.fillStyle = '#fef08a';
       ctx.fill();
     }
@@ -2863,7 +3187,7 @@ export class Lobby2D {
     if (zone.id === 'speed-quiz') labelY = 150;
     if (zone.id === 'word-scramble') labelY = zone.obstacle.y + zone.obstacle.h + 30;
     if (zone.id === 'leaderboard') labelY = 278;
-    if (zone.id === 'quest-dungeon') labelY = 66;
+    if (zone.id === 'quest-dungeon') labelY = 104;
 
     ctx.save();
     const titleText = `${zone.icon} ${zone.shortTitle}`;

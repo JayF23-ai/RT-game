@@ -1,14 +1,14 @@
-// Quest Dungeon (Solo PvE) + Gacha Chests + Equipment Inventory + Separate Dungeon Leaderboard
-// Lazy-loads 5 chapters from chapters/chapters-index.json, persists detailed progress in localStorage
-// per Nickname, and syncs milestone summaries to Firebase RTDB `dungeonLeaderboard/{playerKey}`.
+// Quest Dungeon / Dungeon Tower (Solo PvE) + Gacha Chests + Equipment Inventory + Separate Dungeon Leaderboard
+// Dynamically lazy-loads any number of floors/chapters from chapters/chapters-index.json,
+// persists detailed progress in localStorage per Nickname, and syncs milestone summaries to Firebase RTDB.
 
-import { nicknameToKey } from '../firebase-client.js?v=20261226';
-import { t } from '../utils/i18n.js?v=20261226';
+import { nicknameToKey } from '../firebase-client.js?v=20261227';
+import { t } from '../utils/i18n.js?v=20261227';
 import {
   RARITY_META,
   drawEquippedCharacter,
   renderEquippedPreview,
-} from '../utils/character-renderer.js?v=20261226';
+} from '../utils/character-renderer.js?v=20261227';
 import {
   getDungeonStorageKey,
   createEmptyDungeonSave,
@@ -17,7 +17,7 @@ import {
   mergeDungeonSaves,
   recoverFromLeaderboardSnapshot,
   mergeLeaderboardMilestone,
-} from '../utils/dungeon-storage.js?v=20261226';
+} from '../utils/dungeon-storage.js?v=20261227';
 
 const BASE_HP = 100;
 const BASE_ATK = 22;
@@ -246,6 +246,7 @@ export class QuestDungeonGame {
       battleView: document.getElementById('qd-view-battle'),
 
       heroStatsBar: document.getElementById('qd-hero-stats-bar'),
+      towerTitle: document.getElementById('qd-tower-title'),
       chaptersGrid: document.getElementById('qd-chapters-grid'),
 
       stagesBackBtn: document.getElementById('qd-stages-back-btn'),
@@ -311,7 +312,7 @@ export class QuestDungeonGame {
 
   async loadItemsData() {
     try {
-      const res = await fetch('./items-data.json?v=20261224');
+      const res = await fetch('./items-data.json?v=20261227');
       if (!res.ok) throw new Error('HTTP error');
       const data = await res.json();
       if (Array.isArray(data)) {
@@ -328,22 +329,31 @@ export class QuestDungeonGame {
 
   async loadChaptersIndex() {
     try {
-      const res = await fetch('./chapters/chapters-index.json?v=20261224');
+      const res = await fetch('./chapters/chapters-index.json?v=20261227');
       if (!res.ok) throw new Error('HTTP error');
       const data = await res.json();
       if (Array.isArray(data)) {
         this.chaptersIndex = data;
+        this.refreshVisibleViewsAfterHydration();
       }
     } catch (err) {
       console.warn('[QuestDungeon] Failed to load chapters-index.json:', err);
     }
   }
 
+  getTotalFloors() {
+    if (Array.isArray(this.chaptersIndex) && this.chaptersIndex.length > 0) {
+      return this.chaptersIndex.length;
+    }
+    const savedKeys = Object.keys(this.saveData?.clearedStages || {});
+    return Math.max(1, savedKeys.length);
+  }
+
   async loadChapterData(chapterMeta) {
     if (this.chapterCache.has(chapterMeta.id)) {
       return this.chapterCache.get(chapterMeta.id);
     }
-    const res = await fetch(`./${chapterMeta.file}?v=20261224`);
+    const res = await fetch(`./${chapterMeta.file}?v=20261227`);
     if (!res.ok) throw new Error(`Failed to load ${chapterMeta.file}`);
     const data = await res.json();
     this.chapterCache.set(chapterMeta.id, data);
@@ -487,7 +497,7 @@ export class QuestDungeonGame {
       this.chaptersIndex.length > 0
         ? this.chaptersIndex.map((c) => c.id)
         : Object.keys(this.saveData.clearedStages || {});
-    const totalChapters = Math.max(1, this.chaptersIndex.length || 9);
+    const totalChapters = this.getTotalFloors();
     const totalStages = totalChapters * 6;
 
     let stagesCleared = 0;
@@ -501,7 +511,10 @@ export class QuestDungeonGame {
       if (uniqueStages.has(6)) chaptersCleared += 1;
     }
 
-    const completedAll = chaptersCleared >= totalChapters && stagesCleared >= totalStages;
+    const completedAll =
+      this.chaptersIndex.length > 0 &&
+      chaptersCleared >= totalChapters &&
+      stagesCleared >= totalStages;
     return { chaptersCleared, stagesCleared, totalChapters, totalStages, completedAll };
   }
 
@@ -514,7 +527,7 @@ export class QuestDungeonGame {
     const rawName = String(val.nickname || val.name || '').trim();
     if (!rawName) return null;
 
-    const totalChapters = Math.max(1, this.chaptersIndex.length || 9);
+    const totalChapters = this.getTotalFloors();
     const totalStages = totalChapters * 6;
     const chaptersCleared = Math.max(0, Number(val.chaptersCleared) || 0);
     const stagesCleared = Math.max(0, Number(val.stagesCleared) || 0);
@@ -522,7 +535,9 @@ export class QuestDungeonGame {
     const powerScore = Math.max(0, Number(val.powerScore) || 0);
     const equipped = val.equipped && typeof val.equipped === 'object' ? val.equipped : {};
     const completedAll =
-      Boolean(val.completedAll) || (chaptersCleared >= totalChapters && stagesCleared >= totalStages);
+      this.chaptersIndex.length > 0
+        ? chaptersCleared >= totalChapters && stagesCleared >= totalStages
+        : Boolean(val.completedAll);
 
     return {
       key: String(key || val.key || nicknameToKey(rawName)),
@@ -716,9 +731,9 @@ export class QuestDungeonGame {
         const dungeonScore = Math.max(remoteMe.dungeonScore, localEntry.dungeonScore);
         const powerScore = Math.max(remoteMe.powerScore, localEntry.powerScore);
         const completedAll =
-          remoteMe.completedAll ||
-          localEntry.completedAll ||
-          (chaptersCleared >= localCounts.totalChapters && stagesCleared >= localCounts.totalStages);
+          this.chaptersIndex.length > 0
+            ? chaptersCleared >= localCounts.totalChapters && stagesCleared >= localCounts.totalStages
+            : Boolean(remoteMe.completedAll) || localEntry.completedAll;
 
         mergedMap.set(localEntry.key, {
           ...remoteMe,
@@ -742,7 +757,11 @@ export class QuestDungeonGame {
 
     const myIdx = sorted.findIndex((e) => e.key === myKey);
     const myEntry = myIdx >= 0 ? sorted[myIdx] : localEntry;
-    const isMeMax = Boolean(myEntry?.completedAll || localCounts.completedAll);
+    const isMeMax =
+      this.chaptersIndex.length > 0
+        ? (myEntry ? myEntry.chaptersCleared : localCounts.chaptersCleared) >= localCounts.totalChapters &&
+          (myEntry ? myEntry.stagesCleared : localCounts.stagesCleared) >= localCounts.totalStages
+        : Boolean(myEntry?.completedAll || localCounts.completedAll);
 
     if (summaryEl) {
       summaryEl.innerHTML = `
@@ -780,9 +799,10 @@ export class QuestDungeonGame {
       const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
       const gearCount = ['weapon', 'shield', 'charm'].filter((s) => member.equipped?.[s]).length;
       const isMax =
-        Boolean(member.completedAll) ||
-        (member.chaptersCleared >= localCounts.totalChapters &&
-          member.stagesCleared >= localCounts.totalStages);
+        this.chaptersIndex.length > 0
+          ? member.chaptersCleared >= localCounts.totalChapters &&
+            member.stagesCleared >= localCounts.totalStages
+          : Boolean(member.completedAll);
 
       li.innerHTML = `
         <div class="lb-rank">${medal}</div>
@@ -958,36 +978,90 @@ export class QuestDungeonGame {
   }
 
   renderChaptersGrid() {
+    const totalFloors = this.chaptersIndex.length;
+    if (this.els.towerTitle) {
+      this.els.towerTitle.textContent =
+        totalFloors > 0
+          ? t('qd.towerTitle', { total: totalFloors })
+          : 'Dungeon Tower · Solo PvE';
+    }
+
     this.els.chaptersGrid.innerHTML = '';
-    for (const ch of this.chaptersIndex) {
+
+    // Identify the first uncleared floor to highlight as "Climb Next"
+    let firstUnclearedIdx = -1;
+    this.chaptersIndex.forEach((ch, idx) => {
       const cleared = Array.isArray(this.saveData.clearedStages[ch.id])
         ? this.saveData.clearedStages[ch.id]
         : [];
-      const bossDone = cleared.includes(6);
+      if (firstUnclearedIdx === -1 && !cleared.includes(6)) {
+        firstUnclearedIdx = idx;
+      }
+    });
+
+    this.chaptersIndex.forEach((ch, idx) => {
+      const floorNum = idx + 1;
+      const cleared = Array.isArray(this.saveData.clearedStages[ch.id])
+        ? this.saveData.clearedStages[ch.id]
+        : [];
+      const uniqueCleared = new Set(cleared.map((n) => Number(n)).filter((n) => n >= 1 && n <= 6));
+      const clearedCount = uniqueCleared.size;
+      const bossDone = uniqueCleared.has(6);
+      const isNext = idx === firstUnclearedIdx;
+      const pct = Math.round((clearedCount / 6) * 100);
+
+      let statusLabel = t('qd.floorOpen');
+      let statusCls = 'qd-floor-status--open';
+      if (bossDone) {
+        statusLabel = t('qd.floorCleared');
+        statusCls = 'qd-floor-status--cleared';
+      } else if (clearedCount > 0) {
+        statusLabel = t('qd.floorInProgress', { done: clearedCount });
+        statusCls = 'qd-floor-status--progress';
+      } else if (isNext) {
+        statusLabel = t('qd.floorCurrent');
+        statusCls = 'qd-floor-status--next';
+      }
 
       const card = document.createElement('button');
       card.type = 'button';
-      card.className = `qd-chapter-card${bossDone ? ' qd-chapter-card--cleared' : ''}`;
+      card.className = `qd-tower-floor${bossDone ? ' qd-tower-floor--cleared' : ''}${
+        isNext ? ' qd-tower-floor--next' : ''
+      }`;
       card.style.setProperty('--chapter-accent', ch.accent || '#2F855A');
+      card.dataset.floor = String(floorNum);
       card.innerHTML = `
-        <div class="qd-chapter-card__icon">${ch.icon}</div>
-        <div class="qd-chapter-card__body">
-          <div class="qd-chapter-card__title">${this.escapeHtml(ch.title)}</div>
-          <div class="qd-chapter-card__sub">${this.escapeHtml(ch.subtitle)}</div>
-          <div class="qd-chapter-card__meta">
-            <span>Boss: ${ch.bossIcon} ${this.escapeHtml(ch.bossName)}</span>
-            <span class="qd-chapter-progress">${cleared.length}/6 ${bossDone ? '✅' : ''}</span>
+        <div class="qd-tower-floor__rail">
+          <span class="qd-tower-floor__num">${t('qd.floorBadge', { n: floorNum })}</span>
+          <span class="qd-tower-floor__icon">${ch.icon}</span>
+        </div>
+        <div class="qd-tower-floor__body">
+          <div class="qd-tower-floor__top">
+            <div class="qd-tower-floor__title">${this.escapeHtml(ch.title)}</div>
+            <span class="qd-floor-status ${statusCls}">${statusLabel}</span>
+          </div>
+          <div class="qd-tower-floor__sub">${this.escapeHtml(ch.subtitle)}</div>
+          <div class="qd-tower-floor__footer">
+            <span class="qd-tower-floor__boss">👑 ${ch.bossIcon} ${this.escapeHtml(ch.bossName)}</span>
+            <div class="qd-tower-floor__prog-wrap">
+              <div class="qd-tower-floor__prog-bar">
+                <div class="qd-tower-floor__prog-fill" style="width: ${pct}%;"></div>
+              </div>
+              <span class="qd-chapter-progress">${clearedCount}/6</span>
+            </div>
           </div>
         </div>
       `;
-      card.addEventListener('click', () => this.openChapter(ch));
+      card.addEventListener('click', () => this.openChapter(ch, floorNum));
       this.els.chaptersGrid.appendChild(card);
-    }
+    });
   }
 
-  async openChapter(chapterMeta) {
+  async openChapter(chapterMeta, floorNum = null) {
     this.selectedChapterMeta = chapterMeta;
-    this.els.stagesChapterTitle.textContent = `${chapterMeta.icon} ${chapterMeta.title}`;
+    const resolvedFloor =
+      floorNum || Math.max(1, this.chaptersIndex.findIndex((c) => c.id === chapterMeta.id) + 1);
+    this.els.stagesChapterTitle.textContent = `${t('qd.floorBadge', { n: resolvedFloor })} · ${chapterMeta.icon} ${chapterMeta.title}`;
     this.els.stagesList.innerHTML = `<div class="qd-loading">${t('qd.loadingChapter')}</div>`;
     this.showSubView('stages');
 
