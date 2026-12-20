@@ -3922,6 +3922,20 @@ input[type="text"]:focus {
   vertical-align: middle;
 }
 
+.qd-retry-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #fef3c7;
+  border: 1px solid #f59e0b;
+  color: #92400e;
+  font-size: 0.7rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+
 
 
 

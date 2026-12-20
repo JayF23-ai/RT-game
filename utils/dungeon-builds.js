@@ -504,3 +504,125 @@ export function computeStageRewards({
   };
 }
 
+export const RESUME_STORAGE_PREFIX = 'vocabhub_dungeon_resume_v1_';
+
+export function getResumeStorageKey(nickname) {
+  return `${RESUME_STORAGE_PREFIX}${nicknameToKey(nickname || 'guest') || 'guest'}`;
+}
+
+export function sanitizeModeResumeBucket(
+  raw,
+  { validQuestionIds = null, maxFloor = 9, maxHp = 100, isNightmare = false } = {}
+) {
+  if (!raw || typeof raw !== 'object') return null;
+  const chapterId = String(raw.chapterId || '').trim();
+  const stageNum = Math.round(Number(raw.stageNum) || 0);
+  if (!chapterId || stageNum < 1 || stageNum > 6) return null;
+
+  const validSet = validQuestionIds ? new Set(validQuestionIds) : null;
+  const filterId = (id) => {
+    const clean = String(id || '').trim();
+    if (!clean) return false;
+    return validSet ? validSet.has(clean) : true;
+  };
+
+  const answeredCorrectIds = Array.from(
+    new Set((Array.isArray(raw.answeredCorrectIds) ? raw.answeredCorrectIds : []).filter(filterId))
+  );
+  const clearedSet = new Set(answeredCorrectIds);
+
+  const retryQueue = Array.from(
+    new Set(
+      (Array.isArray(raw.retryQueue) ? raw.retryQueue : []).filter(
+        (id) => filterId(id) && !clearedSet.has(String(id).trim())
+      )
+    )
+  );
+
+  const retryCounts = {};
+  if (raw.retryCounts && typeof raw.retryCounts === 'object') {
+    for (const [qId, cnt] of Object.entries(raw.retryCounts)) {
+      if (!filterId(qId)) continue;
+      const n = Math.max(0, Math.min(20, Math.round(Number(cnt) || 0)));
+      if (n > 0) retryCounts[qId] = n;
+    }
+  }
+
+  const safeMaxFloor = Math.max(1, Number(maxFloor) || 1);
+  const safeMaxHp = Math.max(1, Number(maxHp) || 100);
+  const currentFloor = Math.max(1, Math.min(safeMaxFloor, Math.round(Number(raw.currentFloor) || 1)));
+  const playerHp = Math.max(1, Math.min(safeMaxHp, Math.round(Number(raw.playerHp) || safeMaxHp)));
+  const flow = isNightmare ? Math.max(0, Math.min(100, Math.round(Number(raw.flow) || 0))) : 0;
+
+  return {
+    chapterId,
+    stageNum,
+    currentFloor,
+    playerHp,
+    flow,
+    answeredCorrectIds,
+    retryQueue,
+    retryCounts,
+    updatedAt: Number(raw.updatedAt) || Date.now(),
+  };
+}
+
+export function readModeResumeBucket(nickname, mode, bounds = {}) {
+  const bucketName = mode === 'normal' ? 'normal' : 'nightmare';
+  const key = getResumeStorageKey(nickname);
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return null;
+    return sanitizeModeResumeBucket(parsed[bucketName], {
+      ...bounds,
+      isNightmare: bucketName === 'nightmare',
+    });
+  } catch {
+    return null;
+  }
+}
+
+export function writeModeResumeBucket(nickname, mode, bucketData, bounds = {}) {
+  const bucketName = mode === 'normal' ? 'normal' : 'nightmare';
+  const key = getResumeStorageKey(nickname);
+  const sanitized = sanitizeModeResumeBucket(bucketData, {
+    ...bounds,
+    isNightmare: bucketName === 'nightmare',
+  });
+  if (!sanitized) return null;
+
+  let container = { normal: null, nightmare: null };
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        container = { normal: parsed.normal || null, nightmare: parsed.nightmare || null };
+      }
+    }
+    container[bucketName] = { ...sanitized, updatedAt: Date.now() };
+    localStorage.setItem(key, JSON.stringify(container));
+  } catch {
+    // Ignore storage errors
+  }
+  return container[bucketName];
+}
+
+export function clearModeResumeBucket(nickname, mode) {
+  const bucketName = mode === 'normal' ? 'normal' : 'nightmare';
+  const key = getResumeStorageKey(nickname);
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return;
+    parsed[bucketName] = null;
+    localStorage.setItem(key, JSON.stringify(parsed));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+

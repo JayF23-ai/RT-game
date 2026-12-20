@@ -2,14 +2,14 @@
 // Dynamically lazy-loads any number of floors/chapters from chapters/chapters-index.json,
 // persists detailed progress in localStorage per Nickname, and syncs milestone summaries to Firebase RTDB.
 
-import { nicknameToKey } from '../firebase-client.js?v=20261233';
-import { t } from '../utils/i18n.js?v=20261233';
+import { nicknameToKey } from '../firebase-client.js?v=20261234';
+import { t } from '../utils/i18n.js?v=20261234';
 import {
   RARITY_META,
   drawEquippedCharacter,
   renderEquippedPreview,
   getArenaEnemySprite,
-} from '../utils/character-renderer.js?v=20261233';
+} from '../utils/character-renderer.js?v=20261234';
 import {
   getDungeonStorageKey,
   createEmptyDungeonSave,
@@ -18,13 +18,13 @@ import {
   mergeDungeonSaves,
   recoverFromLeaderboardSnapshot,
   mergeLeaderboardMilestone,
-} from '../utils/dungeon-storage.js?v=20261233';
+} from '../utils/dungeon-storage.js?v=20261234';
 import {
   readLexiconBook,
   recordLexiconEncounter,
   backfillLexiconFromClearedChapter,
   computeMasteryLevel,
-} from '../utils/lexicon-storage.js?v=20261233';
+} from '../utils/lexicon-storage.js?v=20261234';
 import {
   ARCHETYPE_META,
   AFFIX_META,
@@ -40,8 +40,11 @@ import {
   getEnemyIntent,
   formatClozePrompt,
   computeStageRewards,
-} from '../utils/dungeon-builds.js?v=20261233';
-import { getWordStem } from './word-chain.js?v=20261233';
+  readModeResumeBucket,
+  writeModeResumeBucket,
+  clearModeResumeBucket,
+} from '../utils/dungeon-builds.js?v=20261234';
+import { getWordStem } from './word-chain.js?v=20261234';
 
 const BASE_HP = 100;
 const BASE_ATK = 22;
@@ -282,6 +285,12 @@ export class QuestDungeonGame {
     this.bonusScore = 0;
     this.turnCount = 0;
     this.fallbackUsed = false;
+    this.questionMap = new Map();
+    this.answeredCorrectIds = new Set();
+    this.pendingQueue = [];
+    this.retryQueue = [];
+    this.retryCounts = {};
+    this.activeQuestionId = null;
     this.currentAffix = AFFIX_META.normal;
     this.currentIntent = getEnemyIntent(0);
     this.lexiconTab = 'vocab';
@@ -340,6 +349,7 @@ export class QuestDungeonGame {
       battleCanvas: document.getElementById('qd-battle-canvas'),
 
       qDirection: document.getElementById('qd-q-direction'),
+      retryBadge: document.getElementById('qd-retry-badge'),
       learnedBadge: document.getElementById('qd-learned-badge'),
       qProgress: document.getElementById('qd-q-progress'),
       bonusBanner: document.getElementById('qd-bonus-banner'),
@@ -1494,7 +1504,42 @@ export class QuestDungeonGame {
     }
 
     this.requiredLearnCount = this.stageQuestions.length;
+    this.questionMap = new Map(this.stageQuestions.map((q) => [q.id, q]));
+    const validIds = this.stageQuestions.map((q) => q.id);
+
+    // Hydrate mode-scoped resume bucket if it matches this exact (chapterId, stageNum)
+    const savedBucket = readModeResumeBucket(this.playerProfile?.name, this.difficultyMode, {
+      validQuestionIds: validIds,
+      maxFloor: this.getTotalFloors(),
+      maxHp: stats.maxHp,
+    });
+    const matchesBucket =
+      savedBucket &&
+      savedBucket.chapterId === ch.id &&
+      savedBucket.stageNum === stageNum &&
+      savedBucket.answeredCorrectIds.length < this.requiredLearnCount;
+
+    if (matchesBucket) {
+      this.answeredCorrectIds = new Set(savedBucket.answeredCorrectIds);
+      this.learnedQuestionIds = new Set(savedBucket.answeredCorrectIds);
+      this.retryQueue = [...savedBucket.retryQueue];
+      this.retryCounts = { ...savedBucket.retryCounts };
+      this.heroHp = savedBucket.playerHp;
+      this.flow = isNightmare ? savedBucket.flow : 0;
+      const inRetry = new Set(this.retryQueue);
+      this.pendingQueue = validIds.filter(
+        (id) => !this.answeredCorrectIds.has(id) && !inRetry.has(id)
+      );
+    } else {
+      this.answeredCorrectIds = new Set();
+      this.learnedQuestionIds = new Set();
+      this.retryQueue = [];
+      this.retryCounts = {};
+      this.pendingQueue = [...validIds];
+    }
+
     this.questionIdx = 0;
+    this.activeQuestionId = this.popNextQuestionId();
     this.clearChestTimers();
     this.els.resultModal.hidden = true;
     this.showSubView('battle');
@@ -1502,6 +1547,58 @@ export class QuestDungeonGame {
     this.updateBattleHud();
     this.renderCurrentQuestion();
     this.startBattleLoop();
+  }
+
+  getActiveQuestion() {
+    if (this.activeQuestionId && this.questionMap.has(this.activeQuestionId)) {
+      return this.questionMap.get(this.activeQuestionId);
+    }
+    return this.stageQuestions[0] || null;
+  }
+
+  popNextQuestionId() {
+    while (this.pendingQueue.length > 0) {
+      const nextId = this.pendingQueue.shift();
+      if (this.questionMap.has(nextId) && !this.answeredCorrectIds.has(nextId)) {
+        return nextId;
+      }
+    }
+    while (this.retryQueue.length > 0) {
+      const nextId = this.retryQueue.shift();
+      if (this.questionMap.has(nextId) && !this.answeredCorrectIds.has(nextId)) {
+        return nextId;
+      }
+    }
+    return null;
+  }
+
+  persistActiveModeResume() {
+    if (!this.selectedChapterData || !this.battleActive) return;
+    const floorNum = Math.max(
+      1,
+      this.chaptersIndex.findIndex((c) => c.id === this.selectedChapterData.id) + 1
+    );
+    const stats = this.getTotalStats();
+    const validIds = this.stageQuestions.map((q) => q.id);
+    writeModeResumeBucket(
+      this.playerProfile?.name,
+      this.difficultyMode,
+      {
+        chapterId: this.selectedChapterData.id,
+        stageNum: this.currentStageNum,
+        currentFloor: floorNum,
+        playerHp: this.heroHp,
+        flow: this.isNightmareMode() ? this.flow : 0,
+        answeredCorrectIds: Array.from(this.answeredCorrectIds),
+        retryQueue: this.retryQueue,
+        retryCounts: this.retryCounts,
+      },
+      {
+        validQuestionIds: validIds,
+        maxFloor: this.getTotalFloors(),
+        maxHp: stats.maxHp,
+      }
+    );
   }
 
   buildBossQuestionDeck(chapterData) {
@@ -1633,7 +1730,7 @@ export class QuestDungeonGame {
   }
 
   renderCurrentQuestion() {
-    const q = this.stageQuestions[this.questionIdx % this.stageQuestions.length];
+    const q = this.getActiveQuestion();
     if (!q) return;
 
     if (!this.encounteredQuestions.some((item) => item.id === q.id)) {
@@ -1655,14 +1752,27 @@ export class QuestDungeonGame {
 
     const isTypingChallenge = Boolean(isNightmare && this.isBossStage && q.isBossTyping);
     const isBonusQ = Boolean(isNightmare && (q.isBonus || q.noDamageOnMiss));
+    const retryCount = Number(this.retryCounts?.[q.id]) || 0;
 
     this.hintUsedOnCurrentQ = false;
     this.els.qDirection.textContent =
       q.direction === 'vi-to-en' ? t('qd.dirViEn') : t('qd.dirEnVi');
-    this.els.qProgress.textContent = t('qd.questionProgress', {
-      cur: (this.questionIdx % this.stageQuestions.length) + 1,
-      total: this.stageQuestions.length,
-    });
+    if (this.els.retryBadge) {
+      if (retryCount > 0) {
+        this.els.retryBadge.textContent = `🔁 Retry #${retryCount}`;
+        this.els.retryBadge.hidden = false;
+      } else {
+        this.els.retryBadge.hidden = true;
+      }
+    }
+    const displayedNum = Math.min(this.requiredLearnCount, this.answeredCorrectIds.size + 1);
+    this.els.qProgress.textContent =
+      retryCount > 0
+        ? `Retry (${this.retryQueue.length + 1} left)`
+        : t('qd.questionProgress', {
+            cur: displayedNum,
+            total: this.requiredLearnCount,
+          });
     if (this.els.bonusBanner) {
       if (isBonusQ) {
         this.els.bonusBanner.textContent = q.isForeshadow
@@ -1764,7 +1874,7 @@ export class QuestDungeonGame {
   }
 
   evaluateAnswer(rawInput, { viaTyping = false } = {}) {
-    const q = this.stageQuestions[this.questionIdx % this.stageQuestions.length];
+    const q = this.getActiveQuestion();
     if (!q) return;
 
     const normalizedUser = normalizeAnswerText(rawInput);
@@ -1808,7 +1918,10 @@ export class QuestDungeonGame {
 
     if (isCorrect) {
       this.combo += 1;
+      this.answeredCorrectIds.add(q.id);
       this.learnedQuestionIds.add(q.id);
+      this.retryQueue = this.retryQueue.filter((id) => id !== q.id);
+      this.pendingQueue = this.pendingQueue.filter((id) => id !== q.id);
       const isCrit = Math.random() * 100 < stats.crit;
       let isOverdrive = false;
       if (isNightmare) {
@@ -1871,11 +1984,12 @@ export class QuestDungeonGame {
       }
 
       this.stageScore += pts;
-      const allWordsLearned = this.learnedQuestionIds.size >= this.requiredLearnCount;
+      const allWordsLearned = this.answeredCorrectIds.size >= this.requiredLearnCount;
       let nextEnemyHp = Math.max(0, this.enemyHp - damage);
       if (!allWordsLearned && nextEnemyHp <= 0) {
         nextEnemyHp = 1;
-      } else if (allWordsLearned && nextEnemyHp > 0 && this.questionIdx + 1 >= this.requiredLearnCount) {
+      } else if (allWordsLearned) {
+        // Finishing blow once every unique question in the stage is mastered
         nextEnemyHp = 0;
       }
 
@@ -1935,8 +2049,14 @@ export class QuestDungeonGame {
       this.els.qFeedback.textContent = `${t('qd.correctFeedback', { meaning: q.meaning })} — ${q.explanation}`;
       this.els.qFeedback.className = 'qd-q-feedback qd-q-feedback--ok';
     } else if (isBonusQ) {
-      // Zero HP loss & zero combo/FLOW loss on Bonus / Discovery questions (Nightmare only)
+      // Zero HP loss & zero combo/FLOW loss on Bonus / Discovery questions (no forced retry clutter)
+      this.answeredCorrectIds.add(q.id);
       this.learnedQuestionIds.add(q.id);
+      this.retryQueue = this.retryQueue.filter((id) => id !== q.id);
+      this.pendingQueue = this.pendingQueue.filter((id) => id !== q.id);
+      if (this.answeredCorrectIds.size >= this.requiredLearnCount) {
+        this.enemyHp = 0;
+      }
       this.spawnFloatingText('SAFE! No HP Lost', 96, 70, '#38BDF8', 15);
       this.els.qFeedback.textContent = `✨ Safe Discovery (0 HP / 0 Combo lost): "${q.displayAnswer}" — ${q.explanation}`;
       this.els.qFeedback.className = 'qd-q-feedback qd-q-feedback--ok';
@@ -1944,6 +2064,11 @@ export class QuestDungeonGame {
       this.combo = 0;
       if (isNightmare) {
         this.flow = Math.floor(this.flow * 0.5);
+      }
+      // Requeue ONLY this missed question (never reset prior answeredCorrectIds)
+      this.retryCounts[q.id] = (Number(this.retryCounts[q.id]) || 0) + 1;
+      if (!this.answeredCorrectIds.has(q.id) && !this.retryQueue.includes(q.id)) {
+        this.retryQueue.push(q.id);
       }
       // Record wrong question for Boss priority
       if (!Array.isArray(this.saveData.wrongQuestions[chId])) {
@@ -2001,14 +2126,22 @@ export class QuestDungeonGame {
     }
 
     this.updateBattleHud();
+    this.persistActiveModeResume();
 
     setTimeout(() => {
       if (!this.battleActive) return;
-      if (this.enemyHp <= 0 && this.learnedQuestionIds.size >= this.requiredLearnCount) {
+      if (this.enemyHp <= 0 && this.answeredCorrectIds.size >= this.requiredLearnCount) {
         this.handleStageVictory();
       } else if (this.heroHp <= 0) {
         this.handleStageDefeat();
       } else {
+        const nextId = this.popNextQuestionId();
+        if (!nextId) {
+          this.enemyHp = 0;
+          this.handleStageVictory();
+          return;
+        }
+        this.activeQuestionId = nextId;
         this.questionIdx += 1;
         this.answeringLocked = false;
         this.renderCurrentQuestion();
@@ -2018,7 +2151,7 @@ export class QuestDungeonGame {
 
   useHint() {
     if (this.hintsLeft <= 0 || this.hintUsedOnCurrentQ || this.answeringLocked) return;
-    const q = this.stageQuestions[this.questionIdx % this.stageQuestions.length];
+    const q = this.getActiveQuestion();
     if (!q) return;
 
     const stats = this.getTotalStats();
@@ -2087,6 +2220,7 @@ export class QuestDungeonGame {
   async handleStageVictory() {
     this.battleActive = false;
     this.stopBattleLoop();
+    clearModeResumeBucket(this.playerProfile?.name, this.difficultyMode);
 
     const chId = this.selectedChapterData.id;
     if (!Array.isArray(this.saveData.clearedStages[chId])) {
@@ -2141,6 +2275,7 @@ export class QuestDungeonGame {
   handleStageDefeat() {
     this.battleActive = false;
     this.stopBattleLoop();
+    clearModeResumeBucket(this.playerProfile?.name, this.difficultyMode);
 
     this.els.resultEmoji.textContent = '💀';
     this.els.resultTitle.textContent = t('qd.defeatTitle');
