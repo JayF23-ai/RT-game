@@ -3824,5 +3824,17 @@ input[type="text"]:focus {
   background: #fffbeb;
 }
 
+.qd-bonus-banner {
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(135deg, #f0f9ff 0%, #f5f3ff 100%);
+  border: 1.5px solid #818cf8;
+  color: #3730a3;
+  font-size: 0.76rem;
+  font-weight: 800;
+  text-align: center;
+}
+
+
 
 

@@ -2,13 +2,14 @@
 // Dynamically lazy-loads any number of floors/chapters from chapters/chapters-index.json,
 // persists detailed progress in localStorage per Nickname, and syncs milestone summaries to Firebase RTDB.
 
-import { nicknameToKey } from '../firebase-client.js?v=20261230';
-import { t } from '../utils/i18n.js?v=20261230';
+import { nicknameToKey } from '../firebase-client.js?v=20261231';
+import { t } from '../utils/i18n.js?v=20261231';
 import {
   RARITY_META,
   drawEquippedCharacter,
   renderEquippedPreview,
-} from '../utils/character-renderer.js?v=20261230';
+  getArenaEnemySprite,
+} from '../utils/character-renderer.js?v=20261231';
 import {
   getDungeonStorageKey,
   createEmptyDungeonSave,
@@ -17,13 +18,13 @@ import {
   mergeDungeonSaves,
   recoverFromLeaderboardSnapshot,
   mergeLeaderboardMilestone,
-} from '../utils/dungeon-storage.js?v=20261230';
+} from '../utils/dungeon-storage.js?v=20261231';
 import {
   readLexiconBook,
   recordLexiconEncounter,
   backfillLexiconFromClearedChapter,
   computeMasteryLevel,
-} from '../utils/lexicon-storage.js?v=20261230';
+} from '../utils/lexicon-storage.js?v=20261231';
 import {
   ARCHETYPE_META,
   AFFIX_META,
@@ -36,13 +37,14 @@ import {
   getStageAffix,
   getEnemyIntent,
   formatClozePrompt,
-} from '../utils/dungeon-builds.js?v=20261230';
-import { getWordStem } from './word-chain.js?v=20261230';
+} from '../utils/dungeon-builds.js?v=20261231';
+import { getWordStem } from './word-chain.js?v=20261231';
 
 const BASE_HP = 100;
 const BASE_ATK = 22;
 const BASE_CRIT = 10;
 const BASE_HINT_COST = 12;
+const MAX_BONUS_STAGE_PTS = 30; // Strictly capped bonus points per stage to keep dungeonLeaderboard fair
 const DUNGEON_LB_CACHE_KEY = 'vocabhub_dungeon_lb_cache_v1';
 const SFX_MUTE_KEY = 'vocabhub_qd_muted_v1';
 
@@ -272,6 +274,7 @@ export class QuestDungeonGame {
     this.lastConcreteSlot = 'weapon';
     this.activePresetId = 1;
     this.flow = 0;
+    this.bonusScore = 0;
     this.turnCount = 0;
     this.fallbackUsed = false;
     this.currentAffix = AFFIX_META.normal;
@@ -329,6 +332,7 @@ export class QuestDungeonGame {
       qDirection: document.getElementById('qd-q-direction'),
       learnedBadge: document.getElementById('qd-learned-badge'),
       qProgress: document.getElementById('qd-q-progress'),
+      bonusBanner: document.getElementById('qd-bonus-banner'),
       qPrompt: document.getElementById('qd-q-prompt'),
       qChoices: document.getElementById('qd-q-choices'),
       bossTypingBanner: document.getElementById('qd-boss-typing-banner'),
@@ -1319,6 +1323,7 @@ export class QuestDungeonGame {
     });
     this.heroHp = sanitizedResume && sanitizedResume.currentFloor === floorNum ? sanitizedResume.playerHp : stats.maxHp;
     this.flow = sanitizedResume && sanitizedResume.currentFloor === floorNum ? sanitizedResume.flow : 0;
+    this.bonusScore = 0;
     this.turnCount = 0;
     this.currentAffix = getStageAffix(floorNum, stageNum, this.isBossStage);
     this.currentIntent = getEnemyIntent(0, this.currentAffix.id, this.isBossStage, this.bossPhase);
@@ -1348,7 +1353,24 @@ export class QuestDungeonGame {
       const scaledHp = Math.round((Number(stageData.monster.hp) || 200) * powerScale);
       this.enemyMaxHp = scaledHp;
       this.enemyHp = scaledHp;
-      this.stageQuestions = [...stageData.questions];
+
+      // Seed 1 Boss-foreshadowing Bonus Discovery question from a later stage in this chapter
+      // so players safely preview upcoming Boss vocabulary/idioms before Stage 6 typing checks.
+      const baseDeck = stageData.questions.map((q) => ({ ...q }));
+      const laterStage = ch.stages.find((s) => s.stage === Math.min(5, stageNum + 2)) || ch.stages[ch.stages.length - 1];
+      const seedCandidate =
+        laterStage && laterStage.stage !== stageNum && Array.isArray(laterStage.questions)
+          ? laterStage.questions[(stageNum - 1) % laterStage.questions.length]
+          : null;
+      if (seedCandidate && !baseDeck.some((q) => q.id === seedCandidate.id)) {
+        baseDeck.push({
+          ...seedCandidate,
+          isBonus: true,
+          noDamageOnMiss: true,
+          isForeshadow: true,
+        });
+      }
+      this.stageQuestions = baseDeck;
     }
 
     this.requiredLearnCount = this.stageQuestions.length;
@@ -1366,6 +1388,8 @@ export class QuestDungeonGame {
     const allQs = chapterData.stages.flatMap((s) => s.questions);
     const wrongIds = new Set(this.saveData.wrongQuestions?.[chapterData.id] || []);
     const hintedIds = new Set(this.saveData.hintedQuestions?.[chapterData.id] || []);
+    const lexiconBook = readLexiconBook(this.playerProfile?.name);
+    const seenLexIds = new Set(Object.keys(lexiconBook.entries || {}));
 
     const shuffle = (arr) => {
       const copy = [...arr];
@@ -1376,21 +1400,31 @@ export class QuestDungeonGame {
       return copy;
     };
 
-    // Priority: (1) previously answered wrong, (2) previously used Hint, (3) remaining chapter vocab
+    // Priority: (1) previously answered wrong, (2) previously hinted, (3) already foreshadowed/encountered in Lexicon, (4) remaining
     const priorityWrong = allQs.filter((q) => wrongIds.has(q.id));
     const priorityHinted = allQs.filter((q) => !wrongIds.has(q.id) && hintedIds.has(q.id));
-    const others = allQs.filter((q) => !wrongIds.has(q.id) && !hintedIds.has(q.id));
+    const prioritySeen = allQs.filter(
+      (q) => !wrongIds.has(q.id) && !hintedIds.has(q.id) && seenLexIds.has(q.id)
+    );
+    const others = allQs.filter(
+      (q) => !wrongIds.has(q.id) && !hintedIds.has(q.id) && !seenLexIds.has(q.id)
+    );
 
     const targetCount = Math.min(allQs.length, 14); // 12-16 questions for 3-phase Boss
-    const deck = [...shuffle(priorityWrong), ...shuffle(priorityHinted), ...shuffle(others)].slice(
-      0,
-      targetCount
-    );
-    // Explicitly mark alternating Boss questions (idx 1, 3, 5, ...) as Boss Typing Recall challenges
-    // while keeping even Boss questions (idx 0, 2, 4, ...) as strict MCQ with hidden typing box.
+    const deck = [
+      ...shuffle(priorityWrong),
+      ...shuffle(priorityHinted),
+      ...shuffle(prioritySeen),
+      ...shuffle(others),
+    ].slice(0, targetCount);
+
+    // Explicitly mark alternating Boss questions (idx 1, 3, 5, ...) as Boss Typing Recall challenges,
+    // and include 1 safe mid-Boss Bonus Discovery breather (idx 6, MCQ, zero HP loss on miss).
     return deck.map((q, idx) => ({
       ...q,
-      isBossTyping: idx % 2 === 1,
+      isBonus: Boolean(q.isBonus) || idx === 6,
+      noDamageOnMiss: Boolean(q.noDamageOnMiss) || idx === 6,
+      isBossTyping: idx !== 6 && idx % 2 === 1,
     }));
   }
 
@@ -1482,6 +1516,7 @@ export class QuestDungeonGame {
     );
 
     const isTypingChallenge = Boolean(this.isBossStage && q.isBossTyping);
+    const isBonusQ = Boolean(q.isBonus || q.noDamageOnMiss);
 
     this.hintUsedOnCurrentQ = false;
     this.els.qDirection.textContent =
@@ -1490,8 +1525,18 @@ export class QuestDungeonGame {
       cur: (this.questionIdx % this.stageQuestions.length) + 1,
       total: this.stageQuestions.length,
     });
+    if (this.els.bonusBanner) {
+      if (isBonusQ) {
+        this.els.bonusBanner.textContent = q.isForeshadow
+          ? '✨ BONUS DISCOVERY · 🔮 Boss Preview · Safe (No HP/Combo Loss)'
+          : '✨ BONUS DISCOVERY · Safe (No HP/Combo Loss)';
+        this.els.bonusBanner.hidden = false;
+      } else {
+        this.els.bonusBanner.hidden = true;
+      }
+    }
     this.els.qPrompt.textContent =
-      this.currentAffix?.id === 'cloze'
+      this.currentAffix?.id === 'cloze' && !isBonusQ
         ? formatClozePrompt(q.prompt, build.scholarInsight)
         : q.prompt;
     this.els.qInput.value = '';
@@ -1619,6 +1664,7 @@ export class QuestDungeonGame {
     const stats = this.getTotalStats();
     const build = stats.build;
     const chId = this.selectedChapterData.id;
+    const isBonusQ = Boolean(q.isBonus || q.noDamageOnMiss);
 
     if (isCorrect) {
       this.combo += 1;
@@ -1626,7 +1672,11 @@ export class QuestDungeonGame {
       const isCrit = Math.random() * 100 < stats.crit;
       const chargeBreakBonus = this.currentIntent?.id === 'charge' ? 14 : 0;
       const typingFlowBonus = viaTyping && !this.fallbackUsed ? 10 : 0;
-      this.flow = Math.min(100, this.flow + build.flowGainPerCorrect + chargeBreakBonus + typingFlowBonus);
+      const bonusFlowBoost = isBonusQ ? 22 : 0;
+      this.flow = Math.min(
+        100,
+        this.flow + build.flowGainPerCorrect + chargeBreakBonus + typingFlowBonus + bonusFlowBoost
+      );
       let isOverdrive = false;
       if (this.flow >= 100) {
         isOverdrive = true;
@@ -1664,7 +1714,15 @@ export class QuestDungeonGame {
           fallbackPtsMult
       );
 
-      this.stageScore += pts;
+      // Bonus Discovery points are tracked separately & capped at MAX_BONUS_STAGE_PTS for leaderboard fairness
+      let bonusAward = 0;
+      if (isBonusQ) {
+        const remainingCap = Math.max(0, MAX_BONUS_STAGE_PTS - this.bonusScore);
+        bonusAward = Math.min(remainingCap, 15);
+        this.bonusScore += bonusAward;
+      }
+
+      this.stageScore += pts + bonusAward;
       const allWordsLearned = this.learnedQuestionIds.size >= this.requiredLearnCount;
       let nextEnemyHp = Math.max(0, this.enemyHp - damage);
       if (!allWordsLearned && nextEnemyHp <= 0) {
@@ -1684,6 +1742,9 @@ export class QuestDungeonGame {
       this.shakeTimer = isOverdrive ? 0.34 : isCrit ? 0.28 : 0.14;
       this.sfx.playHit(isCrit || isOverdrive);
 
+      if (isBonusQ && bonusAward > 0) {
+        this.spawnFloatingText(`BONUS! +${bonusAward} pts`, 180, 48, '#A855F7', 16);
+      }
       if (isOverdrive) {
         this.spawnFloatingText(`OVERDRIVE! -${damage}`, 240, 62, '#F97316', 18);
       } else {
@@ -1726,6 +1787,12 @@ export class QuestDungeonGame {
       if (saveDirty) this.persistSave();
 
       this.els.qFeedback.textContent = `${t('qd.correctFeedback', { meaning: q.meaning })} — ${q.explanation}`;
+      this.els.qFeedback.className = 'qd-q-feedback qd-q-feedback--ok';
+    } else if (isBonusQ) {
+      // Zero HP loss & zero combo/FLOW loss on Bonus / Discovery questions!
+      this.learnedQuestionIds.add(q.id);
+      this.spawnFloatingText('SAFE! No HP Lost', 96, 70, '#38BDF8', 15);
+      this.els.qFeedback.textContent = `✨ Safe Discovery (0 HP / 0 Combo lost): "${q.displayAnswer}" — ${q.explanation}`;
       this.els.qFeedback.className = 'qd-q-feedback qd-q-feedback--ok';
     } else {
       this.combo = 0;
@@ -2631,10 +2698,22 @@ export class QuestDungeonGame {
           : 'rgba(148, 163, 184, 0.22)';
     ctx.fill();
 
-    ctx.font = `${this.isBossStage ? 44 : 36}px sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(this.enemyMeta.icon || '👾', ex, ey);
+    const spriteKind = this.isBossStage
+      ? 'boss_dragon'
+      : this.currentAffix?.id === 'ironclad'
+        ? 'golem_ironclad'
+        : 'goblin_normal';
+    const enemySprite = getArenaEnemySprite(spriteKind);
+    if (enemySprite) {
+      const spriteSize = this.isBossStage ? 64 : 50;
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(enemySprite, ex - spriteSize / 2, ey - spriteSize / 2, spriteSize, spriteSize);
+    } else {
+      ctx.font = `${this.isBossStage ? 44 : 36}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(this.enemyMeta.icon || '👾', ex, ey);
+    }
     ctx.restore();
 
     // HP Bars (Hero left, Enemy right)

@@ -88,18 +88,41 @@ export const EQUIPMENT_ANCHORS = {
   },
 };
 
-// Optional PNG image cache for assets/rpg/{id}.png (fails gracefully to vector/pixel art)
+// Trimmed transparent RPG PNG icons in assets/rpg/ (gracefully falls back to crisp vectors if loading)
+const ITEM_SPRITE_MAP = {
+  'idiom-wand': './assets/rpg/idiom-wand.png',
+  'scholar-robe': './assets/rpg/scholar-robe.png',
+  'overdrive-ring': './assets/rpg/overdrive-ring.png',
+  pencil: './assets/rpg/pencil.png',
+  fountain_sword: './assets/rpg/fountain_sword.png',
+  grammar_sword: './assets/rpg/grammar_sword.png',
+  golden_sword: './assets/rpg/golden_sword.png',
+  notebook_shield: './assets/rpg/notebook_shield.png',
+  dict_shield: './assets/rpg/dict_shield.png',
+  epic_shield: './assets/rpg/epic_shield.png',
+  golden_shield: './assets/rpg/golden_shield.png',
+  eraser_charm: './assets/rpg/eraser_charm.png',
+  compass: './assets/rpg/compass.png',
+  lens_charm: './assets/rpg/lens_charm.png',
+  crown_bookmark: './assets/rpg/crown_bookmark.png',
+};
+
+const ARENA_SPRITE_MAP = {
+  goblin_normal: './assets/tiny-swords/goblin_normal.png',
+  golem_ironclad: './assets/tiny-swords/golem_ironclad.png',
+  boss_dragon: './assets/tiny-swords/boss_dragon.png',
+};
+
 const pngCache = new Map();
 
-function getOptionalItemPng(item) {
-  const spriteUrl = item && typeof item === 'object' ? item.spriteUrl : null;
-  if (!spriteUrl) return null;
-  if (pngCache.has(spriteUrl)) {
-    const entry = pngCache.get(spriteUrl);
+function loadCachedPng(url) {
+  if (!url) return null;
+  if (pngCache.has(url)) {
+    const entry = pngCache.get(url);
     return entry.status === 'loaded' ? entry.img : null;
   }
   const entry = { status: 'loading', img: null };
-  pngCache.set(spriteUrl, entry);
+  pngCache.set(url, entry);
 
   if (typeof Image !== 'undefined') {
     const img = new Image();
@@ -110,11 +133,27 @@ function getOptionalItemPng(item) {
     img.onerror = () => {
       entry.status = 'missing';
     };
-    img.src = spriteUrl;
+    img.src = url;
   } else {
     entry.status = 'missing';
   }
   return null;
+}
+
+export function resolveItemSpriteUrl(item) {
+  if (!item || typeof item !== 'object') return null;
+  if (item.spriteUrl) return item.spriteUrl;
+  if (item.id && ITEM_SPRITE_MAP[item.id]) return ITEM_SPRITE_MAP[item.id];
+  if (item.visual && ITEM_SPRITE_MAP[item.visual]) return ITEM_SPRITE_MAP[item.visual];
+  return null;
+}
+
+function getOptionalItemPng(item) {
+  return loadCachedPng(resolveItemSpriteUrl(item));
+}
+
+export function getArenaEnemySprite(kind = 'goblin_normal') {
+  return loadCachedPng(ARENA_SPRITE_MAP[kind] || ARENA_SPRITE_MAP.goblin_normal);
 }
 
 function hashString(str) {
@@ -324,9 +363,10 @@ function drawItemSprite(ctx, item, { x, y, rot, scale, slot }) {
     ctx.restore();
   }
 
-  // Try optional PNG in assets/rpg/{id}.png first (when spriteUrl is provided)
+  // Render trimmed transparent PNG in assets/rpg/ (gracefully falls back to vector art while loading)
   const png = getOptionalItemPng(item);
   if (png) {
+    ctx.imageSmoothingEnabled = false;
     ctx.drawImage(png, -12, -12, 24, 24);
     ctx.restore();
     return;
