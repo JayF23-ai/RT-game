@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=20261229" />
+  <link rel="stylesheet" href="style.css?v=20261230" />
 </head>
 <body>
   <div id="app">
@@ -533,7 +533,9 @@
 
             <div id="qd-q-choices" class="qd-q-choices" role="group" aria-label="Answer choices"></div>
 
-            <form id="qd-answer-form" class="qd-answer-form" autocomplete="off">
+            <div id="qd-boss-typing-banner" class="qd-boss-typing-banner" hidden></div>
+
+            <form id="qd-answer-form" class="qd-answer-form" autocomplete="off" hidden>
               <input
                 id="qd-answer-input"
                 type="text"
@@ -541,11 +543,20 @@
                 autocapitalize="none"
                 autocorrect="off"
                 spellcheck="false"
-                placeholder="Or type your answer here..."
+                placeholder="Type your Boss recall answer..."
                 maxlength="64"
               />
               <button type="submit" class="btn btn--primary btn--sm">Attack</button>
             </form>
+
+            <button
+              type="button"
+              id="qd-fallback-mcq-btn"
+              class="btn btn--ghost btn--sm qd-fallback-mcq-btn"
+              hidden
+            >
+              🔀 Switch to 4 Choices (Combo Penalty)
+            </button>
 
             <p id="qd-q-feedback" class="qd-q-feedback" role="status" aria-live="polite"></p>
 
@@ -689,6 +700,6 @@
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   </div>
 
-  <script type="module" src="app.js?v=20261229"></script>
+  <script type="module" src="app.js?v=20261230"></script>
 </body>
 </html>

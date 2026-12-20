@@ -2,13 +2,13 @@
 // Dynamically lazy-loads any number of floors/chapters from chapters/chapters-index.json,
 // persists detailed progress in localStorage per Nickname, and syncs milestone summaries to Firebase RTDB.
 
-import { nicknameToKey } from '../firebase-client.js?v=20261229';
-import { t } from '../utils/i18n.js?v=20261229';
+import { nicknameToKey } from '../firebase-client.js?v=20261230';
+import { t } from '../utils/i18n.js?v=20261230';
 import {
   RARITY_META,
   drawEquippedCharacter,
   renderEquippedPreview,
-} from '../utils/character-renderer.js?v=20261229';
+} from '../utils/character-renderer.js?v=20261230';
 import {
   getDungeonStorageKey,
   createEmptyDungeonSave,
@@ -17,13 +17,13 @@ import {
   mergeDungeonSaves,
   recoverFromLeaderboardSnapshot,
   mergeLeaderboardMilestone,
-} from '../utils/dungeon-storage.js?v=20261229';
+} from '../utils/dungeon-storage.js?v=20261230';
 import {
   readLexiconBook,
   recordLexiconEncounter,
   backfillLexiconFromClearedChapter,
   computeMasteryLevel,
-} from '../utils/lexicon-storage.js?v=20261229';
+} from '../utils/lexicon-storage.js?v=20261230';
 import {
   ARCHETYPE_META,
   AFFIX_META,
@@ -36,7 +36,8 @@ import {
   getStageAffix,
   getEnemyIntent,
   formatClozePrompt,
-} from '../utils/dungeon-builds.js?v=20261229';
+} from '../utils/dungeon-builds.js?v=20261230';
+import { getWordStem } from './word-chain.js?v=20261230';
 
 const BASE_HP = 100;
 const BASE_ATK = 22;
@@ -180,6 +181,38 @@ function normalizeAnswerText(str) {
     .trim();
 }
 
+function normalizeStemPhrase(str) {
+  const norm = normalizeAnswerText(str);
+  if (!norm) return '';
+  return norm
+    .split(' ')
+    .filter(Boolean)
+    .map((tok) => (/^[a-z]{3,}$/.test(tok) ? getWordStem(tok) : tok))
+    .join(' ');
+}
+
+export function isTypedAnswerMatch(rawInput, question) {
+  if (!question) return false;
+  const normUser = normalizeAnswerText(rawInput);
+  if (!normUser) return false;
+
+  const candidates = [question.displayAnswer, ...(question.acceptedAnswers || [])].filter(Boolean);
+  for (const cand of candidates) {
+    if (normalizeAnswerText(cand) === normUser) {
+      return true;
+    }
+  }
+
+  const userStem = normalizeStemPhrase(rawInput);
+  if (!userStem) return false;
+  for (const cand of candidates) {
+    if (normalizeStemPhrase(cand) === userStem) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function scaleItemStat(baseVal, level = 1) {
   const val = Number(baseVal) || 0;
   if (val <= 0) return 0;
@@ -240,6 +273,7 @@ export class QuestDungeonGame {
     this.activePresetId = 1;
     this.flow = 0;
     this.turnCount = 0;
+    this.fallbackUsed = false;
     this.currentAffix = AFFIX_META.normal;
     this.currentIntent = getEnemyIntent(0);
     this.lexiconTab = 'vocab';
@@ -297,8 +331,10 @@ export class QuestDungeonGame {
       qProgress: document.getElementById('qd-q-progress'),
       qPrompt: document.getElementById('qd-q-prompt'),
       qChoices: document.getElementById('qd-q-choices'),
+      bossTypingBanner: document.getElementById('qd-boss-typing-banner'),
       qForm: document.getElementById('qd-answer-form'),
       qInput: document.getElementById('qd-answer-input'),
+      fallbackMcqBtn: document.getElementById('qd-fallback-mcq-btn'),
       qFeedback: document.getElementById('qd-q-feedback'),
       hintBtn: document.getElementById('qd-hint-btn'),
       potionBtn: document.getElementById('qd-potion-btn'),
@@ -963,11 +999,17 @@ export class QuestDungeonGame {
 
     this.els.qForm.addEventListener('submit', (e) => {
       e.preventDefault();
-      if (this.answeringLocked || !this.battleActive) return;
+      if (this.answeringLocked || !this.battleActive || this.els.qForm.hidden) return;
       const val = this.els.qInput.value.trim();
       if (!val) return;
-      this.evaluateAnswer(val);
+      this.evaluateAnswer(val, { viaTyping: true });
     });
+
+    if (this.els.fallbackMcqBtn) {
+      this.els.fallbackMcqBtn.addEventListener('click', () => {
+        this.triggerBossMcqFallback();
+      });
+    }
 
     this.els.hintBtn.addEventListener('click', () => this.useHint());
     this.els.potionBtn.addEventListener('click', () => this.usePotion());
@@ -1340,7 +1382,16 @@ export class QuestDungeonGame {
     const others = allQs.filter((q) => !wrongIds.has(q.id) && !hintedIds.has(q.id));
 
     const targetCount = Math.min(allQs.length, 14); // 12-16 questions for 3-phase Boss
-    return [...shuffle(priorityWrong), ...shuffle(priorityHinted), ...shuffle(others)].slice(0, targetCount);
+    const deck = [...shuffle(priorityWrong), ...shuffle(priorityHinted), ...shuffle(others)].slice(
+      0,
+      targetCount
+    );
+    // Explicitly mark alternating Boss questions (idx 1, 3, 5, ...) as Boss Typing Recall challenges
+    // while keeping even Boss questions (idx 0, 2, 4, ...) as strict MCQ with hidden typing box.
+    return deck.map((q, idx) => ({
+      ...q,
+      isBossTyping: idx % 2 === 1,
+    }));
   }
 
   computeBossPhase() {
@@ -1421,6 +1472,8 @@ export class QuestDungeonGame {
     }
 
     const stats = this.getTotalStats();
+    const build = stats.build;
+    this.fallbackUsed = false;
     this.currentIntent = getEnemyIntent(
       this.turnCount,
       this.currentAffix?.id || 'normal',
@@ -1428,20 +1481,25 @@ export class QuestDungeonGame {
       this.bossPhase
     );
 
+    const isTypingChallenge = Boolean(this.isBossStage && q.isBossTyping);
+
     this.hintUsedOnCurrentQ = false;
     this.els.qDirection.textContent =
       q.direction === 'vi-to-en' ? t('qd.dirViEn') : t('qd.dirEnVi');
-    this.els.qProgress.textContent = t('qd.questionProgress', { cur: (this.questionIdx % this.stageQuestions.length) + 1, total: this.stageQuestions.length });
+    this.els.qProgress.textContent = t('qd.questionProgress', {
+      cur: (this.questionIdx % this.stageQuestions.length) + 1,
+      total: this.stageQuestions.length,
+    });
     this.els.qPrompt.textContent =
       this.currentAffix?.id === 'cloze'
-        ? formatClozePrompt(q.prompt, stats.build.scholarInsight)
+        ? formatClozePrompt(q.prompt, build.scholarInsight)
         : q.prompt;
     this.els.qInput.value = '';
     this.els.qInput.disabled = false;
     this.els.qFeedback.textContent = '';
     this.els.qFeedback.className = 'qd-q-feedback';
 
-    // Shuffled 4 choices for rapid thumb-friendly mobile tapping
+    // Shuffled 4 choices (prepared cleanly for MCQ or Boss fallback switch)
     const shuffledChoices = [...q.choices].sort(() => Math.random() - 0.5);
     this.els.qChoices.innerHTML = '';
     for (const choice of shuffledChoices) {
@@ -1452,21 +1510,85 @@ export class QuestDungeonGame {
       btn.dataset.value = choice;
       btn.addEventListener('click', () => {
         if (this.answeringLocked || !this.battleActive) return;
-        this.evaluateAnswer(choice);
+        this.evaluateAnswer(choice, { viaTyping: false });
       });
       this.els.qChoices.appendChild(btn);
+    }
+
+    // Strict MCQ hiding: typing input is ONLY shown on explicit Boss typing challenges
+    if (isTypingChallenge) {
+      this.els.qChoices.hidden = true;
+      this.els.qForm.hidden = false;
+      if (this.els.fallbackMcqBtn) {
+        this.els.fallbackMcqBtn.hidden = false;
+        this.els.fallbackMcqBtn.disabled = false;
+      }
+      if (this.els.bossTypingBanner) {
+        const answerStr = String(q.displayAnswer || '').trim();
+        const firstWord = answerStr.split(/\s+/)[0] || '';
+        const stemCue = /^[a-zA-Z]{3,}$/.test(firstWord) ? getWordStem(firstWord) : firstWord.slice(0, 2);
+        const scholarTip = build.scholarInsight
+          ? ` · 📖 Scholar Insight: "${stemCue.slice(0, Math.max(2, Math.min(4, stemCue.length)))}..." (${answerStr.length} chars)`
+          : '';
+        const strikerTip = build.coreId === 'striker' ? ' · ⚡ +25% Typing Burst' : '';
+        this.els.bossTypingBanner.textContent = `⌨️ Boss Recall Challenge${strikerTip}${scholarTip}`;
+        this.els.bossTypingBanner.hidden = false;
+      }
+      if (window.innerWidth >= 768) {
+        setTimeout(() => {
+          if (!this.els.qForm.hidden && !this.els.qInput.disabled) {
+            this.els.qInput.focus();
+          }
+        }, 30);
+      }
+    } else {
+      this.els.qChoices.hidden = false;
+      this.els.qForm.hidden = true;
+      if (this.els.fallbackMcqBtn) this.els.fallbackMcqBtn.hidden = true;
+      if (this.els.bossTypingBanner) this.els.bossTypingBanner.hidden = true;
     }
 
     this.updateBattleHud();
   }
 
-  evaluateAnswer(rawInput) {
+  triggerBossMcqFallback() {
+    if (!this.battleActive || this.answeringLocked || this.fallbackUsed || !this.isBossStage) {
+      return;
+    }
+    const stats = this.getTotalStats();
+    const isStriker = stats.build.coreId === 'striker';
+
+    this.fallbackUsed = true;
+    this.els.qForm.hidden = true;
+    if (this.els.fallbackMcqBtn) this.els.fallbackMcqBtn.hidden = true;
+    this.els.qChoices.hidden = false;
+
+    // Class-aware combo & FLOW penalty (Striker takes steeper fallback punish)
+    if (isStriker) {
+      this.combo = 0;
+      this.flow = Math.max(0, this.flow - 25);
+    } else {
+      this.combo = Math.max(0, this.combo - 2);
+      this.flow = Math.max(0, this.flow - 15);
+    }
+
+    this.sfx.playClick();
+    this.els.qFeedback.textContent = isStriker
+      ? '⚠️ Switched to 4 Choices — Striker penalty: Combo reset & -25% FLOW'
+      : '⚠️ Switched to 4 Choices — Combo & bonus penalty applied';
+    this.els.qFeedback.className = 'qd-q-feedback qd-q-feedback--err';
+    this.updateBattleHud();
+  }
+
+  evaluateAnswer(rawInput, { viaTyping = false } = {}) {
     const q = this.stageQuestions[this.questionIdx % this.stageQuestions.length];
     if (!q) return;
 
     const normalizedUser = normalizeAnswerText(rawInput);
     const accepted = [q.displayAnswer, ...(q.acceptedAnswers || [])].map(normalizeAnswerText);
-    const isCorrect = accepted.includes(normalizedUser);
+    const isCorrect = viaTyping
+      ? isTypedAnswerMatch(rawInput, q)
+      : accepted.includes(normalizedUser);
     this.turnCount += 1;
 
     const encounterFloorNum = Math.max(
@@ -1484,6 +1606,7 @@ export class QuestDungeonGame {
 
     this.answeringLocked = true;
     this.els.qInput.disabled = true;
+    if (this.els.fallbackMcqBtn) this.els.fallbackMcqBtn.disabled = true;
     this.els.qChoices.querySelectorAll('button').forEach((b) => {
       b.disabled = true;
       if (normalizeAnswerText(b.dataset.value) === normalizeAnswerText(q.displayAnswer)) {
@@ -1502,7 +1625,8 @@ export class QuestDungeonGame {
       this.learnedQuestionIds.add(q.id);
       const isCrit = Math.random() * 100 < stats.crit;
       const chargeBreakBonus = this.currentIntent?.id === 'charge' ? 14 : 0;
-      this.flow = Math.min(100, this.flow + build.flowGainPerCorrect + chargeBreakBonus);
+      const typingFlowBonus = viaTyping && !this.fallbackUsed ? 10 : 0;
+      this.flow = Math.min(100, this.flow + build.flowGainPerCorrect + chargeBreakBonus + typingFlowBonus);
       let isOverdrive = false;
       if (this.flow >= 100) {
         isOverdrive = true;
@@ -1511,6 +1635,9 @@ export class QuestDungeonGame {
 
       const comboMult = 1 + Math.min(0.55, (this.combo - 1) * 0.12);
       const overdriveMult = isOverdrive ? 1.45 : 1;
+      // Direct Boss typing burst (Striker gets higher typing burst)
+      const typingBurstMult =
+        viaTyping && !this.fallbackUsed ? (build.coreId === 'striker' ? 1.25 : 1.15) : 1;
       // Ironclad reduces non-CRIT / non-OVERDRIVE hits by 25%
       const ironcladMult =
         this.currentAffix?.id === 'ironclad' && !isCrit && !isOverdrive ? 0.75 : 1;
@@ -1524,12 +1651,18 @@ export class QuestDungeonGame {
         Math.round(
           Math.min(
             baseExpectedHit * (isOverdrive ? 1.65 : 1.35),
-            stats.atk * comboMult * (isCrit ? 1.55 : 1) * overdriveMult * ironcladMult
+            stats.atk * comboMult * (isCrit ? 1.55 : 1) * overdriveMult * typingBurstMult * ironcladMult
           )
         )
       );
       const speedBonus = build.coreId === 'striker' ? 6 : 0;
-      const pts = Math.round(15 + this.combo * 5 + speedBonus + (isCrit ? 10 : 0) + (isOverdrive ? 20 : 0));
+      const typingPtsBonus =
+        viaTyping && !this.fallbackUsed ? (build.coreId === 'striker' ? 15 : 10) : 0;
+      const fallbackPtsMult = this.fallbackUsed ? (build.coreId === 'striker' ? 0.5 : 0.65) : 1;
+      const pts = Math.round(
+        (15 + this.combo * 5 + speedBonus + typingPtsBonus + (isCrit ? 10 : 0) + (isOverdrive ? 20 : 0)) *
+          fallbackPtsMult
+      );
 
       this.stageScore += pts;
       const allWordsLearned = this.learnedQuestionIds.size >= this.requiredLearnCount;

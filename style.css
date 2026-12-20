@@ -3799,4 +3799,30 @@ input[type="text"]:focus {
   color: #9a3412;
 }
 
+.qd-boss-typing-banner {
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: #fdf4ff;
+  border: 1.5px solid #d8b4fe;
+  color: #6b21a8;
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-align: center;
+}
+
+.qd-fallback-mcq-btn {
+  width: 100%;
+  justify-content: center;
+  border: 1.5px dashed #cbd5e1;
+  color: #475569;
+  font-size: 0.78rem;
+}
+
+.qd-fallback-mcq-btn:hover:not(:disabled) {
+  border-color: #f59e0b;
+  color: #92400e;
+  background: #fffbeb;
+}
+
+
 
