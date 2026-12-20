@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=20261231" />
+  <link rel="stylesheet" href="style.css?v=20261232" />
 </head>
 <body>
   <div id="app">
@@ -474,6 +474,16 @@
 
         <!-- Sub-view A: Data-Driven Vertical Tower Floor Selector -->
         <div id="qd-view-hub" class="qd-subview">
+          <div id="qd-mode-toggle" class="qd-mode-toggle" role="group" aria-label="Dungeon Difficulty Mode">
+            <button type="button" id="qd-mode-normal-btn" class="qd-mode-btn" data-mode="normal" aria-pressed="false">
+              <span class="qd-mode-btn__title">🌿 Normal · Classic</span>
+              <span class="qd-mode-btn__sub">Pure MCQ · No affixes or typing</span>
+            </button>
+            <button type="button" id="qd-mode-nightmare-btn" class="qd-mode-btn qd-mode-btn--active" data-mode="nightmare" aria-pressed="true">
+              <span class="qd-mode-btn__title">🔥 Nightmare · RPG</span>
+              <span class="qd-mode-btn__sub">Classes, Affixes, Boss Typing &amp; Bonus</span>
+            </button>
+          </div>
           <div id="qd-hero-stats-bar" class="qd-stats-bar"></div>
           <div class="qd-section-head">
             <h3 id="qd-tower-title">Dungeon Tower · Solo PvE</h3>
@@ -508,8 +518,8 @@
             </div>
           </div>
 
-          <!-- Tier 1b: Tactical Affix, Enemy Intent & FLOW Gauge -->
-          <div class="qd-battle-tactics">
+          <!-- Tier 1b: Tactical Affix, Enemy Intent & FLOW Gauge (Nightmare Only) -->
+          <div id="qd-battle-tactics" class="qd-battle-tactics">
             <span id="qd-affix-badge" class="qd-tactic-pill qd-affix--normal">👾 Standard</span>
             <span id="qd-intent-badge" class="qd-tactic-pill qd-intent--strike">⚔️ Intent: Strike</span>
             <span id="qd-flow-badge" class="qd-tactic-pill qd-flow-pill">⚡ FLOW 0%</span>
@@ -594,7 +604,7 @@
                   </div>
                 </div>
 
-                <div class="qd-presets-wrap">
+                <div id="qd-presets-wrap" class="qd-presets-wrap">
                   <div class="qd-presets-head">
                     <span class="qd-subhead qd-subhead--flush">Loadout Presets</span>
                     <button type="button" id="qd-preset-save-btn" class="qd-filter-chip" title="Save current gear to active preset">
@@ -701,6 +711,6 @@
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   </div>
 
-  <script type="module" src="app.js?v=20261231"></script>
+  <script type="module" src="app.js?v=20261232"></script>
 </body>
 </html>

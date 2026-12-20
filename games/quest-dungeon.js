@@ -2,14 +2,14 @@
 // Dynamically lazy-loads any number of floors/chapters from chapters/chapters-index.json,
 // persists detailed progress in localStorage per Nickname, and syncs milestone summaries to Firebase RTDB.
 
-import { nicknameToKey } from '../firebase-client.js?v=20261231';
-import { t } from '../utils/i18n.js?v=20261231';
+import { nicknameToKey } from '../firebase-client.js?v=20261232';
+import { t } from '../utils/i18n.js?v=20261232';
 import {
   RARITY_META,
   drawEquippedCharacter,
   renderEquippedPreview,
   getArenaEnemySprite,
-} from '../utils/character-renderer.js?v=20261231';
+} from '../utils/character-renderer.js?v=20261232';
 import {
   getDungeonStorageKey,
   createEmptyDungeonSave,
@@ -18,13 +18,13 @@ import {
   mergeDungeonSaves,
   recoverFromLeaderboardSnapshot,
   mergeLeaderboardMilestone,
-} from '../utils/dungeon-storage.js?v=20261231';
+} from '../utils/dungeon-storage.js?v=20261232';
 import {
   readLexiconBook,
   recordLexiconEncounter,
   backfillLexiconFromClearedChapter,
   computeMasteryLevel,
-} from '../utils/lexicon-storage.js?v=20261231';
+} from '../utils/lexicon-storage.js?v=20261232';
 import {
   ARCHETYPE_META,
   AFFIX_META,
@@ -37,8 +37,8 @@ import {
   getStageAffix,
   getEnemyIntent,
   formatClozePrompt,
-} from '../utils/dungeon-builds.js?v=20261231';
-import { getWordStem } from './word-chain.js?v=20261231';
+} from '../utils/dungeon-builds.js?v=20261232';
+import { getWordStem } from './word-chain.js?v=20261232';
 
 const BASE_HP = 100;
 const BASE_ATK = 22;
@@ -47,6 +47,7 @@ const BASE_HINT_COST = 12;
 const MAX_BONUS_STAGE_PTS = 30; // Strictly capped bonus points per stage to keep dungeonLeaderboard fair
 const DUNGEON_LB_CACHE_KEY = 'vocabhub_dungeon_lb_cache_v1';
 const SFX_MUTE_KEY = 'vocabhub_qd_muted_v1';
+const DIFFICULTY_MODE_KEY = 'vocabhub_dungeon_mode_v1';
 
 const SLOT_LABELS = {
   weapon: '⚔️ Weapon',
@@ -273,6 +274,8 @@ export class QuestDungeonGame {
     this.selectedSlot = 'weapon';
     this.lastConcreteSlot = 'weapon';
     this.activePresetId = 1;
+    this.difficultyMode = this.readDifficultyMode();
+    this.activePerks = [];
     this.flow = 0;
     this.bonusScore = 0;
     this.turnCount = 0;
@@ -311,8 +314,12 @@ export class QuestDungeonGame {
       stagesView: document.getElementById('qd-view-stages'),
       battleView: document.getElementById('qd-view-battle'),
 
+      modeToggle: document.getElementById('qd-mode-toggle'),
+      modeNormalBtn: document.getElementById('qd-mode-normal-btn'),
+      modeNightmareBtn: document.getElementById('qd-mode-nightmare-btn'),
       heroStatsBar: document.getElementById('qd-hero-stats-bar'),
       towerTitle: document.getElementById('qd-tower-title'),
+      towerSubtitle: document.getElementById('qd-tower-subtitle'),
       chaptersGrid: document.getElementById('qd-chapters-grid'),
 
       stagesBackBtn: document.getElementById('qd-stages-back-btn'),
@@ -324,6 +331,7 @@ export class QuestDungeonGame {
       bossPhaseBadge: document.getElementById('qd-boss-phase-badge'),
       battleCombo: document.getElementById('qd-combo-badge'),
       battleScore: document.getElementById('qd-battle-score'),
+      battleTactics: document.getElementById('qd-battle-tactics'),
       affixBadge: document.getElementById('qd-affix-badge'),
       intentBadge: document.getElementById('qd-intent-badge'),
       flowBadge: document.getElementById('qd-flow-badge'),
@@ -350,6 +358,7 @@ export class QuestDungeonGame {
       buildBanner: document.getElementById('qd-build-banner'),
       gearStatsSummary: document.getElementById('qd-gear-stats-summary'),
       gearUnequipBtn: document.getElementById('qd-gear-unequip-btn'),
+      presetsWrap: document.getElementById('qd-presets-wrap'),
       presetsBar: document.getElementById('qd-presets-bar'),
       presetSaveBtn: document.getElementById('qd-preset-save-btn'),
       gearSlots: document.getElementById('qd-gear-slots'),
@@ -570,14 +579,75 @@ export class QuestDungeonGame {
     };
   }
 
+  readDifficultyMode() {
+    try {
+      const saved = localStorage.getItem(DIFFICULTY_MODE_KEY);
+      if (saved === 'normal' || saved === 'nightmare') return saved;
+    } catch {
+      // Ignore storage access errors
+    }
+    return 'nightmare';
+  }
+
+  isNightmareMode() {
+    return this.difficultyMode === 'nightmare';
+  }
+
+  resetRunScopedNightmareState() {
+    this.flow = 0;
+    this.bonusScore = 0;
+    this.fallbackUsed = false;
+    this.activePerks = [];
+    this.currentAffix = AFFIX_META.normal;
+    this.currentIntent = getEnemyIntent(0);
+  }
+
+  setDifficultyMode(mode) {
+    const nextMode = mode === 'normal' ? 'normal' : 'nightmare';
+    const changed = nextMode !== this.difficultyMode;
+    this.difficultyMode = nextMode;
+    try {
+      localStorage.setItem(DIFFICULTY_MODE_KEY, nextMode);
+    } catch {
+      // Ignore storage errors
+    }
+
+    // Cleanly reset run-scoped Nightmare state on mode switch without mutating dungeonLeaderboard
+    this.resetRunScopedNightmareState();
+    if (changed) this.sfx.playClick();
+    this.updateDifficultyModeUI();
+    this.renderHeroStatsBar();
+    if (this.els.gearModal && !this.els.gearModal.hidden) {
+      this.renderGearModal();
+    }
+  }
+
+  updateDifficultyModeUI() {
+    const isNightmare = this.isNightmareMode();
+    if (this.els.modeNormalBtn) {
+      this.els.modeNormalBtn.classList.toggle('qd-mode-btn--active', !isNightmare);
+      this.els.modeNormalBtn.setAttribute('aria-pressed', String(!isNightmare));
+    }
+    if (this.els.modeNightmareBtn) {
+      this.els.modeNightmareBtn.classList.toggle('qd-mode-btn--active', isNightmare);
+      this.els.modeNightmareBtn.setAttribute('aria-pressed', String(isNightmare));
+    }
+    if (this.els.towerSubtitle) {
+      this.els.towerSubtitle.textContent = isNightmare
+        ? 'Nightmare RPG: Classes, Affixes, Strike/Charge Intents, Boss Typing & Bonus Discovery!'
+        : 'Normal Classic: Pure multiple-choice vocabulary dungeon · Classic progression & Gacha Chests!';
+    }
+  }
+
   getTotalStats() {
     const eq = this.getResolvedEquipped();
+    const isNightmare = this.isNightmareMode();
     const build = resolveBuildIdentity(eq, this.getLexiconCounts());
     const list = [eq.weapon, eq.shield, eq.charm].filter(Boolean);
 
-    let atk = BASE_ATK + build.lexiconAtkBonus;
+    let atk = BASE_ATK + (isNightmare ? build.lexiconAtkBonus : 0);
     let maxHp = BASE_HP;
-    let crit = BASE_CRIT + build.lexiconCritBonus;
+    let crit = BASE_CRIT + (isNightmare ? build.lexiconCritBonus : 0);
     let hintDiscount = 0;
 
     for (const item of list) {
@@ -587,7 +657,9 @@ export class QuestDungeonGame {
       hintDiscount += item.hintDiscount;
     }
 
-    maxHp = Math.max(60, Math.round(maxHp * build.hpMultiplier));
+    if (isNightmare) {
+      maxHp = Math.max(60, Math.round(maxHp * build.hpMultiplier));
+    }
     crit = Math.min(75, crit);
     const hintCost = Math.max(2, BASE_HINT_COST - hintDiscount);
     const powerScore = Math.round(atk * 5 + maxHp * 0.8 + crit * 4);
@@ -1070,6 +1142,12 @@ export class QuestDungeonGame {
         this.saveCurrentToPreset(this.activePresetId);
       });
     }
+    if (this.els.modeNormalBtn) {
+      this.els.modeNormalBtn.addEventListener('click', () => this.setDifficultyMode('normal'));
+    }
+    if (this.els.modeNightmareBtn) {
+      this.els.modeNightmareBtn.addEventListener('click', () => this.setDifficultyMode('nightmare'));
+    }
   }
 
   updateSoundBtnUI() {
@@ -1089,7 +1167,9 @@ export class QuestDungeonGame {
   start(profile) {
     this.loadProfileProgress(profile);
     this.clearChestTimers();
+    this.resetRunScopedNightmareState();
     this.updateSoundBtnUI();
+    this.updateDifficultyModeUI();
     this.els.gearModal.hidden = true;
     this.els.resultModal.hidden = true;
     this.els.dungeonLbModal.hidden = true;
@@ -1113,6 +1193,7 @@ export class QuestDungeonGame {
     this.els.battleView.hidden = viewName !== 'battle';
 
     if (viewName === 'chapters') {
+      this.updateDifficultyModeUI();
       this.renderHeroStatsBar();
       this.renderChaptersGrid();
     } else if (viewName === 'stages') {
@@ -1123,9 +1204,13 @@ export class QuestDungeonGame {
   renderHeroStatsBar() {
     const stats = this.getTotalStats();
     const counts = this.getProgressCounts();
+    const isNightmare = this.isNightmareMode();
     const build = stats.build;
+    const modeOrBuildPill = isNightmare
+      ? `<span class="qd-stat-pill qd-stat-pill--build" style="--build-accent:${build.coreColor};">${this.escapeHtml(build.displayTitle)}</span>`
+      : `<span class="qd-stat-pill">🌿 Normal · Classic</span>`;
     this.els.heroStatsBar.innerHTML = `
-      <span class="qd-stat-pill qd-stat-pill--build" style="--build-accent:${build.coreColor};">${this.escapeHtml(build.displayTitle)}</span>
+      ${modeOrBuildPill}
       <span class="qd-stat-pill">⚔️ ATK ${stats.atk}</span>
       <span class="qd-stat-pill">❤️ HP ${stats.maxHp}</span>
       <span class="qd-stat-pill">💥 CRIT ${stats.crit}%</span>
@@ -1312,21 +1397,35 @@ export class QuestDungeonGame {
     // Scale enemy HP smoothly with player powerScore so gear feels strong without 2-word clears
     const powerScale = Math.min(1.85, 1 + Math.max(0, (stats.powerScore - 230) / 420) * 0.45);
 
+    const isNightmare = this.isNightmareMode();
+    this.resetRunScopedNightmareState();
     this.heroMaxHp = stats.maxHp;
     const floorNum = Math.max(
       1,
       this.chaptersIndex.findIndex((c) => c.id === ch.id) + 1
     );
-    const sanitizedResume = sanitizeDemoResume(this.saveData.demoResume, {
-      maxFloor: this.getTotalFloors(),
-      maxHp: stats.maxHp,
-    });
-    this.heroHp = sanitizedResume && sanitizedResume.currentFloor === floorNum ? sanitizedResume.playerHp : stats.maxHp;
-    this.flow = sanitizedResume && sanitizedResume.currentFloor === floorNum ? sanitizedResume.flow : 0;
+    const sanitizedResume = isNightmare
+      ? sanitizeDemoResume(this.saveData.demoResume, {
+          maxFloor: this.getTotalFloors(),
+          maxHp: stats.maxHp,
+        })
+      : null;
+    this.heroHp =
+      sanitizedResume && sanitizedResume.currentFloor === floorNum
+        ? sanitizedResume.playerHp
+        : stats.maxHp;
+    this.flow =
+      isNightmare && sanitizedResume && sanitizedResume.currentFloor === floorNum
+        ? sanitizedResume.flow
+        : 0;
     this.bonusScore = 0;
     this.turnCount = 0;
-    this.currentAffix = getStageAffix(floorNum, stageNum, this.isBossStage);
-    this.currentIntent = getEnemyIntent(0, this.currentAffix.id, this.isBossStage, this.bossPhase);
+    this.currentAffix = isNightmare
+      ? getStageAffix(floorNum, stageNum, this.isBossStage)
+      : AFFIX_META.normal;
+    this.currentIntent = isNightmare
+      ? getEnemyIntent(0, this.currentAffix.id, this.isBossStage, this.bossPhase)
+      : { id: 'strike', label: '⚔️ Intent: Strike', shortLabel: '⚔️ Strike', dmgMult: 1.0 };
     this.stageScore = 0;
     this.combo = 0;
     this.hintsLeft = this.isBossStage ? 3 : 2;
@@ -1354,21 +1453,24 @@ export class QuestDungeonGame {
       this.enemyMaxHp = scaledHp;
       this.enemyHp = scaledHp;
 
-      // Seed 1 Boss-foreshadowing Bonus Discovery question from a later stage in this chapter
-      // so players safely preview upcoming Boss vocabulary/idioms before Stage 6 typing checks.
       const baseDeck = stageData.questions.map((q) => ({ ...q }));
-      const laterStage = ch.stages.find((s) => s.stage === Math.min(5, stageNum + 2)) || ch.stages[ch.stages.length - 1];
-      const seedCandidate =
-        laterStage && laterStage.stage !== stageNum && Array.isArray(laterStage.questions)
-          ? laterStage.questions[(stageNum - 1) % laterStage.questions.length]
-          : null;
-      if (seedCandidate && !baseDeck.some((q) => q.id === seedCandidate.id)) {
-        baseDeck.push({
-          ...seedCandidate,
-          isBonus: true,
-          noDamageOnMiss: true,
-          isForeshadow: true,
-        });
+      if (isNightmare) {
+        // Nightmare only: seed 1 Boss-foreshadowing Bonus Discovery question from a later stage
+        const laterStage =
+          ch.stages.find((s) => s.stage === Math.min(5, stageNum + 2)) ||
+          ch.stages[ch.stages.length - 1];
+        const seedCandidate =
+          laterStage && laterStage.stage !== stageNum && Array.isArray(laterStage.questions)
+            ? laterStage.questions[(stageNum - 1) % laterStage.questions.length]
+            : null;
+        if (seedCandidate && !baseDeck.some((q) => q.id === seedCandidate.id)) {
+          baseDeck.push({
+            ...seedCandidate,
+            isBonus: true,
+            noDamageOnMiss: true,
+            isForeshadow: true,
+          });
+        }
       }
       this.stageQuestions = baseDeck;
     }
@@ -1385,10 +1487,11 @@ export class QuestDungeonGame {
   }
 
   buildBossQuestionDeck(chapterData) {
+    const isNightmare = this.isNightmareMode();
     const allQs = chapterData.stages.flatMap((s) => s.questions);
     const wrongIds = new Set(this.saveData.wrongQuestions?.[chapterData.id] || []);
     const hintedIds = new Set(this.saveData.hintedQuestions?.[chapterData.id] || []);
-    const lexiconBook = readLexiconBook(this.playerProfile?.name);
+    const lexiconBook = isNightmare ? readLexiconBook(this.playerProfile?.name) : { entries: {} };
     const seenLexIds = new Set(Object.keys(lexiconBook.entries || {}));
 
     const shuffle = (arr) => {
@@ -1400,7 +1503,6 @@ export class QuestDungeonGame {
       return copy;
     };
 
-    // Priority: (1) previously answered wrong, (2) previously hinted, (3) already foreshadowed/encountered in Lexicon, (4) remaining
     const priorityWrong = allQs.filter((q) => wrongIds.has(q.id));
     const priorityHinted = allQs.filter((q) => !wrongIds.has(q.id) && hintedIds.has(q.id));
     const prioritySeen = allQs.filter(
@@ -1418,8 +1520,17 @@ export class QuestDungeonGame {
       ...shuffle(others),
     ].slice(0, targetCount);
 
-    // Explicitly mark alternating Boss questions (idx 1, 3, 5, ...) as Boss Typing Recall challenges,
-    // and include 1 safe mid-Boss Bonus Discovery breather (idx 6, MCQ, zero HP loss on miss).
+    if (!isNightmare) {
+      // Normal Classic mode: pure multiple-choice Boss deck (no typing, no bonus mechanics)
+      return deck.map((q) => ({
+        ...q,
+        isBonus: false,
+        noDamageOnMiss: false,
+        isBossTyping: false,
+      }));
+    }
+
+    // Nightmare RPG mode: alternating Boss Typing Recall challenges + 1 safe mid-Boss Bonus Discovery breather
     return deck.map((q, idx) => ({
       ...q,
       isBonus: Boolean(q.isBonus) || idx === 6,
@@ -1472,22 +1583,28 @@ export class QuestDungeonGame {
       }
     }
 
-    if (this.els.affixBadge && this.currentAffix) {
-      this.els.affixBadge.textContent = `${this.currentAffix.icon} ${this.currentAffix.label}`;
-      this.els.affixBadge.className = `qd-tactic-pill ${this.currentAffix.badgeClass}`;
-      this.els.affixBadge.title = this.currentAffix.desc;
+    const isNightmare = this.isNightmareMode();
+    if (this.els.battleTactics) {
+      this.els.battleTactics.hidden = !isNightmare;
     }
-    if (this.els.intentBadge && this.currentIntent) {
-      this.els.intentBadge.textContent = this.currentIntent.label;
-      this.els.intentBadge.className = `qd-tactic-pill ${
-        this.currentIntent.id === 'charge' ? 'qd-intent--charge' : 'qd-intent--strike'
-      }`;
-    }
-    if (this.els.flowBadge) {
-      const flowPct = Math.max(0, Math.min(100, Math.round(this.flow || 0)));
-      this.els.flowBadge.textContent =
-        flowPct >= 80 ? `⚡ FLOW ${flowPct}% 🔥` : `⚡ FLOW ${flowPct}%`;
-      this.els.flowBadge.classList.toggle('qd-flow-pill--hot', flowPct >= 70);
+    if (isNightmare) {
+      if (this.els.affixBadge && this.currentAffix) {
+        this.els.affixBadge.textContent = `${this.currentAffix.icon} ${this.currentAffix.label}`;
+        this.els.affixBadge.className = `qd-tactic-pill ${this.currentAffix.badgeClass}`;
+        this.els.affixBadge.title = this.currentAffix.desc;
+      }
+      if (this.els.intentBadge && this.currentIntent) {
+        this.els.intentBadge.textContent = this.currentIntent.label;
+        this.els.intentBadge.className = `qd-tactic-pill ${
+          this.currentIntent.id === 'charge' ? 'qd-intent--charge' : 'qd-intent--strike'
+        }`;
+      }
+      if (this.els.flowBadge) {
+        const flowPct = Math.max(0, Math.min(100, Math.round(this.flow || 0)));
+        this.els.flowBadge.textContent =
+          flowPct >= 80 ? `⚡ FLOW ${flowPct}% 🔥` : `⚡ FLOW ${flowPct}%`;
+        this.els.flowBadge.classList.toggle('qd-flow-pill--hot', flowPct >= 70);
+      }
     }
 
     this.els.hintBtn.textContent = t('qd.hintBtn', { cost: stats.hintCost, left: this.hintsLeft });
@@ -1505,18 +1622,21 @@ export class QuestDungeonGame {
       this.encounteredQuestions.push(q);
     }
 
+    const isNightmare = this.isNightmareMode();
     const stats = this.getTotalStats();
     const build = stats.build;
     this.fallbackUsed = false;
-    this.currentIntent = getEnemyIntent(
-      this.turnCount,
-      this.currentAffix?.id || 'normal',
-      this.isBossStage,
-      this.bossPhase
-    );
+    this.currentIntent = isNightmare
+      ? getEnemyIntent(
+          this.turnCount,
+          this.currentAffix?.id || 'normal',
+          this.isBossStage,
+          this.bossPhase
+        )
+      : { id: 'strike', label: '⚔️ Intent: Strike', shortLabel: '⚔️ Strike', dmgMult: 1.0 };
 
-    const isTypingChallenge = Boolean(this.isBossStage && q.isBossTyping);
-    const isBonusQ = Boolean(q.isBonus || q.noDamageOnMiss);
+    const isTypingChallenge = Boolean(isNightmare && this.isBossStage && q.isBossTyping);
+    const isBonusQ = Boolean(isNightmare && (q.isBonus || q.noDamageOnMiss));
 
     this.hintUsedOnCurrentQ = false;
     this.els.qDirection.textContent =
@@ -1536,7 +1656,7 @@ export class QuestDungeonGame {
       }
     }
     this.els.qPrompt.textContent =
-      this.currentAffix?.id === 'cloze' && !isBonusQ
+      isNightmare && this.currentAffix?.id === 'cloze' && !isBonusQ
         ? formatClozePrompt(q.prompt, build.scholarInsight)
         : q.prompt;
     this.els.qInput.value = '';
@@ -1661,37 +1781,41 @@ export class QuestDungeonGame {
       }
     });
 
+    const isNightmare = this.isNightmareMode();
     const stats = this.getTotalStats();
     const build = stats.build;
     const chId = this.selectedChapterData.id;
-    const isBonusQ = Boolean(q.isBonus || q.noDamageOnMiss);
+    const isBonusQ = Boolean(isNightmare && (q.isBonus || q.noDamageOnMiss));
 
     if (isCorrect) {
       this.combo += 1;
       this.learnedQuestionIds.add(q.id);
       const isCrit = Math.random() * 100 < stats.crit;
-      const chargeBreakBonus = this.currentIntent?.id === 'charge' ? 14 : 0;
-      const typingFlowBonus = viaTyping && !this.fallbackUsed ? 10 : 0;
-      const bonusFlowBoost = isBonusQ ? 22 : 0;
-      this.flow = Math.min(
-        100,
-        this.flow + build.flowGainPerCorrect + chargeBreakBonus + typingFlowBonus + bonusFlowBoost
-      );
       let isOverdrive = false;
-      if (this.flow >= 100) {
-        isOverdrive = true;
-        this.flow = 0;
+      if (isNightmare) {
+        const chargeBreakBonus = this.currentIntent?.id === 'charge' ? 14 : 0;
+        const typingFlowBonus = viaTyping && !this.fallbackUsed ? 10 : 0;
+        const bonusFlowBoost = isBonusQ ? 22 : 0;
+        this.flow = Math.min(
+          100,
+          this.flow + build.flowGainPerCorrect + chargeBreakBonus + typingFlowBonus + bonusFlowBoost
+        );
+        if (this.flow >= 100) {
+          isOverdrive = true;
+          this.flow = 0;
+        }
       }
 
       const comboMult = 1 + Math.min(0.55, (this.combo - 1) * 0.12);
       const overdriveMult = isOverdrive ? 1.45 : 1;
-      // Direct Boss typing burst (Striker gets higher typing burst)
       const typingBurstMult =
-        viaTyping && !this.fallbackUsed ? (build.coreId === 'striker' ? 1.25 : 1.15) : 1;
-      // Ironclad reduces non-CRIT / non-OVERDRIVE hits by 25%
+        isNightmare && viaTyping && !this.fallbackUsed
+          ? build.coreId === 'striker'
+            ? 1.25
+            : 1.15
+          : 1;
       const ironcladMult =
-        this.currentAffix?.id === 'ironclad' && !isCrit && !isOverdrive ? 0.75 : 1;
-      // Pace damage so clearing a stage requires learning the full stage deck (no 2-word early clear)
+        isNightmare && this.currentAffix?.id === 'ironclad' && !isCrit && !isOverdrive ? 0.75 : 1;
       const baseExpectedHit = Math.max(
         stats.atk,
         Math.ceil(this.enemyMaxHp / Math.max(1, this.requiredLearnCount))
@@ -1705,10 +1829,15 @@ export class QuestDungeonGame {
           )
         )
       );
-      const speedBonus = build.coreId === 'striker' ? 6 : 0;
+      const speedBonus = isNightmare && build.coreId === 'striker' ? 6 : 0;
       const typingPtsBonus =
-        viaTyping && !this.fallbackUsed ? (build.coreId === 'striker' ? 15 : 10) : 0;
-      const fallbackPtsMult = this.fallbackUsed ? (build.coreId === 'striker' ? 0.5 : 0.65) : 1;
+        isNightmare && viaTyping && !this.fallbackUsed
+          ? build.coreId === 'striker'
+            ? 15
+            : 10
+          : 0;
+      const fallbackPtsMult =
+        isNightmare && this.fallbackUsed ? (build.coreId === 'striker' ? 0.5 : 0.65) : 1;
       const pts = Math.round(
         (15 + this.combo * 5 + speedBonus + typingPtsBonus + (isCrit ? 10 : 0) + (isOverdrive ? 20 : 0)) *
           fallbackPtsMult
@@ -1726,10 +1855,8 @@ export class QuestDungeonGame {
       const allWordsLearned = this.learnedQuestionIds.size >= this.requiredLearnCount;
       let nextEnemyHp = Math.max(0, this.enemyHp - damage);
       if (!allWordsLearned && nextEnemyHp <= 0) {
-        // Hold enemy at 1 HP until player completes all required words in this stage
         nextEnemyHp = 1;
       } else if (allWordsLearned && nextEnemyHp > 0 && this.questionIdx + 1 >= this.requiredLearnCount) {
-        // Finishing blow once every word in the stage is learned
         nextEnemyHp = 0;
       }
 
@@ -1789,14 +1916,16 @@ export class QuestDungeonGame {
       this.els.qFeedback.textContent = `${t('qd.correctFeedback', { meaning: q.meaning })} — ${q.explanation}`;
       this.els.qFeedback.className = 'qd-q-feedback qd-q-feedback--ok';
     } else if (isBonusQ) {
-      // Zero HP loss & zero combo/FLOW loss on Bonus / Discovery questions!
+      // Zero HP loss & zero combo/FLOW loss on Bonus / Discovery questions (Nightmare only)
       this.learnedQuestionIds.add(q.id);
       this.spawnFloatingText('SAFE! No HP Lost', 96, 70, '#38BDF8', 15);
       this.els.qFeedback.textContent = `✨ Safe Discovery (0 HP / 0 Combo lost): "${q.displayAnswer}" — ${q.explanation}`;
       this.els.qFeedback.className = 'qd-q-feedback qd-q-feedback--ok';
     } else {
       this.combo = 0;
-      this.flow = Math.floor(this.flow * 0.5);
+      if (isNightmare) {
+        this.flow = Math.floor(this.flow * 0.5);
+      }
       // Record wrong question for Boss priority
       if (!Array.isArray(this.saveData.wrongQuestions[chId])) {
         this.saveData.wrongQuestions[chId] = [];
@@ -1806,24 +1935,23 @@ export class QuestDungeonGame {
         this.persistSave();
       }
 
-      // Archetype + Shield PARRY & RIPOSTE on Charge telegraphs
       const hasShield = Boolean(this.saveData.equipped.shield || this.saveData.equipped.armor);
-      const isCharge = this.currentIntent?.id === 'charge';
-      const parryChance = hasShield
-        ? Math.min(0.85, build.parryBaseChance + (isCharge && build.coreId === 'guardian' ? 0.3 : 0))
-        : 0;
+      const isCharge = isNightmare && this.currentIntent?.id === 'charge';
+      const parryChance = !hasShield
+        ? 0
+        : isNightmare
+          ? Math.min(0.85, build.parryBaseChance + (isCharge && build.coreId === 'guardian' ? 0.3 : 0))
+          : 0.25;
       const isParry = hasShield && Math.random() < parryChance;
 
       const phaseAtkBonus = this.isBossStage ? (this.bossPhase - 1) * 3 : 0;
-      const enragedMult = this.currentAffix?.id === 'enraged' ? 1.2 : 1;
-      const intentMult = this.currentIntent?.dmgMult || 1;
+      const enragedMult = isNightmare && this.currentAffix?.id === 'enraged' ? 1.2 : 1;
+      const intentMult = isNightmare ? this.currentIntent?.dmgMult || 1 : 1;
+      const missMult = isNightmare ? build.missDamageMultiplier : 1;
       const rawDmg = Math.round(
-        ((Number(this.enemyMeta.atk) || 12) + phaseAtkBonus) *
-          enragedMult *
-          intentMult *
-          build.missDamageMultiplier
+        ((Number(this.enemyMeta.atk) || 12) + phaseAtkBonus) * enragedMult * intentMult * missMult
       );
-      const takenDmg = isParry ? Math.max(3, Math.round(rawDmg * 0.45)) : rawDmg;
+      const takenDmg = isParry ? Math.max(3, Math.round(rawDmg * (isNightmare ? 0.45 : 0.5))) : rawDmg;
 
       this.heroHp = Math.max(0, this.heroHp - takenDmg);
       this.enemyAnim = 'attack';
@@ -1842,8 +1970,8 @@ export class QuestDungeonGame {
         16
       );
 
-      // Guardian / Inquisitor RIPOSTE counter-strike when parrying a Charge telegraph
-      if (isParry && isCharge && build.riposteRatio > 0 && this.enemyHp > 1) {
+      // Guardian / Inquisitor RIPOSTE counter-strike on Charge telegraph (Nightmare only)
+      if (isNightmare && isParry && isCharge && build.riposteRatio > 0 && this.enemyHp > 1) {
         const riposteDmg = Math.max(8, Math.round(stats.atk * build.riposteRatio));
         this.enemyHp = Math.max(1, this.enemyHp - riposteDmg);
         this.spawnFloatingText(`RIPOSTE! -${riposteDmg}`, 248, 56, '#38BDF8', 16);
@@ -2355,21 +2483,29 @@ export class QuestDungeonGame {
       108
     );
 
+    const isNightmare = this.isNightmareMode();
     const build = stats.build;
-    if (this.els.buildBanner && build) {
-      const lexNote =
-        build.lexiconCritBonus > 0 || build.lexiconAtkBonus > 0
-          ? ` · 📖 +${build.lexiconCritBonus}% CRIT / +${build.lexiconAtkBonus} ATK`
-          : '';
-      this.els.buildBanner.innerHTML = `
-        <div class="qd-build-banner__title" style="color:${build.coreColor};">
-          ${this.escapeHtml(build.displayTitle)}
-        </div>
-        <div class="qd-build-banner__sub">${this.escapeHtml(build.coreRole)}${lexNote}</div>
-      `;
+    if (this.els.buildBanner) {
+      this.els.buildBanner.hidden = !isNightmare;
+      if (isNightmare && build) {
+        const lexNote =
+          build.lexiconCritBonus > 0 || build.lexiconAtkBonus > 0
+            ? ` · 📖 +${build.lexiconCritBonus}% CRIT / +${build.lexiconAtkBonus} ATK`
+            : '';
+        this.els.buildBanner.innerHTML = `
+          <div class="qd-build-banner__title" style="color:${build.coreColor};">
+            ${this.escapeHtml(build.displayTitle)}
+          </div>
+          <div class="qd-build-banner__sub">${this.escapeHtml(build.coreRole)}${lexNote}</div>
+        `;
+      }
     }
 
-    if (this.els.presetsBar) {
+    if (this.els.presetsWrap) {
+      this.els.presetsWrap.hidden = !isNightmare;
+    }
+
+    if (isNightmare && this.els.presetsBar) {
       const presets = readLocalPresets(this.playerProfile?.name);
       this.els.presetsBar.innerHTML = '';
       for (const preset of presets) {
