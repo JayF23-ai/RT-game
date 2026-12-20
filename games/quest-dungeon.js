@@ -2,14 +2,14 @@
 // Dynamically lazy-loads any number of floors/chapters from chapters/chapters-index.json,
 // persists detailed progress in localStorage per Nickname, and syncs milestone summaries to Firebase RTDB.
 
-import { nicknameToKey } from '../firebase-client.js?v=20261232';
-import { t } from '../utils/i18n.js?v=20261232';
+import { nicknameToKey } from '../firebase-client.js?v=20261233';
+import { t } from '../utils/i18n.js?v=20261233';
 import {
   RARITY_META,
   drawEquippedCharacter,
   renderEquippedPreview,
   getArenaEnemySprite,
-} from '../utils/character-renderer.js?v=20261232';
+} from '../utils/character-renderer.js?v=20261233';
 import {
   getDungeonStorageKey,
   createEmptyDungeonSave,
@@ -18,16 +18,18 @@ import {
   mergeDungeonSaves,
   recoverFromLeaderboardSnapshot,
   mergeLeaderboardMilestone,
-} from '../utils/dungeon-storage.js?v=20261232';
+} from '../utils/dungeon-storage.js?v=20261233';
 import {
   readLexiconBook,
   recordLexiconEncounter,
   backfillLexiconFromClearedChapter,
   computeMasteryLevel,
-} from '../utils/lexicon-storage.js?v=20261232';
+} from '../utils/lexicon-storage.js?v=20261233';
 import {
   ARCHETYPE_META,
   AFFIX_META,
+  GACHA_PITY_THRESHOLD,
+  MAX_BONUS_STAGE_PTS,
   enrichItemMetadata,
   resolveFallbackItem,
   resolveBuildIdentity,
@@ -37,14 +39,14 @@ import {
   getStageAffix,
   getEnemyIntent,
   formatClozePrompt,
-} from '../utils/dungeon-builds.js?v=20261232';
-import { getWordStem } from './word-chain.js?v=20261232';
+  computeStageRewards,
+} from '../utils/dungeon-builds.js?v=20261233';
+import { getWordStem } from './word-chain.js?v=20261233';
 
 const BASE_HP = 100;
 const BASE_ATK = 22;
 const BASE_CRIT = 10;
 const BASE_HINT_COST = 12;
-const MAX_BONUS_STAGE_PTS = 30; // Strictly capped bonus points per stage to keep dungeonLeaderboard fair
 const DUNGEON_LB_CACHE_KEY = 'vocabhub_dungeon_lb_cache_v1';
 const SFX_MUTE_KEY = 'vocabhub_qd_muted_v1';
 const DIFFICULTY_MODE_KEY = 'vocabhub_dungeon_mode_v1';
@@ -713,6 +715,12 @@ export class QuestDungeonGame {
       this.chaptersIndex.length > 0
         ? chaptersCleared >= totalChapters && stagesCleared >= totalStages
         : Boolean(val.completedAll);
+    const nightmareClears = Math.max(0, Number(val.nightmareClears) || 0);
+    const mode = val.mode === 'nightmare' || nightmareClears > 0 ? 'nightmare' : 'normal';
+    const rewardMultiplier = Math.max(
+      1,
+      Number(val.rewardMultiplier) || (mode === 'nightmare' ? 1.2 : 1.0)
+    );
 
     return {
       key: String(key || val.key || nicknameToKey(rawName)),
@@ -731,6 +739,9 @@ export class QuestDungeonGame {
         charm: equipped.charm || null,
       },
       completedAll,
+      mode,
+      rewardMultiplier,
+      nightmareClears,
       updatedAt: Number(val.updatedAt) || 0,
     };
   }
@@ -777,6 +788,8 @@ export class QuestDungeonGame {
 
     const stats = this.getTotalStats();
     const counts = this.getProgressCounts();
+    const nightmareClears = Math.max(0, Number(this.saveData?.nightmareClears) || 0);
+    const hasNightmare = nightmareClears > 0;
     return {
       key,
       name: rawName,
@@ -790,6 +803,9 @@ export class QuestDungeonGame {
       powerScore: stats.powerScore,
       equipped: this.getCompactEquippedPayload(),
       completedAll: counts.completedAll,
+      mode: hasNightmare ? 'nightmare' : 'normal',
+      rewardMultiplier: hasNightmare ? 1.2 : 1.0,
+      nightmareClears,
       updatedAt: this.rt ? this.rt.getServerNow() : Date.now(),
     };
   }
@@ -978,6 +994,7 @@ export class QuestDungeonGame {
           ? member.chaptersCleared >= localCounts.totalChapters &&
             member.stagesCleared >= localCounts.totalStages
           : Boolean(member.completedAll);
+      const isNightmareBadge = member.mode === 'nightmare' || (Number(member.nightmareClears) || 0) > 0;
 
       li.innerHTML = `
         <div class="lb-rank">${medal}</div>
@@ -986,6 +1003,7 @@ export class QuestDungeonGame {
           <div class="lb-name">
             ${this.escapeHtml(member.nickname || member.name)}
             ${isMe ? `<span class="lb-badge">${t('common.you')}</span>` : ''}
+            ${isNightmareBadge ? `<span class="qd-mode-badge qd-mode-badge--nightmare">🔥 Nightmare</span>` : ''}
             ${isMax ? `<span class="qd-max-badge">${t('qd.maxBadge')}</span>` : ''}
           </div>
           <div class="lb-sub">
@@ -1767,6 +1785,7 @@ export class QuestDungeonGame {
       stageNum: this.currentStageNum,
       isBoss: this.currentStageNum === 6,
       isCorrect,
+      isBonus: Boolean(this.isNightmareMode() && (q.isBonus || q.noDamageOnMiss)),
     });
 
     this.answeringLocked = true;
@@ -1851,7 +1870,7 @@ export class QuestDungeonGame {
         this.bonusScore += bonusAward;
       }
 
-      this.stageScore += pts + bonusAward;
+      this.stageScore += pts;
       const allWordsLearned = this.learnedQuestionIds.size >= this.requiredLearnCount;
       let nextEnemyHp = Math.max(0, this.enemyHp - damage);
       if (!allWordsLearned && nextEnemyHp <= 0) {
@@ -2080,24 +2099,43 @@ export class QuestDungeonGame {
       this.saveData.clearedStages[chId].sort((a, b) => a - b);
     }
 
-    const stageBonus = this.isBossStage ? 80 : 30;
-    const totalEarned = this.stageScore + stageBonus;
+    const rewardSummary = computeStageRewards({
+      mode: this.difficultyMode,
+      isBoss: this.isBossStage,
+      baseStageScore: this.stageScore,
+      bonusScore: this.bonusScore,
+      currentPity: this.saveData.gachaPity || 0,
+      currentShards: this.saveData.gachaShards || 0,
+    });
+
+    const totalEarned = rewardSummary.totalEarned;
     const isNewRecord = totalEarned > this.saveData.bestScore;
     if (isNewRecord) {
       this.saveData.bestScore = totalEarned;
     }
 
-    // Roll Gacha Chest (Silver for normal stage, Gold min-Rare for Boss)
+    // Persist non-negative reward counters safely
+    this.saveData.coins = Math.max(0, (Number(this.saveData.coins) || 0) + rewardSummary.coinsEarned);
+    this.saveData.xp = Math.max(0, (Number(this.saveData.xp) || 0) + rewardSummary.xpEarned);
+    this.saveData.gachaPity = rewardSummary.nextPity;
+    this.saveData.gachaShards = rewardSummary.nextShards;
+    if (this.isNightmareMode()) {
+      this.saveData.nightmareClears = Math.max(0, Number(this.saveData.nightmareClears) || 0) + 1;
+    }
+
+    // Roll Gacha Chest (Silver for normal stage, Gold min-Rare for Boss; pity guarantees Epic+ inside existing 3-step flow)
     const chestType = this.isBossStage ? 'gold' : 'silver';
-    const reward = this.rollGachaReward(chestType);
+    const reward = this.rollGachaReward(chestType, {
+      pityTriggered: rewardSummary.pityTriggered,
+    });
     this.persistSave();
 
     // Sync to separate `dungeonLeaderboard/{playerKey}` ONLY on milestone!
-    if (isFirstClear || this.isBossStage || isNewRecord) {
+    if (isFirstClear || this.isBossStage || isNewRecord || this.isNightmareMode()) {
       await this.syncDungeonLeaderboardMilestone();
     }
 
-    this.renderVictoryModal({ chestType, reward, totalEarned });
+    this.renderVictoryModal({ chestType, reward, totalEarned, rewardSummary });
   }
 
   handleStageDefeat() {
@@ -2117,18 +2155,18 @@ export class QuestDungeonGame {
     this.els.resultModal.hidden = false;
   }
 
-  rollGachaReward(chestType) {
+  rollGachaReward(chestType, { pityTriggered = false } = {}) {
     const roll = Math.random();
     let rarity = 'common';
     if (chestType === 'gold') {
-      // Rương Vàng (Boss): Thường 0%, Hiếm 72%, Sử thi 23%, Huyền thoại 5%
+      // Gold Chest (Boss): Common 0%, Rare 72%, Epic 23%, Legendary 5%
       if (roll < 0.05) rarity = 'legendary';
-      else if (roll < 0.28) rarity = 'epic';
+      else if (roll < 0.28 || pityTriggered) rarity = 'epic';
       else rarity = 'rare';
     } else {
-      // Rương Bạc (màn thường): Thường 82%, Hiếm 15%, Sử thi 2.5%, Huyền thoại 0.5%
+      // Silver Chest (Normal Stage): Common 82%, Rare 15%, Epic 2.5%, Legendary 0.5%
       if (roll < 0.005) rarity = 'legendary';
-      else if (roll < 0.03) rarity = 'epic';
+      else if (roll < 0.03 || pityTriggered) rarity = 'epic';
       else if (roll < 0.18) rarity = 'rare';
       else rarity = 'common';
     }
@@ -2158,17 +2196,34 @@ export class QuestDungeonGame {
       if (this.onEquipmentChange) this.onEquipmentChange(this.getCompactEquippedPayload());
     }
 
-    return { item, upgraded, newLevel, autoEquipped };
+    return { item, upgraded, newLevel, autoEquipped, pityTriggered };
   }
 
-  renderVictoryModal({ chestType, reward, totalEarned }) {
+  renderVictoryModal({ chestType, reward, totalEarned, rewardSummary = null }) {
     this.clearChestTimers();
 
     this.els.resultEmoji.textContent = this.isBossStage ? '👑' : '🎉';
     this.els.resultTitle.textContent = this.isBossStage
       ? t('qd.bossVictoryTitle', { name: this.enemyMeta.name })
       : t('qd.stageVictoryTitle', { n: this.currentStageNum });
-    this.els.resultSubtitle.textContent = t('qd.victorySub', { done: this.learnedQuestionIds.size, total: this.requiredLearnCount, earned: totalEarned, best: this.saveData.bestScore });
+
+    const baseSub = t('qd.victorySub', {
+      done: this.learnedQuestionIds.size,
+      total: this.requiredLearnCount,
+      earned: totalEarned,
+      best: this.saveData.bestScore,
+    });
+    if (rewardSummary) {
+      const modeTag = rewardSummary.mode === 'nightmare' ? '🔥 Nightmare (+20%)' : '🌿 Normal';
+      const bonusPart =
+        rewardSummary.cappedBonusPts > 0 ? ` · ✨ +${rewardSummary.cappedBonusPts} Bonus` : '';
+      const pityPart = rewardSummary.pityTriggered
+        ? ` · 🌟 Pity Epic+!`
+        : ` · 🎯 Pity ${rewardSummary.nextPity}/${GACHA_PITY_THRESHOLD}`;
+      this.els.resultSubtitle.textContent = `${modeTag} · +${rewardSummary.coinsEarned} 🪙 · +${rewardSummary.xpEarned} XP · +${rewardSummary.shardsGain} 💎${pityPart}${bonusPart} · ${baseSub}`;
+    } else {
+      this.els.resultSubtitle.textContent = baseSub;
+    }
 
     // 3-Step Animated Gacha Chest Reveal
     this.startChestRevealSequence(chestType, reward);
@@ -3044,10 +3099,13 @@ export class QuestDungeonGame {
               const originText = entry.isBoss && entry.bossName
                 ? t('qd.lexOriginBoss', { floor: entry.floorNum, boss: this.escapeHtml(entry.bossName) })
                 : t('qd.lexOriginStage', { floor: entry.floorNum, stage: entry.stageNum });
+              const bonusTag = entry.isBonusUnlock
+                ? `<span class="qd-lex-bonus-tag">✨ BONUS</span>`
+                : '';
               return `
                 <article class="qd-lex-card qd-lex-card--idiom">
                   <div class="qd-lex-card__head">
-                    <div class="qd-lex-card__term">✨ ${this.escapeHtml(entry.english)}</div>
+                    <div class="qd-lex-card__term">✨ ${this.escapeHtml(entry.english)} ${bonusTag}</div>
                     ${renderMasteryBadge(entry)}
                   </div>
                   <div class="qd-lex-idiom-row">
@@ -3105,10 +3163,13 @@ export class QuestDungeonGame {
             const origin = entry.isBoss
               ? `F${grp.floorNum} · 👑 Boss`
               : `F${grp.floorNum} · S${entry.stageNum}`;
+            const bonusTag = entry.isBonusUnlock
+              ? `<span class="qd-lex-bonus-tag">✨ BONUS</span>`
+              : '';
             return `
               <article class="qd-lex-card">
                 <div class="qd-lex-card__head">
-                  <div class="qd-lex-card__term">${this.escapeHtml(entry.english)}</div>
+                  <div class="qd-lex-card__term">${this.escapeHtml(entry.english)} ${bonusTag}</div>
                   ${renderMasteryBadge(entry)}
                 </div>
                 <div class="qd-lex-meaning">${this.escapeHtml(entry.vietnamese)}</div>

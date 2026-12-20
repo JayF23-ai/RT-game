@@ -18,6 +18,11 @@ export function createEmptyDungeonSave() {
     wrongQuestions: {},
     hintedQuestions: {},
     bestScore: 0,
+    coins: 0,
+    xp: 0,
+    gachaPity: 0,
+    gachaShards: 0,
+    nightmareClears: 0,
     inventory: {},
     equipped: { weapon: null, shield: null, charm: null },
     updatedAt: 0,
@@ -77,8 +82,13 @@ export function migrateAndNormalizeSave(raw) {
     }
   }
 
-  // 3. Best Dungeon score
+  // 3. Best Dungeon score & non-negative reward counters
   base.bestScore = Math.max(0, Number(raw.bestScore ?? raw.dungeonScore) || 0);
+  base.coins = Math.max(0, Math.round(Number(raw.coins) || 0));
+  base.xp = Math.max(0, Math.round(Number(raw.xp) || 0));
+  base.gachaPity = Math.max(0, Math.min(9, Math.round(Number(raw.gachaPity) || 0)));
+  base.gachaShards = Math.max(0, Math.round(Number(raw.gachaShards) || 0));
+  base.nightmareClears = Math.max(0, Math.round(Number(raw.nightmareClears) || 0));
 
   // 4. Inventory with +N upgrade levels preserved
   if (raw.inventory && typeof raw.inventory === 'object') {
@@ -208,8 +218,13 @@ export function mergeDungeonSaves(localRaw, remoteRaw, { preferLocalEquipped = f
     if (combined.length > 0) merged.hintedQuestions[chId] = combined;
   }
 
-  // Max bestScore
+  // Max bestScore & reward counters
   merged.bestScore = Math.max(local.bestScore, remote.bestScore);
+  merged.coins = Math.max(local.coins, remote.coins);
+  merged.xp = Math.max(local.xp, remote.xp);
+  merged.gachaPity = Math.max(local.gachaPity, remote.gachaPity);
+  merged.gachaShards = Math.max(local.gachaShards, remote.gachaShards);
+  merged.nightmareClears = Math.max(local.nightmareClears, remote.nightmareClears);
 
   // Union inventory keeping highest +N level & count
   const allItems = new Set([
@@ -303,6 +318,21 @@ export function mergeLeaderboardMilestone(localEntry, remoteCur, totalChapters =
     charm: localEntry.equipped?.charm || remoteCur.equipped?.charm || null,
   };
 
+  const nightmareClears = Math.max(
+    0,
+    Number(localEntry.nightmareClears) || 0,
+    Number(remoteCur.nightmareClears) || 0
+  );
+  const mode =
+    localEntry.mode === 'nightmare' || remoteCur.mode === 'nightmare' || nightmareClears > 0
+      ? 'nightmare'
+      : 'normal';
+  const rewardMultiplier = Math.max(
+    1,
+    Number(localEntry.rewardMultiplier) || 1,
+    Number(remoteCur.rewardMultiplier) || 1
+  );
+
   return {
     ...remoteCur,
     ...localEntry,
@@ -312,6 +342,9 @@ export function mergeLeaderboardMilestone(localEntry, remoteCur, totalChapters =
     powerScore,
     equipped,
     completedAll,
+    mode,
+    rewardMultiplier,
+    nightmareClears,
     updatedAt: Math.max(Number(localEntry.updatedAt) || 0, Number(remoteCur.updatedAt) || 0),
   };
 }

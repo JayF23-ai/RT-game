@@ -436,3 +436,71 @@ export function formatClozePrompt(promptText, scholarInsight = false) {
     })
     .join(' ');
 }
+
+export const GACHA_PITY_THRESHOLD = 10;
+export const MAX_BONUS_STAGE_PTS = 30;
+
+function safeNonNegInt(val, fallback = 0) {
+  const n = Number(val);
+  if (!Number.isFinite(n) || n < 0) return fallback;
+  return Math.round(n);
+}
+
+/**
+ * Computes Normal (baseline 1.0x) vs Nightmare (modest +20% XP/coins, extra Gacha pity/shards,
+ * strictly capped bonus points) rewards with strict NaN/negative-value guards.
+ */
+export function computeStageRewards({
+  mode = 'normal',
+  isBoss = false,
+  baseStageScore = 0,
+  bonusScore = 0,
+  currentPity = 0,
+  currentShards = 0,
+} = {}) {
+  const isNightmare = mode === 'nightmare';
+  const rewardMultiplier = isNightmare ? 1.2 : 1.0;
+  const scoreMultiplier = isNightmare ? 1.15 : 1.0;
+
+  const safeBaseScore = safeNonNegInt(baseStageScore, 0);
+  const cappedBonusPts = isNightmare
+    ? Math.min(MAX_BONUS_STAGE_PTS, safeNonNegInt(bonusScore, 0))
+    : 0;
+
+  const baseClearBonus = isBoss ? 80 : 30;
+  const baseCoins = isBoss ? 100 : 40;
+  const baseXp = isBoss ? 120 : 50;
+
+  const coinsEarned = safeNonNegInt(Math.round(baseCoins * rewardMultiplier), baseCoins);
+  const xpEarned = safeNonNegInt(Math.round(baseXp * rewardMultiplier), baseXp);
+  const baseEarned = safeNonNegInt(
+    Math.round((safeBaseScore + baseClearBonus) * scoreMultiplier),
+    baseClearBonus
+  );
+  const totalEarned = safeNonNegInt(baseEarned + cappedBonusPts, baseEarned);
+
+  const pityGain = isNightmare ? (isBoss ? 3 : 2) : isBoss ? 2 : 1;
+  const shardsGain = isNightmare ? (isBoss ? 4 : 2) : isBoss ? 2 : 1;
+
+  const rawNextPity = safeNonNegInt(currentPity, 0) + pityGain;
+  const pityTriggered = rawNextPity >= GACHA_PITY_THRESHOLD;
+  const nextPity = pityTriggered ? rawNextPity - GACHA_PITY_THRESHOLD : rawNextPity;
+  const nextShards = safeNonNegInt(currentShards, 0) + shardsGain;
+
+  return {
+    mode: isNightmare ? 'nightmare' : 'normal',
+    rewardMultiplier,
+    scoreMultiplier,
+    baseEarned,
+    cappedBonusPts,
+    totalEarned,
+    coinsEarned,
+    xpEarned,
+    pityGain,
+    nextPity,
+    pityTriggered,
+    shardsGain,
+    nextShards,
+  };
+}
+

@@ -89,6 +89,7 @@ function normalizeEntry(rawId, raw) {
     floorNum: Math.max(1, Number(raw.floorNum) || 1),
     stageNum: Math.max(1, Math.min(6, Number(raw.stageNum) || 1)),
     isBoss: Boolean(raw.isBoss || Number(raw.stageNum) === 6),
+    isBonusUnlock: Boolean(raw.isBonusUnlock),
     bossName: String(raw.bossName || '').trim(),
     seenCount: Math.max(1, Number(raw.seenCount) || 1),
     correctCount: Math.max(0, Number(raw.correctCount) || 0),
@@ -139,7 +140,7 @@ export function writeLexiconBook(nickname, book) {
 
 export function recordLexiconEncounter(
   nickname,
-  { question, chapterMeta, floorNum = 1, stageNum = 1, isBoss = false, isCorrect = false }
+  { question, chapterMeta, floorNum = 1, stageNum = 1, isBoss = false, isCorrect = false, isBonus = false }
 ) {
   if (!question || !question.id) return null;
   const book = readLexiconBook(nickname);
@@ -150,6 +151,7 @@ export function recordLexiconEncounter(
 
   const exampleText = String(question.example || question.explanation || '').trim();
   const figurativeText = String(question.figurative || vietnamese || '').trim();
+  const bonusFlag = Boolean(isBonus || question.isBonus || question.noDamageOnMiss);
 
   if (existing) {
     book.entries[question.id] = {
@@ -164,6 +166,7 @@ export function recordLexiconEncounter(
       chapterIcon: chapterMeta?.icon || existing.chapterIcon,
       floorNum: Math.max(1, Number(floorNum) || existing.floorNum),
       isBoss: existing.isBoss || Boolean(isBoss || stageNum === 6),
+      isBonusUnlock: Boolean(existing.isBonusUnlock || bonusFlag),
       bossName: chapterMeta?.bossName || existing.bossName,
       seenCount: (existing.seenCount || 0) + 1,
       correctCount: (existing.correctCount || 0) + (isCorrect ? 1 : 0),
@@ -184,6 +187,7 @@ export function recordLexiconEncounter(
       floorNum: Math.max(1, Number(floorNum) || 1),
       stageNum: Math.max(1, Math.min(6, Number(stageNum) || 1)),
       isBoss: Boolean(isBoss || stageNum === 6),
+      isBonusUnlock: bonusFlag,
       bossName: chapterMeta?.bossName || '',
       seenCount: 1,
       correctCount: isCorrect ? 1 : 0,
