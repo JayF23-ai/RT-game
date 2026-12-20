@@ -3382,3 +3382,280 @@ input[type="text"]:focus {
     max-height: 36vh;
   }
 }
+
+/* ========== CATEGORIZED LEXICON BOOK MODAL ========== */
+.qd-lexicon-card {
+  width: min(680px, 95vw);
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+  touch-action: pan-x pan-y;
+}
+
+.qd-lexicon-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.qd-stat-pill--mastered {
+  background: #fef9c3;
+  border-color: #fde047;
+  color: #854d0e;
+}
+
+.qd-lexicon-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.qd-lex-tab {
+  min-height: 42px;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border-soft);
+  background: #f8fafc;
+  color: var(--ink-secondary);
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.qd-lex-tab--active {
+  background: #ffffff;
+  border-color: var(--accent-primary, #2F855A);
+  color: var(--ink-primary);
+  box-shadow: 0 2px 10px rgba(47, 133, 90, 0.12);
+}
+
+.qd-lexicon-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.qd-lexicon-search {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border-soft);
+  background: #ffffff;
+  color: var(--ink-primary);
+  font-family: inherit;
+  font-size: 0.86rem;
+}
+
+.qd-lexicon-search:focus {
+  outline: none;
+  border-color: var(--accent-primary, #2F855A);
+}
+
+.qd-lexicon-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.qd-filter-chip--active {
+  background: var(--accent-primary, #2F855A) !important;
+  color: #ffffff !important;
+  border-color: var(--accent-primary, #2F855A) !important;
+}
+
+.qd-lexicon-body {
+  flex: 1;
+  min-height: 180px;
+  max-height: 52vh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-right: 4px;
+}
+
+.qd-lex-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.qd-lex-group__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: #f8fafc;
+  border-left: 4px solid var(--chapter-accent, #2F855A);
+}
+
+.qd-lex-group__title {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--ink-primary);
+}
+
+.qd-lex-group__count {
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.qd-lex-group__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 8px;
+}
+
+.qd-lex-idiom-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.qd-lex-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border-soft);
+  background: #ffffff;
+  box-shadow: var(--shadow-sm);
+}
+
+.qd-lex-card--idiom {
+  border-left: 4px solid #db2777;
+  background: linear-gradient(135deg, #ffffff 0%, #fdf2f8 100%);
+}
+
+.qd-lex-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.qd-lex-card__term {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--ink-primary);
+}
+
+.qd-lex-meaning {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.qd-lex-idiom-row {
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: #334155;
+}
+
+.qd-lex-label {
+  font-weight: 800;
+  color: #64748b;
+  margin-right: 4px;
+}
+
+.qd-lex-example {
+  font-size: 0.77rem;
+  color: #475569;
+  font-style: italic;
+}
+
+.qd-lex-card__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 3px;
+  padding-top: 5px;
+  border-top: 1px dashed #e2e8f0;
+  font-size: 0.71rem;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.qd-lex-origin {
+  color: #475569;
+}
+
+.qd-mastery-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.qd-mastery-badge--mastered {
+  background: #fef9c3;
+  color: #854d0e;
+  border: 1px solid #fde047;
+}
+
+.qd-mastery-badge--familiar {
+  background: #e0f2fe;
+  color: #075985;
+  border: 1px solid #bae6fd;
+}
+
+.qd-mastery-badge--learning {
+  background: #dcfce7;
+  color: #166534;
+  border: 1px solid #bbf7d0;
+}
+
+.qd-lex-empty {
+  text-align: center;
+  padding: 26px 14px;
+  border-radius: var(--radius-md);
+  background: #f8fafc;
+  border: 1.5px dashed #cbd5e1;
+}
+
+.qd-lex-empty__icon {
+  font-size: 2rem;
+  margin-bottom: 6px;
+}
+
+.qd-lex-empty__title {
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: var(--ink-primary);
+  margin-bottom: 4px;
+}
+
+.qd-lex-empty__desc {
+  font-size: 0.8rem;
+  color: var(--ink-secondary);
+}
+
+@media (max-width: 600px) {
+  .qd-lexicon-card {
+    max-height: 92vh;
+    padding: 12px;
+  }
+
+  .qd-lex-group__grid {
+    grid-template-columns: 1fr;
+  }
+}
+

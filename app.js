@@ -4,13 +4,13 @@ import {
   normalizeOutfit,
   renderChibiPreview,
   computePlayerStatus,
-} from './lobby.js?v=20261227';
-import { LeaderboardStore } from './leaderboard.js?v=20261227';
-import { WordChainGame } from './games/word-chain.js?v=20261227';
-import { WordScrambleGame } from './games/word-scramble.js?v=20261227';
-import { QuestDungeonGame } from './games/quest-dungeon.js?v=20261227';
-import { RealtimeService } from './firebase-client.js?v=20261227';
-import { t } from './utils/i18n.js?v=20261227';
+} from './lobby.js?v=20261228';
+import { LeaderboardStore } from './leaderboard.js?v=20261228';
+import { WordChainGame } from './games/word-chain.js?v=20261228';
+import { WordScrambleGame } from './games/word-scramble.js?v=20261228';
+import { QuestDungeonGame } from './games/quest-dungeon.js?v=20261228';
+import { RealtimeService } from './firebase-client.js?v=20261228';
+import { t } from './utils/i18n.js?v=20261228';
 
 const PROFILE_STORAGE_KEY = 'vocabhub_profile_v1';
 const SESSION_PROFILE_KEY = 'vocabhub_session_profile_v1';
@@ -750,18 +750,7 @@ class VocabHubApp {
       true
     );
 
-    if (!this.lobbyUnsubscribe) {
-      this.lobbyUnsubscribe = this.rt.subscribePath('lobby/players', (playersMap) => {
-        this.lobbyPlayers = playersMap && typeof playersMap === 'object' ? playersMap : {};
-        this.lobby.setRemotePlayers(this.lobbyPlayers, this.rt.playerId, this.rt.getServerNow());
-        this.updateOnlineIndicator();
-        this.refreshZoneActionBar();
-        this.evaluateZoneMatchmaking();
-        if (!this.els.adminModal.hidden) {
-          this.renderAdminPlayerList();
-        }
-      });
-    }
+    this.subscribeLobbyPresence();
 
     if (!this.kickUnsubscribe) {
       this.kickUnsubscribe = this.rt.subscribePath(`lobby/kicks/${this.rt.playerId}`, (kickData) => {
@@ -773,6 +762,27 @@ class VocabHubApp {
 
     this.syncHud();
     this.navigateTo('lobby');
+  }
+
+  subscribeLobbyPresence() {
+    if (this.lobbyUnsubscribe) return;
+    this.lobbyUnsubscribe = this.rt.subscribePath('lobby/players', (playersMap) => {
+      this.lobbyPlayers = playersMap && typeof playersMap === 'object' ? playersMap : {};
+      this.lobby.setRemotePlayers(this.lobbyPlayers, this.rt.playerId, this.rt.getServerNow());
+      this.updateOnlineIndicator();
+      this.refreshZoneActionBar();
+      this.evaluateZoneMatchmaking();
+      if (!this.els.adminModal.hidden) {
+        this.renderAdminPlayerList();
+      }
+    });
+  }
+
+  pauseLobbyPresence() {
+    if (this.lobbyUnsubscribe) {
+      this.lobbyUnsubscribe();
+      this.lobbyUnsubscribe = null;
+    }
   }
 
   handleLocalPlayerSync({ x, y, zone, status, zoneChanged }) {
@@ -969,7 +979,9 @@ class VocabHubApp {
     this.cancelPendingChallengeIfAny();
     this.closeChallengeSubscription();
     if (this.hasEnteredLobby) {
-      this.rt.joinOrUpdateLobby({ inMatch: 'quest-dungeon', status: 'playing' }, false);
+      // Update presence once (keeping onDisconnect().remove() active) and pause lobby/players listener to save Spark quota
+      this.rt.joinOrUpdateLobby({ inMatch: 'quest-dungeon', status: 'playing', zone: 'quest-dungeon' }, false);
+      this.pauseLobbyPresence();
     }
     this.navigateTo('questDungeon');
   }
@@ -1392,10 +1404,31 @@ class VocabHubApp {
     this.currentScreen = screenName;
 
     if (screenName === 'lobby') {
+      if (this.hasEnteredLobby && !this.lobbyUnsubscribe) {
+        this.subscribeLobbyPresence();
+      }
       this.syncHud();
       this.lobby.setPlayerProfile(this.profile);
       this.lobby.setPlayerEquipped(this.questDungeon.getCompactEquippedPayload());
       this.lobby.start();
+      if (this.hasEnteredLobby) {
+        const snap = this.lobby.getPlayerSnapshot();
+        this.rt.joinOrUpdateLobby(
+          {
+            name: this.profile.name,
+            color: this.profile.color,
+            outfit: this.profile.outfit,
+            icon: this.profile.icon,
+            equipped: this.questDungeon.getCompactEquippedPayload(),
+            x: snap.x,
+            y: snap.y,
+            zone: snap.zone,
+            status: snap.status,
+            inMatch: null,
+          },
+          true
+        );
+      }
       this.refreshZoneActionBar();
       this.evaluateZoneMatchmaking();
     } else if (screenName === 'leaderboard') {

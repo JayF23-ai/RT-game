@@ -201,6 +201,28 @@ export const EN = {
   'qd.lbPower': 'Power',
   'qd.lbEmpty': 'No adventurers ranked yet. Clear Stage 1 in the Dungeon Tower to join!',
   'qd.lbRowSub': '🏰 {ch}/{totalCh} fl · {st}/{totalSt} stages · ⚡ {power} ({gear}/3 gear)',
+
+  // Categorized Lexicon Book
+  'qd.lexTitle': '📖 Lexicon Book',
+  'qd.lexTabVocab': '📚 Vocabulary ({n})',
+  'qd.lexTabIdioms': '💬 Idioms ({n})',
+  'qd.lexStatUnlocked': 'Unlocked',
+  'qd.lexStatVocab': 'Vocabulary',
+  'qd.lexStatIdioms': 'Idioms',
+  'qd.lexStatMastered': 'Mastered',
+  'qd.lexMasteryMastered': '👑 Mastered',
+  'qd.lexMasteryFamiliar': '⭐ Familiar',
+  'qd.lexMasteryLearning': '🌱 Learning',
+  'qd.lexFigurativeLabel': 'Figurative meaning',
+  'qd.lexExampleLabel': 'Example',
+  'qd.lexOriginBoss': 'F{floor} · 👑 {boss}',
+  'qd.lexOriginStage': 'F{floor} · Stage {stage}',
+  'qd.lexEmptyVocabTitle': 'No vocabulary entries yet',
+  'qd.lexEmptyVocabDesc': 'Fight monsters in Dungeon Tower floors to unlock vocabulary grouped by topic!',
+  'qd.lexEmptyIdiomTitle': 'No idioms unlocked yet',
+  'qd.lexEmptyIdiomDesc': 'Challenge Floor 9 (Idioms & Phrasal Verbs) or future idiom floors to unlock idioms here!',
+  'qd.lexEmptySearchTitle': 'No matching entries',
+  'qd.lexEmptySearchDesc': 'Try a different search keyword or mastery filter.',
 };
 
 // Optional Vietnamese fallback labels for vocabulary direction/help context
