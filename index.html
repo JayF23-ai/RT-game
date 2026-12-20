@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=20261228" />
+  <link rel="stylesheet" href="style.css?v=20261229" />
 </head>
 <body>
   <div id="app">
@@ -508,6 +508,13 @@
             </div>
           </div>
 
+          <!-- Tier 1b: Tactical Affix, Enemy Intent & FLOW Gauge -->
+          <div class="qd-battle-tactics">
+            <span id="qd-affix-badge" class="qd-tactic-pill qd-affix--normal">👾 Standard</span>
+            <span id="qd-intent-badge" class="qd-tactic-pill qd-intent--strike">⚔️ Intent: Strike</span>
+            <span id="qd-flow-badge" class="qd-tactic-pill qd-flow-pill">⚡ FLOW 0%</span>
+          </div>
+
           <!-- Tier 2: 2.5D Battle Canvas -->
           <div class="qd-arena-wrap">
             <canvas id="qd-battle-canvas" class="qd-battle-canvas" width="520" height="220"></canvas>
@@ -562,16 +569,27 @@
             </div>
 
             <div class="qd-gear-layout">
-              <!-- Master Pane: Pinned Preview + Stats + 3 Interactive Slots -->
+              <!-- Master Pane: Pinned Preview + Class Identity + Presets + 3 Interactive Slots -->
               <div class="qd-gear-master">
                 <div class="qd-gear-hero-row">
                   <canvas id="qd-gear-preview-canvas" width="112" height="112" class="qd-gear-preview-canvas"></canvas>
                   <div class="qd-gear-hero-right">
+                    <div id="qd-build-banner" class="qd-build-banner"></div>
                     <div id="qd-gear-stats-summary" class="qd-gear-stats-summary"></div>
                     <button type="button" id="qd-gear-unequip-btn" class="btn btn--ghost btn--sm qd-unequip-btn" hidden>
                       ✕ Unequip selected
                     </button>
                   </div>
+                </div>
+
+                <div class="qd-presets-wrap">
+                  <div class="qd-presets-head">
+                    <span class="qd-subhead qd-subhead--flush">Loadout Presets</span>
+                    <button type="button" id="qd-preset-save-btn" class="qd-filter-chip" title="Save current gear to active preset">
+                      💾 Save Current
+                    </button>
+                  </div>
+                  <div id="qd-presets-bar" class="qd-presets-bar" role="group" aria-label="3 Loadout Presets"></div>
                 </div>
 
                 <div class="qd-subhead">Select a slot to filter gear</div>
@@ -671,6 +689,6 @@
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   </div>
 
-  <script type="module" src="app.js?v=20261228"></script>
+  <script type="module" src="app.js?v=20261229"></script>
 </body>
 </html>

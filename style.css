@@ -3659,3 +3659,144 @@ input[type="text"]:focus {
   }
 }
 
+/* ========== CLASS/BUILD IDENTITY, 3 PRESETS & TACTICAL AFFIX/INTENT BAR ========== */
+.qd-stat-pill--build {
+  background: #ffffff;
+  border: 1.5px solid var(--build-accent, #7C3AED);
+  color: var(--build-accent, #7C3AED);
+  font-weight: 800;
+}
+
+.qd-build-banner {
+  padding: 6px 9px;
+  border-radius: var(--radius-sm);
+  background: #f8fafc;
+  border: 1.5px solid #e2e8f0;
+  margin-bottom: 6px;
+}
+
+.qd-build-banner__title {
+  font-size: 0.86rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.qd-build-banner__sub {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #475569;
+  margin-top: 2px;
+}
+
+.qd-presets-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 4px 0 8px;
+}
+
+.qd-presets-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.qd-presets-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.qd-preset-btn {
+  min-height: 38px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border-soft);
+  background: #ffffff;
+  color: var(--ink-primary);
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.qd-preset-btn:hover {
+  border-color: var(--accent-primary, #2F855A);
+}
+
+.qd-preset-btn--active {
+  background: #f5f3ff;
+  border-color: #7c3aed;
+  color: #5b21b6;
+  box-shadow: 0 2px 8px rgba(124, 58, 237, 0.16);
+}
+
+.qd-battle-tactics {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.qd-tactic-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 0.73rem;
+  font-weight: 800;
+  border: 1.5px solid #cbd5e1;
+  background: #f8fafc;
+  color: #334155;
+}
+
+.qd-affix--cloze {
+  background: #f3e8ff;
+  border-color: #c084fc;
+  color: #6b21a8;
+}
+
+.qd-affix--ironclad {
+  background: #e2e8f0;
+  border-color: #64748b;
+  color: #1e293b;
+}
+
+.qd-affix--enraged {
+  background: #fee2e2;
+  border-color: #f87171;
+  color: #991b1b;
+}
+
+.qd-intent--strike {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #1d4ed8;
+}
+
+.qd-intent--charge {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #92400e;
+}
+
+.qd-flow-pill {
+  background: #f0fdf4;
+  border-color: #86efac;
+  color: #166534;
+}
+
+.qd-flow-pill--hot {
+  background: #ffedd5;
+  border-color: #fb923c;
+  color: #9a3412;
+}
+
+

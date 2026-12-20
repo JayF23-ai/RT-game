@@ -2,13 +2,13 @@
 // Dynamically lazy-loads any number of floors/chapters from chapters/chapters-index.json,
 // persists detailed progress in localStorage per Nickname, and syncs milestone summaries to Firebase RTDB.
 
-import { nicknameToKey } from '../firebase-client.js?v=20261228';
-import { t } from '../utils/i18n.js?v=20261228';
+import { nicknameToKey } from '../firebase-client.js?v=20261229';
+import { t } from '../utils/i18n.js?v=20261229';
 import {
   RARITY_META,
   drawEquippedCharacter,
   renderEquippedPreview,
-} from '../utils/character-renderer.js?v=20261228';
+} from '../utils/character-renderer.js?v=20261229';
 import {
   getDungeonStorageKey,
   createEmptyDungeonSave,
@@ -17,13 +17,26 @@ import {
   mergeDungeonSaves,
   recoverFromLeaderboardSnapshot,
   mergeLeaderboardMilestone,
-} from '../utils/dungeon-storage.js?v=20261228';
+} from '../utils/dungeon-storage.js?v=20261229';
 import {
   readLexiconBook,
   recordLexiconEncounter,
   backfillLexiconFromClearedChapter,
   computeMasteryLevel,
-} from '../utils/lexicon-storage.js?v=20261228';
+} from '../utils/lexicon-storage.js?v=20261229';
+import {
+  ARCHETYPE_META,
+  AFFIX_META,
+  enrichItemMetadata,
+  resolveFallbackItem,
+  resolveBuildIdentity,
+  sanitizeDemoResume,
+  readLocalPresets,
+  writeLocalPresets,
+  getStageAffix,
+  getEnemyIntent,
+  formatClozePrompt,
+} from '../utils/dungeon-builds.js?v=20261229';
 
 const BASE_HP = 100;
 const BASE_ATK = 22;
@@ -224,6 +237,11 @@ export class QuestDungeonGame {
     this.chestTimers = [];
     this.selectedSlot = 'weapon';
     this.lastConcreteSlot = 'weapon';
+    this.activePresetId = 1;
+    this.flow = 0;
+    this.turnCount = 0;
+    this.currentAffix = AFFIX_META.normal;
+    this.currentIntent = getEnemyIntent(0);
     this.lexiconTab = 'vocab';
     this.lexiconSearch = '';
     this.lexiconMastery = 'all';
@@ -269,6 +287,9 @@ export class QuestDungeonGame {
       bossPhaseBadge: document.getElementById('qd-boss-phase-badge'),
       battleCombo: document.getElementById('qd-combo-badge'),
       battleScore: document.getElementById('qd-battle-score'),
+      affixBadge: document.getElementById('qd-affix-badge'),
+      intentBadge: document.getElementById('qd-intent-badge'),
+      flowBadge: document.getElementById('qd-flow-badge'),
       battleCanvas: document.getElementById('qd-battle-canvas'),
 
       qDirection: document.getElementById('qd-q-direction'),
@@ -286,8 +307,11 @@ export class QuestDungeonGame {
       gearModal: document.getElementById('qd-gear-modal'),
       gearCloseBtn: document.getElementById('qd-gear-close-btn'),
       gearPreviewCanvas: document.getElementById('qd-gear-preview-canvas'),
+      buildBanner: document.getElementById('qd-build-banner'),
       gearStatsSummary: document.getElementById('qd-gear-stats-summary'),
       gearUnequipBtn: document.getElementById('qd-gear-unequip-btn'),
+      presetsBar: document.getElementById('qd-presets-bar'),
+      presetSaveBtn: document.getElementById('qd-preset-save-btn'),
       gearSlots: document.getElementById('qd-gear-slots'),
       gearFilterTitle: document.getElementById('qd-gear-filter-title'),
       gearAllChip: document.getElementById('qd-gear-all-chip'),
@@ -332,13 +356,14 @@ export class QuestDungeonGame {
 
   async loadItemsData() {
     try {
-      const res = await fetch('./items-data.json?v=20261227');
+      const res = await fetch('./items-data.json?v=20261229');
       if (!res.ok) throw new Error('HTTP error');
       const data = await res.json();
       if (Array.isArray(data)) {
-        this.itemsCatalog = data;
+        const enriched = data.map((item) => enrichItemMetadata(item)).filter(Boolean);
+        this.itemsCatalog = enriched;
         this.itemsMap.clear();
-        for (const item of data) {
+        for (const item of enriched) {
           this.itemsMap.set(item.id, item);
         }
       }
@@ -453,9 +478,9 @@ export class QuestDungeonGame {
     this.saveData = writeDurableDungeonSave(this.playerProfile?.name, this.saveData);
   }
 
-  getResolvedItem(itemId) {
+  getResolvedItem(itemId, expectedSlot = null) {
     if (!itemId) return null;
-    const base = this.itemsMap.get(itemId);
+    const base = this.itemsMap.get(itemId) || resolveFallbackItem(itemId, expectedSlot);
     if (!base) return null;
     const owned = this.saveData.inventory[itemId];
     const level = owned ? Math.max(1, Number(owned.level) || 1) : 1;
@@ -471,10 +496,26 @@ export class QuestDungeonGame {
 
   getResolvedEquipped() {
     return {
-      weapon: this.getResolvedItem(this.saveData.equipped.weapon),
-      shield: this.getResolvedItem(this.saveData.equipped.shield),
-      charm: this.getResolvedItem(this.saveData.equipped.charm),
+      weapon: this.getResolvedItem(this.saveData.equipped.weapon, 'weapon'),
+      shield: this.getResolvedItem(this.saveData.equipped.shield || this.saveData.equipped.armor, 'shield'),
+      charm: this.getResolvedItem(this.saveData.equipped.charm, 'charm'),
     };
+  }
+
+  getLexiconCounts() {
+    const book = readLexiconBook(this.playerProfile?.name);
+    const entries = Object.values(book.entries || {});
+    let vocab = 0;
+    let idioms = 0;
+    for (const e of entries) {
+      if (e.category === 'idiom') idioms += 1;
+      else vocab += 1;
+    }
+    return { vocab, idioms, total: entries.length };
+  }
+
+  getActiveBuild() {
+    return resolveBuildIdentity(this.getResolvedEquipped(), this.getLexiconCounts());
   }
 
   // Compact payload suitable for Firebase presence & dungeonLeaderboard
@@ -491,11 +532,12 @@ export class QuestDungeonGame {
 
   getTotalStats() {
     const eq = this.getResolvedEquipped();
+    const build = resolveBuildIdentity(eq, this.getLexiconCounts());
     const list = [eq.weapon, eq.shield, eq.charm].filter(Boolean);
 
-    let atk = BASE_ATK;
+    let atk = BASE_ATK + build.lexiconAtkBonus;
     let maxHp = BASE_HP;
-    let crit = BASE_CRIT;
+    let crit = BASE_CRIT + build.lexiconCritBonus;
     let hintDiscount = 0;
 
     for (const item of list) {
@@ -505,11 +547,12 @@ export class QuestDungeonGame {
       hintDiscount += item.hintDiscount;
     }
 
+    maxHp = Math.max(60, Math.round(maxHp * build.hpMultiplier));
     crit = Math.min(75, crit);
     const hintCost = Math.max(2, BASE_HINT_COST - hintDiscount);
     const powerScore = Math.round(atk * 5 + maxHp * 0.8 + crit * 4);
 
-    return { atk, maxHp, crit, hintDiscount, hintCost, powerScore };
+    return { atk, maxHp, crit, hintDiscount, hintCost, powerScore, build };
   }
 
   getProgressCounts() {
@@ -976,6 +1019,11 @@ export class QuestDungeonGame {
         this.renderLexiconModal();
       });
     }
+    if (this.els.presetSaveBtn) {
+      this.els.presetSaveBtn.addEventListener('click', () => {
+        this.saveCurrentToPreset(this.activePresetId);
+      });
+    }
   }
 
   updateSoundBtnUI() {
@@ -1029,7 +1077,9 @@ export class QuestDungeonGame {
   renderHeroStatsBar() {
     const stats = this.getTotalStats();
     const counts = this.getProgressCounts();
+    const build = stats.build;
     this.els.heroStatsBar.innerHTML = `
+      <span class="qd-stat-pill qd-stat-pill--build" style="--build-accent:${build.coreColor};">${this.escapeHtml(build.displayTitle)}</span>
       <span class="qd-stat-pill">⚔️ ATK ${stats.atk}</span>
       <span class="qd-stat-pill">❤️ HP ${stats.maxHp}</span>
       <span class="qd-stat-pill">💥 CRIT ${stats.crit}%</span>
@@ -1217,7 +1267,19 @@ export class QuestDungeonGame {
     const powerScale = Math.min(1.85, 1 + Math.max(0, (stats.powerScore - 230) / 420) * 0.45);
 
     this.heroMaxHp = stats.maxHp;
-    this.heroHp = stats.maxHp;
+    const floorNum = Math.max(
+      1,
+      this.chaptersIndex.findIndex((c) => c.id === ch.id) + 1
+    );
+    const sanitizedResume = sanitizeDemoResume(this.saveData.demoResume, {
+      maxFloor: this.getTotalFloors(),
+      maxHp: stats.maxHp,
+    });
+    this.heroHp = sanitizedResume && sanitizedResume.currentFloor === floorNum ? sanitizedResume.playerHp : stats.maxHp;
+    this.flow = sanitizedResume && sanitizedResume.currentFloor === floorNum ? sanitizedResume.flow : 0;
+    this.turnCount = 0;
+    this.currentAffix = getStageAffix(floorNum, stageNum, this.isBossStage);
+    this.currentIntent = getEnemyIntent(0, this.currentAffix.id, this.isBossStage, this.bossPhase);
     this.stageScore = 0;
     this.combo = 0;
     this.hintsLeft = this.isBossStage ? 3 : 2;
@@ -1325,6 +1387,24 @@ export class QuestDungeonGame {
       }
     }
 
+    if (this.els.affixBadge && this.currentAffix) {
+      this.els.affixBadge.textContent = `${this.currentAffix.icon} ${this.currentAffix.label}`;
+      this.els.affixBadge.className = `qd-tactic-pill ${this.currentAffix.badgeClass}`;
+      this.els.affixBadge.title = this.currentAffix.desc;
+    }
+    if (this.els.intentBadge && this.currentIntent) {
+      this.els.intentBadge.textContent = this.currentIntent.label;
+      this.els.intentBadge.className = `qd-tactic-pill ${
+        this.currentIntent.id === 'charge' ? 'qd-intent--charge' : 'qd-intent--strike'
+      }`;
+    }
+    if (this.els.flowBadge) {
+      const flowPct = Math.max(0, Math.min(100, Math.round(this.flow || 0)));
+      this.els.flowBadge.textContent =
+        flowPct >= 80 ? `⚡ FLOW ${flowPct}% 🔥` : `⚡ FLOW ${flowPct}%`;
+      this.els.flowBadge.classList.toggle('qd-flow-pill--hot', flowPct >= 70);
+    }
+
     this.els.hintBtn.textContent = t('qd.hintBtn', { cost: stats.hintCost, left: this.hintsLeft });
     this.els.hintBtn.disabled = this.hintsLeft <= 0 || this.hintUsedOnCurrentQ || this.answeringLocked;
     this.els.potionBtn.textContent = t('qd.potionBtn', { left: this.potionsLeft });
@@ -1340,11 +1420,22 @@ export class QuestDungeonGame {
       this.encounteredQuestions.push(q);
     }
 
+    const stats = this.getTotalStats();
+    this.currentIntent = getEnemyIntent(
+      this.turnCount,
+      this.currentAffix?.id || 'normal',
+      this.isBossStage,
+      this.bossPhase
+    );
+
     this.hintUsedOnCurrentQ = false;
     this.els.qDirection.textContent =
       q.direction === 'vi-to-en' ? t('qd.dirViEn') : t('qd.dirEnVi');
     this.els.qProgress.textContent = t('qd.questionProgress', { cur: (this.questionIdx % this.stageQuestions.length) + 1, total: this.stageQuestions.length });
-    this.els.qPrompt.textContent = q.prompt;
+    this.els.qPrompt.textContent =
+      this.currentAffix?.id === 'cloze'
+        ? formatClozePrompt(q.prompt, stats.build.scholarInsight)
+        : q.prompt;
     this.els.qInput.value = '';
     this.els.qInput.disabled = false;
     this.els.qFeedback.textContent = '';
@@ -1376,6 +1467,7 @@ export class QuestDungeonGame {
     const normalizedUser = normalizeAnswerText(rawInput);
     const accepted = [q.displayAnswer, ...(q.acceptedAnswers || [])].map(normalizeAnswerText);
     const isCorrect = accepted.includes(normalizedUser);
+    this.turnCount += 1;
 
     const encounterFloorNum = Math.max(
       1,
@@ -1402,22 +1494,42 @@ export class QuestDungeonGame {
     });
 
     const stats = this.getTotalStats();
+    const build = stats.build;
     const chId = this.selectedChapterData.id;
 
     if (isCorrect) {
       this.combo += 1;
       this.learnedQuestionIds.add(q.id);
       const isCrit = Math.random() * 100 < stats.crit;
+      const chargeBreakBonus = this.currentIntent?.id === 'charge' ? 14 : 0;
+      this.flow = Math.min(100, this.flow + build.flowGainPerCorrect + chargeBreakBonus);
+      let isOverdrive = false;
+      if (this.flow >= 100) {
+        isOverdrive = true;
+        this.flow = 0;
+      }
+
       const comboMult = 1 + Math.min(0.55, (this.combo - 1) * 0.12);
+      const overdriveMult = isOverdrive ? 1.45 : 1;
+      // Ironclad reduces non-CRIT / non-OVERDRIVE hits by 25%
+      const ironcladMult =
+        this.currentAffix?.id === 'ironclad' && !isCrit && !isOverdrive ? 0.75 : 1;
       // Pace damage so clearing a stage requires learning the full stage deck (no 2-word early clear)
       const baseExpectedHit = Math.max(
         stats.atk,
         Math.ceil(this.enemyMaxHp / Math.max(1, this.requiredLearnCount))
       );
-      const damage = Math.round(
-        Math.min(baseExpectedHit * 1.35, stats.atk * comboMult * (isCrit ? 1.55 : 1))
+      const damage = Math.max(
+        6,
+        Math.round(
+          Math.min(
+            baseExpectedHit * (isOverdrive ? 1.65 : 1.35),
+            stats.atk * comboMult * (isCrit ? 1.55 : 1) * overdriveMult * ironcladMult
+          )
+        )
       );
-      const pts = Math.round(15 + this.combo * 5 + (isCrit ? 10 : 0));
+      const speedBonus = build.coreId === 'striker' ? 6 : 0;
+      const pts = Math.round(15 + this.combo * 5 + speedBonus + (isCrit ? 10 : 0) + (isOverdrive ? 20 : 0));
 
       this.stageScore += pts;
       const allWordsLearned = this.learnedQuestionIds.size >= this.requiredLearnCount;
@@ -1436,16 +1548,20 @@ export class QuestDungeonGame {
       this.heroAnimTimer = 0.42;
       this.enemyAnim = 'hurt';
       this.enemyAnimTimer = 0.4;
-      this.shakeTimer = isCrit ? 0.28 : 0.14;
-      this.sfx.playHit(isCrit);
+      this.shakeTimer = isOverdrive ? 0.34 : isCrit ? 0.28 : 0.14;
+      this.sfx.playHit(isCrit || isOverdrive);
 
-      this.spawnFloatingText(
-        isCrit ? `CRIT! -${damage}` : `-${damage}`,
-        250,
-        74,
-        isCrit ? '#F59E0B' : '#22C55E',
-        isCrit ? 18 : 15
-      );
+      if (isOverdrive) {
+        this.spawnFloatingText(`OVERDRIVE! -${damage}`, 240, 62, '#F97316', 18);
+      } else {
+        this.spawnFloatingText(
+          isCrit ? `CRIT! -${damage}` : `-${damage}`,
+          250,
+          74,
+          isCrit ? '#F59E0B' : '#22C55E',
+          isCrit ? 18 : 15
+        );
+      }
 
       // 3-Phase Boss transition check
       if (this.isBossStage && this.enemyHp > 0) {
@@ -1480,6 +1596,7 @@ export class QuestDungeonGame {
       this.els.qFeedback.className = 'qd-q-feedback qd-q-feedback--ok';
     } else {
       this.combo = 0;
+      this.flow = Math.floor(this.flow * 0.5);
       // Record wrong question for Boss priority
       if (!Array.isArray(this.saveData.wrongQuestions[chId])) {
         this.saveData.wrongQuestions[chId] = [];
@@ -1489,12 +1606,24 @@ export class QuestDungeonGame {
         this.persistSave();
       }
 
-      // Shield gives a 25% PARRY chance halving incoming damage; Boss Phase 2/3 hits slightly harder
-      const hasShield = Boolean(this.saveData.equipped.shield);
-      const isParry = hasShield && Math.random() < 0.25;
+      // Archetype + Shield PARRY & RIPOSTE on Charge telegraphs
+      const hasShield = Boolean(this.saveData.equipped.shield || this.saveData.equipped.armor);
+      const isCharge = this.currentIntent?.id === 'charge';
+      const parryChance = hasShield
+        ? Math.min(0.85, build.parryBaseChance + (isCharge && build.coreId === 'guardian' ? 0.3 : 0))
+        : 0;
+      const isParry = hasShield && Math.random() < parryChance;
+
       const phaseAtkBonus = this.isBossStage ? (this.bossPhase - 1) * 3 : 0;
-      const rawDmg = (Number(this.enemyMeta.atk) || 12) + phaseAtkBonus;
-      const takenDmg = isParry ? Math.max(3, Math.round(rawDmg * 0.5)) : rawDmg;
+      const enragedMult = this.currentAffix?.id === 'enraged' ? 1.2 : 1;
+      const intentMult = this.currentIntent?.dmgMult || 1;
+      const rawDmg = Math.round(
+        ((Number(this.enemyMeta.atk) || 12) + phaseAtkBonus) *
+          enragedMult *
+          intentMult *
+          build.missDamageMultiplier
+      );
+      const takenDmg = isParry ? Math.max(3, Math.round(rawDmg * 0.45)) : rawDmg;
 
       this.heroHp = Math.max(0, this.heroHp - takenDmg);
       this.enemyAnim = 'attack';
@@ -1512,6 +1641,13 @@ export class QuestDungeonGame {
         isParry ? '#38BDF8' : '#EF4444',
         16
       );
+
+      // Guardian / Inquisitor RIPOSTE counter-strike when parrying a Charge telegraph
+      if (isParry && isCharge && build.riposteRatio > 0 && this.enemyHp > 1) {
+        const riposteDmg = Math.max(8, Math.round(stats.atk * build.riposteRatio));
+        this.enemyHp = Math.max(1, this.enemyHp - riposteDmg);
+        this.spawnFloatingText(`RIPOSTE! -${riposteDmg}`, 248, 56, '#38BDF8', 16);
+      }
 
       this.els.qFeedback.textContent = `${t('qd.wrongFeedback', { answer: q.displayAnswer })} — ${q.explanation}`;
       this.els.qFeedback.className = 'qd-q-feedback qd-q-feedback--err';
@@ -1937,6 +2073,60 @@ export class QuestDungeonGame {
       .join('');
   }
 
+  loadPreset(presetId) {
+    const presets = readLocalPresets(this.playerProfile?.name);
+    const chosen = presets.find((p) => p.id === Number(presetId)) || presets[0];
+    if (!chosen) return;
+
+    this.activePresetId = chosen.id;
+    const slotMap = {
+      weapon: chosen.weapon || null,
+      shield: chosen.shield || chosen.armor || null,
+      charm: chosen.charm || null,
+    };
+
+    for (const [slot, itemId] of Object.entries(slotMap)) {
+      if (itemId) {
+        // Guarantee safe resolution (even if missing from items-data.json) and add to local inventory if absent
+        this.getResolvedItem(itemId, slot);
+        if (!this.saveData.inventory[itemId]) {
+          this.saveData.inventory[itemId] = { level: 1, count: 1 };
+        }
+      }
+      this.saveData.equipped[slot] = itemId;
+    }
+
+    // Persist locally & update avatar visual ONLY — never overwrite or mutate dungeonLeaderboard during preset switching!
+    this.persistSave();
+    this.sfx.playClick();
+    this.renderGearModal();
+    this.renderHeroStatsBar();
+    if (this.onEquipmentChange) {
+      this.onEquipmentChange(this.getCompactEquippedPayload());
+    }
+  }
+
+  saveCurrentToPreset(presetId) {
+    const presets = readLocalPresets(this.playerProfile?.name);
+    const idx = presets.findIndex((p) => p.id === Number(presetId));
+    const targetIdx = idx >= 0 ? idx : 0;
+    const eq = this.saveData.equipped || {};
+    const build = this.getActiveBuild();
+
+    presets[targetIdx] = {
+      ...presets[targetIdx],
+      name: `Preset ${presets[targetIdx].id} · ${build.coreName}`,
+      weapon: eq.weapon || null,
+      shield: eq.shield || eq.armor || null,
+      armor: eq.shield || eq.armor || null,
+      charm: eq.charm || null,
+    };
+
+    writeLocalPresets(this.playerProfile?.name, presets);
+    this.sfx.playClick();
+    this.renderGearModal();
+  }
+
   openGearModal(initialSlot = null) {
     if (initialSlot && ['weapon', 'shield', 'charm', 'all'].includes(initialSlot)) {
       this.selectedSlot = initialSlot;
@@ -1964,6 +2154,35 @@ export class QuestDungeonGame {
       },
       108
     );
+
+    const build = stats.build;
+    if (this.els.buildBanner && build) {
+      const lexNote =
+        build.lexiconCritBonus > 0 || build.lexiconAtkBonus > 0
+          ? ` · 📖 +${build.lexiconCritBonus}% CRIT / +${build.lexiconAtkBonus} ATK`
+          : '';
+      this.els.buildBanner.innerHTML = `
+        <div class="qd-build-banner__title" style="color:${build.coreColor};">
+          ${this.escapeHtml(build.displayTitle)}
+        </div>
+        <div class="qd-build-banner__sub">${this.escapeHtml(build.coreRole)}${lexNote}</div>
+      `;
+    }
+
+    if (this.els.presetsBar) {
+      const presets = readLocalPresets(this.playerProfile?.name);
+      this.els.presetsBar.innerHTML = '';
+      for (const preset of presets) {
+        const isCurrent = this.activePresetId === preset.id;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `qd-preset-btn${isCurrent ? ' qd-preset-btn--active' : ''}`;
+        btn.dataset.presetId = String(preset.id);
+        btn.textContent = preset.name;
+        btn.addEventListener('click', () => this.loadPreset(preset.id));
+        this.els.presetsBar.appendChild(btn);
+      }
+    }
 
     this.els.gearStatsSummary.innerHTML = `
       <div class="qd-gear-stat"><span>⚔️ ATK</span><strong>${stats.atk}</strong></div>

@@ -94,10 +94,10 @@ export function migrateAndNormalizeSave(raw) {
     }
   }
 
-  // 5. Equipped slots (supports both string itemId and compact { id, level } objects)
+  // 5. Equipped slots (supports both string itemId, compact { id, level } objects, and armor->shield alias)
   if (raw.equipped && typeof raw.equipped === 'object') {
     for (const slot of ['weapon', 'shield', 'charm']) {
-      const rawSlot = raw.equipped[slot];
+      const rawSlot = slot === 'shield' ? raw.equipped.shield ?? raw.equipped.armor : raw.equipped[slot];
       const itemId = normalizeEquippedSlotValue(rawSlot);
       base.equipped[slot] = itemId;
       if (itemId) {
@@ -111,6 +111,20 @@ export function migrateAndNormalizeSave(raw) {
         }
       }
     }
+  }
+
+  // 6. Optional demo resume fields (currentFloor, playerHp, flow) safely preserved & clamped
+  const rawResume = raw.demoResume && typeof raw.demoResume === 'object' ? raw.demoResume : raw;
+  if (
+    rawResume.currentFloor !== undefined ||
+    rawResume.playerHp !== undefined ||
+    rawResume.flow !== undefined
+  ) {
+    base.demoResume = {
+      currentFloor: Math.max(1, Math.round(Number(rawResume.currentFloor) || 1)),
+      playerHp: Math.max(1, Math.round(Number(rawResume.playerHp) || 100)),
+      flow: Math.max(0, Math.min(100, Math.round(Number(rawResume.flow) || 0))),
+    };
   }
 
   base.updatedAt = Math.max(0, Number(raw.updatedAt) || 0);

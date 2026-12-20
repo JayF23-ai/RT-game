@@ -1,0 +1,438 @@
+// Quest Dungeon Class/Build System, Hybrid Tags, 3 Local Presets,
+// Strict Legacy/Fallback Item Registry, Demo Resume Sanitizer, and Enemy Affixes/Intents.
+
+import { nicknameToKey } from '../firebase-client.js?v=20261229';
+
+export const PRESETS_STORAGE_PREFIX = 'vocabhub_dungeon_presets_v1_';
+
+export const ARCHETYPE_META = {
+  striker: {
+    id: 'striker',
+    name: 'Striker',
+    icon: '⚡',
+    role: 'Rush / Leaderboard',
+    color: '#EA580C',
+    summary: 'Fast FLOW heat & OVERDRIVE burst · Higher miss punish',
+  },
+  guardian: {
+    id: 'guardian',
+    name: 'Guardian',
+    icon: '🛡️',
+    role: 'Onboarding / Safe',
+    color: '#2563EB',
+    summary: 'High HP & Guard · PARRY + RIPOSTE on Charge telegraphs',
+  },
+  scholar: {
+    id: 'scholar',
+    name: 'Scholar',
+    icon: '📖',
+    role: 'Mastery / Crit',
+    color: '#7C3AED',
+    summary: 'CRIT & Lexicon synergy · Insight on Cloze/traps · Fragile HP',
+  },
+};
+
+export const HYBRID_TAGS = {
+  'striker:striker': { tag: 'Blitz Duelist', icon: '⚡' },
+  'guardian:guardian': { tag: 'Iron Bastion', icon: '🏰' },
+  'scholar:scholar': { tag: 'Grand Archivist', icon: '📜' },
+  'striker:guardian': { tag: 'Vanguard', icon: '⚔️' },
+  'guardian:striker': { tag: 'Vanguard', icon: '⚔️' },
+  'striker:scholar': { tag: 'Spellblade', icon: '✨' },
+  'scholar:striker': { tag: 'Spellblade', icon: '✨' },
+  'guardian:scholar': { tag: 'Inquisitor', icon: '⚖️' },
+  'scholar:guardian': { tag: 'Inquisitor', icon: '⚖️' },
+  balanced: { tag: 'Polymath', icon: '🌟' },
+};
+
+// Strict fallback / alias items so Preset 3 or any missing legacy ID NEVER crashes rendering
+export const LEGACY_FALLBACK_ITEMS = {
+  'idiom-wand': {
+    id: 'idiom-wand',
+    name: 'Idiom Wand',
+    slot: 'weapon',
+    rarity: 'epic',
+    visual: 'grammar_sword',
+    archetype: 'scholar',
+    vocabTag: 'idiom',
+    atk: 20,
+    hp: 6,
+    crit: 12,
+    hintDiscount: 2,
+    desc: 'Channels figurative idioms into sharp critical bursts.',
+  },
+  'scholar-robe': {
+    id: 'scholar-robe',
+    name: 'Scholar Robe',
+    slot: 'shield',
+    rarity: 'epic',
+    visual: 'epic_shield',
+    archetype: 'scholar',
+    vocabTag: 'stem',
+    atk: 5,
+    hp: 52,
+    crit: 10,
+    hintDiscount: 3,
+    desc: 'Woven with root-word sigils; trades raw armor for CRIT & insight.',
+  },
+  'overdrive-ring': {
+    id: 'overdrive-ring',
+    name: 'Overdrive Ring',
+    slot: 'charm',
+    rarity: 'epic',
+    visual: 'lens_charm',
+    archetype: 'striker',
+    vocabTag: 'phrasal',
+    atk: 9,
+    hp: 8,
+    crit: 16,
+    hintDiscount: 2,
+    desc: 'Accelerates FLOW buildup to unleash OVERDRIVE burst strikes.',
+  },
+};
+
+export const DEFAULT_LOCAL_PRESETS = [
+  {
+    id: 1,
+    name: 'Preset 1 · Striker',
+    weapon: 'wp_fountain_sword',
+    shield: 'sh_notebook_cover',
+    charm: 'overdrive-ring',
+  },
+  {
+    id: 2,
+    name: 'Preset 2 · Guardian',
+    weapon: 'wp_pencil_blade',
+    shield: 'sh_dictionary_shield',
+    charm: 'ch_lucky_eraser',
+  },
+  {
+    id: 3,
+    name: 'Preset 3 · Scholar',
+    weapon: 'idiom-wand',
+    armor: 'scholar-robe',
+    shield: 'scholar-robe',
+    charm: 'overdrive-ring',
+  },
+];
+
+export const AFFIX_META = {
+  normal: {
+    id: 'normal',
+    label: 'Standard',
+    icon: '👾',
+    badgeClass: 'qd-affix--normal',
+    desc: 'Balanced encounter',
+  },
+  cloze: {
+    id: 'cloze',
+    label: 'Cloze',
+    icon: '📝',
+    badgeClass: 'qd-affix--cloze',
+    desc: 'Masks prompt clues (Scholar insight softens mask)',
+  },
+  ironclad: {
+    id: 'ironclad',
+    label: 'Ironclad',
+    icon: '🛡️',
+    badgeClass: 'qd-affix--ironclad',
+    desc: 'Reduces non-CRIT hits by 25%',
+  },
+  enraged: {
+    id: 'enraged',
+    label: 'Enraged',
+    icon: '🔥',
+    badgeClass: 'qd-affix--enraged',
+    desc: '+20% ATK & frequent Charge telegraphs',
+  },
+};
+
+/**
+ * Derives safe archetype & vocabTag defaults for any legacy or custom item.
+ */
+export function enrichItemMetadata(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const slot = raw.slot === 'armor' ? 'shield' : raw.slot || 'weapon';
+  const idLower = String(raw.id || '').toLowerCase();
+
+  let archetype = raw.archetype;
+  if (!['striker', 'guardian', 'scholar'].includes(archetype)) {
+    if (idLower.includes('scholar') || idLower.includes('idiom') || idLower.includes('lens') || idLower.includes('crown')) {
+      archetype = 'scholar';
+    } else if (idLower.includes('overdrive') || idLower.includes('excalibur') || idLower.includes('fountain') || idLower.includes('blade')) {
+      archetype = 'striker';
+    } else if (slot === 'shield' || (Number(raw.hp) || 0) >= 40) {
+      archetype = 'guardian';
+    } else if (slot === 'charm' || (Number(raw.crit) || 0) >= 10 || (Number(raw.hintDiscount) || 0) >= 4) {
+      archetype = 'scholar';
+    } else {
+      archetype = 'striker';
+    }
+  }
+
+  let vocabTag = raw.vocabTag;
+  if (!['stem', 'collocation', 'phrasal', 'idiom'].includes(vocabTag)) {
+    if (idLower.includes('idiom')) vocabTag = 'idiom';
+    else if (idLower.includes('overdrive') || idLower.includes('compass')) vocabTag = 'phrasal';
+    else if (slot === 'shield' || idLower.includes('dict') || idLower.includes('encyclopedia')) vocabTag = 'collocation';
+    else vocabTag = 'stem';
+  }
+
+  return {
+    ...raw,
+    slot,
+    archetype,
+    vocabTag,
+  };
+}
+
+/**
+ * Resolves a safe fallback item whenever an item ID (such as Preset 3 or a legacy ID)
+ * is missing from items-data.json so rendering never throws undefined.
+ */
+export function resolveFallbackItem(itemId, expectedSlot = null) {
+  const cleanId = String(itemId || '').trim();
+  if (!cleanId) return null;
+  if (LEGACY_FALLBACK_ITEMS[cleanId]) {
+    return enrichItemMetadata(LEGACY_FALLBACK_ITEMS[cleanId]);
+  }
+  const slot =
+    expectedSlot === 'armor'
+      ? 'shield'
+      : ['weapon', 'shield', 'charm'].includes(expectedSlot)
+        ? expectedSlot
+        : cleanId.startsWith('sh_') || cleanId.includes('robe') || cleanId.includes('armor')
+          ? 'shield'
+          : cleanId.startsWith('ch_') || cleanId.includes('ring') || cleanId.includes('charm')
+            ? 'charm'
+            : 'weapon';
+
+  const visualBySlot = {
+    weapon: 'pencil',
+    shield: 'notebook_shield',
+    charm: 'eraser_charm',
+  };
+  return enrichItemMetadata({
+    id: cleanId,
+    name: cleanId
+      .replace(/[-_]+/g, ' ')
+      .replace(/\b\w/g, (m) => m.toUpperCase()),
+    slot,
+    rarity: 'rare',
+    visual: visualBySlot[slot],
+    atk: slot === 'weapon' ? 12 : 2,
+    hp: slot === 'shield' ? 40 : 5,
+    crit: slot === 'charm' ? 10 : 2,
+    hintDiscount: slot === 'charm' ? 2 : 0,
+    desc: 'Legacy relic restored safely with fallback stats.',
+  });
+}
+
+/**
+ * Derives core archetype (striker | guardian | scholar), hybrid tag, and combat modifiers
+ * from the 3 equipped items + unlocked Lexicon Book counts.
+ */
+export function resolveBuildIdentity(equipped = {}, lexiconCounts = { vocab: 0, idioms: 0 }) {
+  const items = [equipped.weapon, equipped.shield || equipped.armor, equipped.charm].filter(Boolean);
+  const counts = { striker: 0, guardian: 0, scholar: 0 };
+
+  for (const rawItem of items) {
+    const item = enrichItemMetadata(rawItem);
+    if (item && counts[item.archetype] !== undefined) {
+      counts[item.archetype] += 1;
+    }
+  }
+
+  // Deterministic tie-break: scholar > striker > guardian when counts tie
+  const ranked = ['scholar', 'striker', 'guardian']
+    .map((id) => ({ id, count: counts[id] }))
+    .sort((a, b) => b.count - a.count);
+
+  const primaryId = ranked[0].count > 0 ? ranked[0].id : 'guardian';
+  const secondaryId = ranked[1].count > 0 ? ranked[1].id : primaryId;
+  const isTriHybrid = counts.striker === 1 && counts.guardian === 1 && counts.scholar === 1;
+
+  const hybridInfo = isTriHybrid
+    ? HYBRID_TAGS.balanced
+    : HYBRID_TAGS[`${primaryId}:${secondaryId}`] || HYBRID_TAGS[`${primaryId}:${primaryId}`];
+
+  const core = ARCHETYPE_META[primaryId];
+
+  // Lexicon synergy scales strongest for Scholar, modestly for hybrids with Scholar pieces
+  const vocabUnlocked = Math.max(0, Number(lexiconCounts?.vocab) || 0);
+  const idiomsUnlocked = Math.max(0, Number(lexiconCounts?.idioms) || 0);
+  const scholarWeight = primaryId === 'scholar' ? 1 : counts.scholar > 0 ? 0.5 : 0.2;
+  const lexiconCritBonus = Math.min(
+    18,
+    Math.floor((vocabUnlocked / 4 + idiomsUnlocked / 2) * scholarWeight)
+  );
+  const lexiconAtkBonus = Math.min(14, Math.floor((idiomsUnlocked * 1.2 + vocabUnlocked * 0.25) * scholarWeight));
+
+  // Archetype difficulty-aligned modifiers
+  let hpMultiplier = 1;
+  let missDamageMultiplier = 1;
+  let flowGainPerCorrect = 20;
+  let parryBaseChance = 0.25;
+  let riposteRatio = 0;
+  let scholarInsight = counts.scholar > 0 || primaryId === 'scholar';
+
+  if (primaryId === 'striker') {
+    flowGainPerCorrect = 34; // Fast FLOW / OVERDRIVE heat
+    missDamageMultiplier = 1.22; // Higher punish on misses
+    hpMultiplier = 0.96;
+  } else if (primaryId === 'guardian') {
+    hpMultiplier = 1.18; // High HP / safe onboarding
+    missDamageMultiplier = 0.85;
+    flowGainPerCorrect = 18;
+    parryBaseChance = 0.55; // Strong PARRY + RIPOSTE on Charge
+    riposteRatio = 0.65;
+  } else if (primaryId === 'scholar') {
+    hpMultiplier = 0.9; // Fragile base HP
+    flowGainPerCorrect = secondaryId === 'striker' ? 28 : 22;
+    parryBaseChance = secondaryId === 'guardian' ? 0.4 : 0.22;
+    riposteRatio = secondaryId === 'guardian' ? 0.45 : 0;
+  }
+
+  return {
+    coreId: primaryId,
+    coreName: core.name,
+    coreIcon: core.icon,
+    coreRole: core.role,
+    coreColor: core.color,
+    coreSummary: core.summary,
+    secondaryId,
+    hybridTag: hybridInfo.tag,
+    hybridIcon: hybridInfo.icon,
+    displayTitle: `${core.icon} ${core.name} · ${hybridInfo.tag}`,
+    counts,
+    lexiconCritBonus,
+    lexiconAtkBonus,
+    hpMultiplier,
+    missDamageMultiplier,
+    flowGainPerCorrect,
+    parryBaseChance,
+    riposteRatio,
+    scholarInsight,
+  };
+}
+
+/**
+ * Clamps and sanitizes optional demo resume values without resetting saves.
+ */
+export function sanitizeDemoResume(raw, { maxFloor = 9, maxHp = 100 } = {}) {
+  if (!raw || typeof raw !== 'object') return null;
+  const safeMaxFloor = Math.max(1, Number(maxFloor) || 1);
+  const safeMaxHp = Math.max(1, Number(maxHp) || 100);
+
+  const hasAny =
+    raw.currentFloor !== undefined || raw.playerHp !== undefined || raw.flow !== undefined;
+  if (!hasAny) return null;
+
+  const currentFloor = Math.max(
+    1,
+    Math.min(safeMaxFloor, Math.round(Number(raw.currentFloor) || 1))
+  );
+  const playerHp = Math.max(
+    1,
+    Math.min(safeMaxHp, Math.round(Number(raw.playerHp) || safeMaxHp))
+  );
+  const flow = Math.max(0, Math.min(100, Math.round(Number(raw.flow) || 0)));
+
+  return { currentFloor, playerHp, flow };
+}
+
+export function getPresetsStorageKey(nickname) {
+  return `${PRESETS_STORAGE_PREFIX}${nicknameToKey(nickname || 'guest') || 'guest'}`;
+}
+
+export function normalizePresetEntry(raw, fallback) {
+  const src = raw && typeof raw === 'object' ? raw : fallback;
+  const shieldId = src.shield || src.armor || fallback?.shield || fallback?.armor || null;
+  return {
+    id: Number(src.id || fallback?.id || 1),
+    name: String(src.name || fallback?.name || 'Preset').trim(),
+    weapon: src.weapon ? String(src.weapon).trim() : null,
+    shield: shieldId ? String(shieldId).trim() : null,
+    armor: shieldId ? String(shieldId).trim() : null,
+    charm: src.charm ? String(src.charm).trim() : null,
+  };
+}
+
+export function readLocalPresets(nickname) {
+  const key = getPresetsStorageKey(nickname);
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return DEFAULT_LOCAL_PRESETS.map((def, idx) =>
+          normalizePresetEntry(parsed[idx], def)
+        );
+      }
+    }
+  } catch {
+    // Fall back safely to defaults
+  }
+  return DEFAULT_LOCAL_PRESETS.map((def) => normalizePresetEntry(def, def));
+}
+
+export function writeLocalPresets(nickname, presets) {
+  const key = getPresetsStorageKey(nickname);
+  const clean = DEFAULT_LOCAL_PRESETS.map((def, idx) =>
+    normalizePresetEntry(Array.isArray(presets) ? presets[idx] : null, def)
+  );
+  try {
+    localStorage.setItem(key, JSON.stringify(clean));
+  } catch {
+    // Ignore storage quota errors
+  }
+  return clean;
+}
+
+/**
+ * Deterministically assigns a linguistic/combat affix per floor & stage.
+ */
+export function getStageAffix(floorNum = 1, stageNum = 1, isBoss = false) {
+  if (isBoss) {
+    const bossCycle = ['enraged', 'ironclad', 'cloze'];
+    return AFFIX_META[bossCycle[(Math.max(1, floorNum) - 1) % bossCycle.length]];
+  }
+  if (stageNum === 1) return AFFIX_META.normal;
+  if (stageNum === 2) return AFFIX_META.cloze;
+  if (stageNum === 3) return AFFIX_META.ironclad;
+  if (stageNum === 4) return AFFIX_META.enraged;
+  // Stage 5 rotates by floor
+  const cycle = ['ironclad', 'enraged', 'cloze'];
+  return AFFIX_META[cycle[(Math.max(1, floorNum) - 1) % cycle.length]];
+}
+
+/**
+ * Determines the enemy's telegraphed intent (`strike` | `charge`) for the current turn.
+ */
+export function getEnemyIntent(turnIdx = 0, affixId = 'normal', isBoss = false, bossPhase = 1) {
+  const period =
+    affixId === 'enraged' || (isBoss && bossPhase >= 2) ? 2 : isBoss ? 3 : 3;
+  const isCharge = turnIdx > 0 && turnIdx % period === period - 1;
+  return isCharge
+    ? { id: 'charge', label: '🔥 Intent: Charge!', shortLabel: '🔥 Charge!', dmgMult: 1.45 }
+    : { id: 'strike', label: '⚔️ Intent: Strike', shortLabel: '⚔️ Strike', dmgMult: 1.0 };
+}
+
+/**
+ * Formats a prompt with Cloze masking when fighting a Cloze-affix enemy.
+ * Scholar insight softens the mask by revealing extra letters.
+ */
+export function formatClozePrompt(promptText, scholarInsight = false) {
+  const raw = String(promptText || '').trim();
+  if (!raw || raw.length < 4) return raw;
+  const words = raw.split(/\s+/);
+  return words
+    .map((w) => {
+      if (w.length <= 3) return w;
+      const keepStart = scholarInsight ? 2 : 1;
+      const keepEnd = scholarInsight && w.length >= 6 ? 2 : 1;
+      const midLen = Math.max(1, w.length - keepStart - keepEnd);
+      return `${w.slice(0, keepStart)}${'_'.repeat(Math.min(4, midLen))}${w.slice(w.length - keepEnd)}`;
+    })
+    .join(' ');
+}
