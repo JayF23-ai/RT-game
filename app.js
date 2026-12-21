@@ -6,7 +6,7 @@ import {
   computePlayerStatus,
 } from './lobby.js?v=20261234';
 import { LeaderboardStore } from './leaderboard.js?v=20261234';
-import { WordChainGame } from './games/word-chain.js?v=20261234';
+import { WordChainGame } from './games/word-chain.js?v=20261235';
 import { WordScrambleGame } from './games/word-scramble.js?v=20261234';
 import { QuestDungeonGame } from './games/quest-dungeon.js?v=20261234';
 import { RealtimeService } from './firebase-client.js?v=20261234';

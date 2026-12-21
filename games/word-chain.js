@@ -3,13 +3,15 @@
 // 1. Solo PvP Real-time Match (`matches/word-chain/{matchId}` on Firebase RTDB)
 // 2. Practice vs Simulated Bot (`Bot Leo`)
 
-import { toArray } from '../firebase-client.js?v=20261225';
+import { toArray } from '../firebase-client.js?v=20261235';
 import {
   EnglishWordValidator,
+  VALIDATION_STATUS,
+  attachWordValidatorDebugHook,
   normalizeEnglishWord,
   WORD_FORMAT_REGEX,
   GIBBERISH_REGEX,
-} from '../utils/word-validator.js?v=20261225';
+} from '../utils/word-validator.js?v=20261235';
 
 export const TURN_DURATION_SEC = 25;
 const TURN_DURATION_MS = TURN_DURATION_SEC * 1000;
@@ -171,6 +173,7 @@ export class WordChainGame {
     this.vocabMap = new Map();
     this.botPool = [];
     this.wordValidator = new EnglishWordValidator();
+    attachWordValidatorDebugHook(this.wordValidator, getWordStem);
     this.isValidatingWord = false;
 
     this.mode = 'bot'; // 'bot' | 'pvp'
@@ -902,14 +905,22 @@ export class WordChainGame {
   }
 
   validateWordInput() {
-    const raw = normalizeEnglishWord(this.els.input.value);
+    const rawInput = this.els.input.value;
+    const raw = normalizeEnglishWord(rawInput);
     if (!raw) {
       this.setFeedback(`Please enter a word starting with "${this.requiredLetter.toUpperCase()}"!`);
       return null;
     }
 
     if (!WORD_FORMAT_REGEX.test(raw) || GIBBERISH_REGEX.test(raw)) {
-      this.setFeedback('Not an English word');
+      this.wordValidator.recordAudit({
+        raw: rawInput,
+        word: raw,
+        status: VALIDATION_STATUS.NOT_FOUND,
+        reason: !WORD_FORMAT_REGEX.test(raw) ? 'format' : 'gibberish',
+        source: 'local',
+      });
+      this.setFeedback('Not in dictionary');
       return null;
     }
 
@@ -921,12 +932,26 @@ export class WordChainGame {
     }
 
     if (this.usedWords.has(raw)) {
+      this.wordValidator.recordAudit({
+        raw: rawInput,
+        word: raw,
+        status: VALIDATION_STATUS.DUPLICATE,
+        reason: 'exact_duplicate',
+        source: 'match',
+      });
       this.setFeedback(`"${raw.toUpperCase()}" was already used. Please choose another word!`);
       return null;
     }
 
     const sameStemWord = this.findSameStemWord(raw);
     if (sameStemWord) {
+      this.wordValidator.recordAudit({
+        raw: rawInput,
+        word: raw,
+        status: VALIDATION_STATUS.DUPLICATE,
+        reason: 'stem_duplicate',
+        source: 'match',
+      });
       this.setFeedback(`Stem already used ('${sameStemWord}') — please choose a different word!`);
       return null;
     }
@@ -936,24 +961,37 @@ export class WordChainGame {
 
   async validateWithDictionary(word) {
     this.isValidatingWord = true;
-    const prevSubmitDisabled = this.els.submitBtn.disabled;
     this.els.submitBtn.disabled = true;
     this.setFeedback('Checking dictionary...', true);
 
     try {
-      const result = await this.wordValidator.validateWord(word);
-      if (!result.valid) {
-        if (this.isActive) {
-          this.setFeedback(result.message || 'Not an English word');
-          this.els.input.focus();
-        }
-        return false;
+      const result = await this.wordValidator.validateWord(word, {
+        usedWords: this.usedWords,
+        stemResolver: getWordStem,
+      });
+
+      if (
+        result.valid &&
+        (result.status === VALIDATION_STATUS.VALID_LOCAL ||
+          result.status === VALIDATION_STATUS.VALID_REMOTE ||
+          result.status === VALIDATION_STATUS.NETWORK_FALLBACK)
+      ) {
+        return true;
       }
-      return true;
+
+      if (this.isActive) {
+        if (result.status === VALIDATION_STATUS.DUPLICATE) {
+          this.setFeedback(result.message || 'Word or stem already used');
+        } else {
+          this.setFeedback(result.message || 'Not in dictionary');
+        }
+        this.els.input.focus();
+      }
+      return false;
     } finally {
       this.isValidatingWord = false;
       if (this.isActive && this.turn === 'player') {
-        this.els.submitBtn.disabled = prevSubmitDisabled ? false : false;
+        this.els.submitBtn.disabled = false;
       }
     }
   }
