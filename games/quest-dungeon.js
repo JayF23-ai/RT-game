@@ -2,14 +2,15 @@
 // Dynamically lazy-loads any number of floors/chapters from chapters/chapters-index.json,
 // persists detailed progress in localStorage per Nickname, and syncs milestone summaries to Firebase RTDB.
 
-import { nicknameToKey } from '../firebase-client.js?v=20261234';
-import { t } from '../utils/i18n.js?v=20261234';
+import { nicknameToKey } from '../firebase-client.js?v=20261235';
+import { t } from '../utils/i18n.js?v=20261235';
 import {
   RARITY_META,
   drawEquippedCharacter,
   renderEquippedPreview,
   getArenaEnemySprite,
-} from '../utils/character-renderer.js?v=20261234';
+  resolveItemVisual,
+} from '../utils/character-renderer.js?v=20261235';
 import {
   getDungeonStorageKey,
   createEmptyDungeonSave,
@@ -18,13 +19,13 @@ import {
   mergeDungeonSaves,
   recoverFromLeaderboardSnapshot,
   mergeLeaderboardMilestone,
-} from '../utils/dungeon-storage.js?v=20261234';
+} from '../utils/dungeon-storage.js?v=20261235';
 import {
   readLexiconBook,
   recordLexiconEncounter,
   backfillLexiconFromClearedChapter,
   computeMasteryLevel,
-} from '../utils/lexicon-storage.js?v=20261234';
+} from '../utils/lexicon-storage.js?v=20261235';
 import {
   ARCHETYPE_META,
   AFFIX_META,
@@ -43,8 +44,8 @@ import {
   readModeResumeBucket,
   writeModeResumeBucket,
   clearModeResumeBucket,
-} from '../utils/dungeon-builds.js?v=20261234';
-import { getWordStem } from './word-chain.js?v=20261234';
+} from '../utils/dungeon-builds.js?v=20261235';
+import { getWordStem } from './word-chain.js?v=20261235';
 
 const BASE_HP = 100;
 const BASE_ATK = 22;
@@ -158,13 +159,20 @@ class DungeonSfx {
   }
 
   playChestCharge(rarity) {
-    const top = rarity === 'legendary' ? 980 : rarity === 'epic' ? 820 : rarity === 'rare' ? 680 : 540;
+    const top =
+      rarity === 'relic' || rarity === 'legendary'
+        ? 980
+        : rarity === 'epic'
+          ? 820
+          : rarity === 'rare'
+            ? 680
+            : 540;
     this.tone(280, 0.55, 'sine', 0.07, 0, top);
   }
 
   playChestReveal(rarity) {
     const notes =
-      rarity === 'legendary'
+      rarity === 'relic' || rarity === 'legendary'
         ? [523, 659, 784, 1046, 1318]
         : rarity === 'epic'
           ? [494, 622, 740, 988]
@@ -417,7 +425,7 @@ export class QuestDungeonGame {
 
   async loadItemsData() {
     try {
-      const res = await fetch('./items-data.json?v=20261229');
+      const res = await fetch('./items-data.json?v=20261235');
       if (!res.ok) throw new Error('HTTP error');
       const data = await res.json();
       if (Array.isArray(data)) {
@@ -2294,19 +2302,22 @@ export class QuestDungeonGame {
     const roll = Math.random();
     let rarity = 'common';
     if (chestType === 'gold') {
-      // Gold Chest (Boss): Common 0%, Rare 72%, Epic 23%, Legendary 5%
-      if (roll < 0.05) rarity = 'legendary';
+      // Gold Chest (Boss): Common 0%, Rare 72%, Epic 23%, Relic/Legendary 5%
+      if (roll < 0.05) rarity = 'relic';
       else if (roll < 0.28 || pityTriggered) rarity = 'epic';
       else rarity = 'rare';
     } else {
-      // Silver Chest (Normal Stage): Common 82%, Rare 15%, Epic 2.5%, Legendary 0.5%
-      if (roll < 0.005) rarity = 'legendary';
+      // Silver Chest (Normal Stage): Common 82%, Rare 15%, Epic 2.5%, Relic/Legendary 0.5%
+      if (roll < 0.005) rarity = 'relic';
       else if (roll < 0.03 || pityTriggered) rarity = 'epic';
       else if (roll < 0.18) rarity = 'rare';
       else rarity = 'common';
     }
 
-    let pool = this.itemsCatalog.filter((item) => item.rarity === rarity);
+    let pool =
+      rarity === 'relic'
+        ? this.itemsCatalog.filter((item) => item.rarity === 'relic' || item.rarity === 'legendary')
+        : this.itemsCatalog.filter((item) => item.rarity === rarity);
     if (pool.length === 0) pool = this.itemsCatalog;
     const item = pool[Math.floor(Math.random() * pool.length)];
 
@@ -2499,6 +2510,9 @@ export class QuestDungeonGame {
         <span>${isGold ? t('qd.goldChest') : t('qd.silverChest')}</span>
         <span class="qd-rarity-tag" style="background:${rMeta.color};color:#fff;">${rMeta.label}</span>
       </div>
+      <div class="qd-chest-sprite-wrap" style="border-color:${rMeta.color};background:${rMeta.bg};">
+        ${this.renderItemIconHtml(resolved || reward.item, { size: 40, className: 'qd-item-sprite qd-item-sprite--chest' })}
+      </div>
       <div class="qd-chest-item-name" style="color:${rMeta.color};">${this.escapeHtml(reward.item.name)} (Lv.${reward.newLevel})</div>
       <div class="qd-chest-item-stats">${SLOT_LABELS[reward.item.slot]} · ${statLine}</div>
       <div class="qd-chest-item-note">
@@ -2549,25 +2563,17 @@ export class QuestDungeonGame {
   // ==========================================================================
 
   getItemIcon(item) {
-    if (!item) return '🎒';
-    const map = {
-      pencil: '✏️',
-      fountain_sword: '🖋️',
-      grammar_blade: '⚔️',
-      excalibur_quill: '🌟',
-      notebook_shield: '📓',
-      dictionary_aegis: '📘',
-      lexicon_bulwark: '🛡️',
-      atlas_barrier: '💠',
-      eraser_charm: '🧽',
-      compass_charm: '🧭',
-      owl_pendant: '🦉',
-      crown_bookmark: '👑',
-    };
-    if (map[item.visual]) return map[item.visual];
-    if (item.slot === 'weapon') return '⚔️';
-    if (item.slot === 'shield') return '🛡️';
-    return '✨';
+    return resolveItemVisual(item).fallbackIcon;
+  }
+
+  renderItemIconHtml(item, { size = 26, className = 'qd-item-sprite' } = {}) {
+    const visual = resolveItemVisual(item);
+    if (!visual.spriteUrl) {
+      return `<span class="qd-item-sprite-fallback" aria-hidden="true">${visual.fallbackIcon}</span>`;
+    }
+    const safeUrl = this.escapeHtml(visual.spriteUrl);
+    const safeAlt = this.escapeHtml(visual.alt);
+    return `<img class="${className}" src="${safeUrl}" alt="${safeAlt}" width="${size}" height="${size}" loading="lazy" decoding="async" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.hidden=false;"><span class="qd-item-sprite-fallback" hidden aria-hidden="true">${visual.fallbackIcon}</span>`;
   }
 
   formatStatDeltas(candidate, currentEquipped) {
@@ -2660,7 +2666,7 @@ export class QuestDungeonGame {
   renderGearModal() {
     const eq = this.getResolvedEquipped();
     const stats = this.getTotalStats();
-    const rarityOrder = { legendary: 4, epic: 3, rare: 2, common: 1 };
+    const rarityOrder = { relic: 5, legendary: 4, epic: 3, rare: 2, common: 1 };
 
     renderEquippedPreview(
       this.els.gearPreviewCanvas,
@@ -2704,7 +2710,23 @@ export class QuestDungeonGame {
         btn.type = 'button';
         btn.className = `qd-preset-btn${isCurrent ? ' qd-preset-btn--active' : ''}`;
         btn.dataset.presetId = String(preset.id);
-        btn.textContent = preset.name;
+
+        const pWeapon = this.getResolvedItem(preset.weapon, 'weapon');
+        const pArmor = this.getResolvedItem(preset.shield || preset.armor, 'shield');
+        const pCharm = this.getResolvedItem(preset.charm, 'charm');
+        const slotIconsHtml = [pWeapon, pArmor, pCharm]
+          .map(
+            (it) =>
+              `<span class="qd-preset-slot-icon" aria-hidden="true">${
+                it ? this.renderItemIconHtml(it, { size: 16, className: 'qd-item-sprite qd-item-sprite--mini' }) : '·'
+              }</span>`
+          )
+          .join('');
+
+        btn.innerHTML = `
+          <span class="qd-preset-btn__name">${this.escapeHtml(preset.name)}</span>
+          <span class="qd-preset-btn__icons">${slotIconsHtml}</span>
+        `;
         btn.addEventListener('click', () => this.loadPreset(preset.id));
         this.els.presetsBar.appendChild(btn);
       }
@@ -2763,7 +2785,9 @@ export class QuestDungeonGame {
           <span class="qd-slot-card__count">${slotCount}</span>
         </div>
         <div class="qd-slot-card__body">
-          <span class="qd-slot-card__icon" aria-hidden="true">${item ? this.getItemIcon(item) : '＋'}</span>
+          <span class="qd-slot-card__icon" aria-hidden="true">${
+            item ? this.renderItemIconHtml(item, { size: 24, className: 'qd-item-sprite qd-item-sprite--slot' }) : '＋'
+          }</span>
           <div class="qd-slot-card__meta">
             <div class="qd-slot-card__name">${
               item ? this.escapeHtml(item.name) : t('qd.emptySlot')
@@ -2835,6 +2859,16 @@ export class QuestDungeonGame {
         resolved.hintDiscount > 0 ? `-${resolved.hintDiscount} hint pts` : '',
       ].filter(Boolean);
 
+      const archMeta = ARCHETYPE_META[resolved.archetype];
+      const tagPillHtml =
+        isNightmare && archMeta
+          ? `<span class="qd-tag-pill" style="color:${archMeta.color};border-color:${archMeta.color}33;">${archMeta.icon} ${this.escapeHtml(archMeta.name)}</span>`
+          : '';
+      const vocabPillHtml =
+        isNightmare && resolved.vocabTag
+          ? `<span class="qd-tag-pill qd-tag-pill--vocab">${this.escapeHtml(resolved.vocabTag)}</span>`
+          : '';
+
       const deltaHtml = isEquipped ? '' : this.formatStatDeltas(resolved, currentInSlot);
 
       const row = document.createElement('div');
@@ -2843,12 +2877,13 @@ export class QuestDungeonGame {
       row.style.setProperty('--item-rarity-bg', rMeta.bg);
 
       row.innerHTML = `
-        <div class="qd-bag-row__icon" aria-hidden="true">${this.getItemIcon(resolved)}</div>
+        <div class="qd-bag-row__icon" aria-hidden="true">${this.renderItemIconHtml(resolved, { size: 32, className: 'qd-item-sprite qd-item-sprite--bag' })}</div>
         <div class="qd-bag-row__info">
           <div class="qd-bag-row__title">
             <span>${this.escapeHtml(resolved.name)}</span>
             <span class="qd-level-pill">+${resolved.level}</span>
             <span class="qd-rarity-tag" style="background:${rMeta.color};color:#fff;">${rMeta.label}</span>
+            ${tagPillHtml}${vocabPillHtml}
             ${isEquipped ? `<span class="qd-equipped-pill">${t('qd.tagEquipped')}</span>` : ''}
           </div>
           <div class="qd-bag-row__stats">${statParts.join(' · ')}</div>

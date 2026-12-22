@@ -52,7 +52,8 @@ export const LEGACY_FALLBACK_ITEMS = {
     name: 'Idiom Wand',
     slot: 'weapon',
     rarity: 'epic',
-    visual: 'grammar_sword',
+    visual: 'idiom-wand',
+    sprite: 'assets/items/weapons/idiom-wand.png',
     archetype: 'scholar',
     vocabTag: 'idiom',
     atk: 20,
@@ -64,9 +65,10 @@ export const LEGACY_FALLBACK_ITEMS = {
   'scholar-robe': {
     id: 'scholar-robe',
     name: 'Scholar Robe',
-    slot: 'shield',
+    slot: 'armor',
     rarity: 'epic',
-    visual: 'epic_shield',
+    visual: 'scholar-robe',
+    sprite: 'assets/items/armors/scholar-robe.png',
     archetype: 'scholar',
     vocabTag: 'stem',
     atk: 5,
@@ -80,7 +82,8 @@ export const LEGACY_FALLBACK_ITEMS = {
     name: 'Overdrive Ring',
     slot: 'charm',
     rarity: 'epic',
-    visual: 'lens_charm',
+    visual: 'overdrive-ring',
+    sprite: 'assets/items/charms/overdrive-ring.png',
     archetype: 'striker',
     vocabTag: 'phrasal',
     atk: 9,
@@ -212,6 +215,11 @@ export function resolveFallbackItem(itemId, expectedSlot = null) {
     shield: 'notebook_shield',
     charm: 'eraser_charm',
   };
+  const spriteBySlot = {
+    weapon: 'assets/items/weapons/pencil.png',
+    shield: 'assets/items/armors/notebook_shield.png',
+    charm: 'assets/items/charms/eraser_charm.png',
+  };
   return enrichItemMetadata({
     id: cleanId,
     name: cleanId
@@ -220,6 +228,7 @@ export function resolveFallbackItem(itemId, expectedSlot = null) {
     slot,
     rarity: 'rare',
     visual: visualBySlot[slot],
+    sprite: spriteBySlot[slot],
     atk: slot === 'weapon' ? 12 : 2,
     hp: slot === 'shield' ? 40 : 5,
     crit: slot === 'charm' ? 10 : 2,

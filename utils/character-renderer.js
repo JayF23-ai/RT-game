@@ -36,6 +36,14 @@ export const RARITY_META = {
     bg: '#FEF3C7',
     text: '#B45309',
   },
+  relic: {
+    id: 'relic',
+    label: 'Relic',
+    color: '#E11D48',
+    glow: 'rgba(225, 29, 72, 0.55)',
+    bg: '#FFE4E6',
+    text: '#BE123C',
+  },
 };
 
 export const AVATAR_OUTFITS = [
@@ -88,23 +96,105 @@ export const EQUIPMENT_ANCHORS = {
   },
 };
 
-// Trimmed transparent RPG PNG icons in assets/rpg/ (gracefully falls back to crisp vectors if loading)
-const ITEM_SPRITE_MAP = {
-  'idiom-wand': './assets/rpg/idiom-wand.png',
-  'scholar-robe': './assets/rpg/scholar-robe.png',
-  'overdrive-ring': './assets/rpg/overdrive-ring.png',
-  pencil: './assets/rpg/pencil.png',
-  fountain_sword: './assets/rpg/fountain_sword.png',
-  grammar_sword: './assets/rpg/grammar_sword.png',
-  golden_sword: './assets/rpg/golden_sword.png',
-  notebook_shield: './assets/rpg/notebook_shield.png',
-  dict_shield: './assets/rpg/dict_shield.png',
-  epic_shield: './assets/rpg/epic_shield.png',
-  golden_shield: './assets/rpg/golden_shield.png',
-  eraser_charm: './assets/rpg/eraser_charm.png',
-  compass: './assets/rpg/compass.png',
-  lens_charm: './assets/rpg/lens_charm.png',
-  crown_bookmark: './assets/rpg/crown_bookmark.png',
+// Trimmed transparent Tiny Swords-style PNG icons in assets/items/{weapons,armors,charms}/
+export const ITEM_SPRITE_MAP = {
+  // Weapons (by item ID & visual key)
+  wp_pencil_blade: './assets/items/weapons/pencil.png',
+  pencil: './assets/items/weapons/pencil.png',
+  wp_ember_dagger: './assets/items/weapons/ember_dagger.png',
+  ember_dagger: './assets/items/weapons/ember_dagger.png',
+  wp_fountain_sword: './assets/items/weapons/fountain_sword.png',
+  fountain_sword: './assets/items/weapons/fountain_sword.png',
+  wp_iron_spear: './assets/items/weapons/iron_spear.png',
+  iron_spear: './assets/items/weapons/iron_spear.png',
+  wp_syntax_rapier: './assets/items/weapons/syntax_rapier.png',
+  syntax_rapier: './assets/items/weapons/syntax_rapier.png',
+  wp_grammar_halberd: './assets/items/weapons/grammar_sword.png',
+  grammar_sword: './assets/items/weapons/grammar_sword.png',
+  wp_crimson_katana: './assets/items/weapons/crimson_katana.png',
+  crimson_katana: './assets/items/weapons/crimson_katana.png',
+  'idiom-wand': './assets/items/weapons/idiom-wand.png',
+  wp_lexicon_excalibur: './assets/items/weapons/golden_sword.png',
+  golden_sword: './assets/items/weapons/golden_sword.png',
+  wp_aether_greatsword: './assets/items/weapons/aether_greatsword.png',
+  aether_greatsword: './assets/items/weapons/aether_greatsword.png',
+
+  // Armors / Shields (by item ID & visual key)
+  sh_notebook_cover: './assets/items/armors/notebook_shield.png',
+  notebook_shield: './assets/items/armors/notebook_shield.png',
+  ar_scout_tunic: './assets/items/armors/scout_tunic.png',
+  scout_tunic: './assets/items/armors/scout_tunic.png',
+  ar_oak_buckler: './assets/items/armors/oak_buckler.png',
+  oak_buckler: './assets/items/armors/oak_buckler.png',
+  sh_dictionary_shield: './assets/items/armors/dict_shield.png',
+  dict_shield: './assets/items/armors/dict_shield.png',
+  ar_archivist_cloak: './assets/items/armors/archivist_cloak.png',
+  archivist_cloak: './assets/items/armors/archivist_cloak.png',
+  sh_scholar_aegis: './assets/items/armors/epic_shield.png',
+  epic_shield: './assets/items/armors/epic_shield.png',
+  ar_knight_plate: './assets/items/armors/knight_plate.png',
+  knight_plate: './assets/items/armors/knight_plate.png',
+  'scholar-robe': './assets/items/armors/scholar-robe.png',
+  sh_encyclopedia_wall: './assets/items/armors/golden_shield.png',
+  golden_shield: './assets/items/armors/golden_shield.png',
+  ar_citadel_bulwark: './assets/items/armors/citadel_bulwark.png',
+  citadel_bulwark: './assets/items/armors/citadel_bulwark.png',
+
+  // Charms (by item ID & visual key)
+  ch_lucky_eraser: './assets/items/charms/eraser_charm.png',
+  eraser_charm: './assets/items/charms/eraser_charm.png',
+  ch_quill_feather: './assets/items/charms/quill_feather.png',
+  quill_feather: './assets/items/charms/quill_feather.png',
+  ch_vocab_compass: './assets/items/charms/compass.png',
+  compass: './assets/items/charms/compass.png',
+  ch_stone_amulet: './assets/items/charms/stone_amulet.png',
+  stone_amulet: './assets/items/charms/stone_amulet.png',
+  ch_codex_seal: './assets/items/charms/codex_seal.png',
+  codex_seal: './assets/items/charms/codex_seal.png',
+  ch_scholar_lens: './assets/items/charms/lens_charm.png',
+  lens_charm: './assets/items/charms/lens_charm.png',
+  ch_rune_lantern: './assets/items/charms/rune_lantern.png',
+  rune_lantern: './assets/items/charms/rune_lantern.png',
+  'overdrive-ring': './assets/items/charms/overdrive-ring.png',
+  ch_crown_bookmark: './assets/items/charms/crown_bookmark.png',
+  crown_bookmark: './assets/items/charms/crown_bookmark.png',
+  ch_chronicle_orb: './assets/items/charms/chronicle_orb.png',
+  chronicle_orb: './assets/items/charms/chronicle_orb.png',
+};
+
+export const KNOWN_ITEM_SPRITES = new Set(Object.values(ITEM_SPRITE_MAP));
+
+const FALLBACK_EMOJI_MAP = {
+  pencil: '✏️',
+  ember_dagger: '🗡️',
+  fountain_sword: '🖋️',
+  iron_spear: '🔱',
+  syntax_rapier: '⚔️',
+  grammar_sword: '⚔️',
+  crimson_katana: '🔥',
+  'idiom-wand': '🪄',
+  golden_sword: '🌟',
+  aether_greatsword: '⚡',
+  notebook_shield: '📓',
+  scout_tunic: '🦺',
+  oak_buckler: '🛡️',
+  dict_shield: '📘',
+  archivist_cloak: '🧥',
+  epic_shield: '🛡️',
+  knight_plate: '🛡️',
+  'scholar-robe': '👘',
+  golden_shield: '💠',
+  citadel_bulwark: '🏰',
+  eraser_charm: '🧽',
+  quill_feather: '🪶',
+  compass: '🧭',
+  stone_amulet: '🪨',
+  codex_seal: '🔖',
+  lens_charm: '🔎',
+  rune_lantern: '🏮',
+  'overdrive-ring': '💍',
+  crown_bookmark: '👑',
+  chronicle_orb: '🔮',
 };
 
 const ARENA_SPRITE_MAP = {
@@ -115,13 +205,28 @@ const ARENA_SPRITE_MAP = {
 
 const pngCache = new Map();
 
-function loadCachedPng(url) {
+function normalizeBundledSpritePath(rawPath) {
+  const s = String(rawPath || '').trim();
+  if (!s) return null;
+  if (s.startsWith('./')) return s;
+  if (s.startsWith('/')) return `.${s}`;
+  return `./${s}`;
+}
+
+function loadCachedPng(url, onLoad = null) {
   if (!url) return null;
   if (pngCache.has(url)) {
     const entry = pngCache.get(url);
-    return entry.status === 'loaded' ? entry.img : null;
+    if (entry.status === 'loaded') return entry.img;
+    if (entry.status === 'loading' && typeof onLoad === 'function') {
+      entry.listeners.add(onLoad);
+    }
+    return null;
   }
-  const entry = { status: 'loading', img: null };
+  const entry = { status: 'loading', img: null, listeners: new Set() };
+  if (typeof onLoad === 'function') {
+    entry.listeners.add(onLoad);
+  }
   pngCache.set(url, entry);
 
   if (typeof Image !== 'undefined') {
@@ -129,27 +234,70 @@ function loadCachedPng(url) {
     img.onload = () => {
       entry.status = 'loaded';
       entry.img = img;
+      for (const cb of entry.listeners) {
+        try {
+          cb(img);
+        } catch {
+          // Ignore callback errors
+        }
+      }
+      entry.listeners.clear();
     };
     img.onerror = () => {
       entry.status = 'missing';
+      entry.listeners.clear();
     };
     img.src = url;
   } else {
     entry.status = 'missing';
+    entry.listeners.clear();
   }
   return null;
 }
 
+export function getFallbackItemEmoji(item) {
+  if (!item || typeof item !== 'object') return '🎒';
+  if (item.id && FALLBACK_EMOJI_MAP[item.id]) return FALLBACK_EMOJI_MAP[item.id];
+  if (item.visual && FALLBACK_EMOJI_MAP[item.visual]) return FALLBACK_EMOJI_MAP[item.visual];
+  const slot = item.slot === 'armor' ? 'shield' : item.slot;
+  if (slot === 'weapon') return '⚔️';
+  if (slot === 'shield') return '🛡️';
+  if (slot === 'charm') return '✨';
+  return '🎒';
+}
+
+/**
+ * Resolves a verified bundled PNG sprite path for an item.
+ * Only returns paths known to exist in the static bundle so missing/unknown sprites
+ * NEVER trigger 404 network errors or undefined crashes.
+ */
 export function resolveItemSpriteUrl(item) {
   if (!item || typeof item !== 'object') return null;
-  if (item.spriteUrl) return item.spriteUrl;
+  const direct = normalizeBundledSpritePath(item.sprite || item.spriteUrl);
+  if (direct && KNOWN_ITEM_SPRITES.has(direct)) return direct;
   if (item.id && ITEM_SPRITE_MAP[item.id]) return ITEM_SPRITE_MAP[item.id];
   if (item.visual && ITEM_SPRITE_MAP[item.visual]) return ITEM_SPRITE_MAP[item.visual];
   return null;
 }
 
-function getOptionalItemPng(item) {
-  return loadCachedPng(resolveItemSpriteUrl(item));
+/**
+ * Safe icon resolver for DOM & Canvas callers: returns both a verified spriteUrl (or null)
+ * and a guaranteed emoji fallback so rendering never throws or 404s.
+ */
+export function resolveItemVisual(item) {
+  const spriteUrl = resolveItemSpriteUrl(item);
+  const fallbackIcon = getFallbackItemEmoji(item);
+  const alt = item && typeof item === 'object' && item.name ? String(item.name) : 'Equipment';
+  return {
+    spriteUrl,
+    fallbackIcon,
+    alt,
+    isFallback: !spriteUrl,
+  };
+}
+
+function getOptionalItemPng(item, onLoad = null) {
+  return loadCachedPng(resolveItemSpriteUrl(item), onLoad);
 }
 
 export function getArenaEnemySprite(kind = 'goblin_normal') {
@@ -270,22 +418,25 @@ export function drawEquippedCharacter(ctx, state) {
           rot: a.rot,
           scale: a.scale,
           slot: 'charm',
+          onSpriteLoad: state.onSpriteLoad,
         }),
     });
   }
 
-  if (equipped.shield) {
+  const armorItem = equipped.shield || equipped.armor;
+  if (armorItem) {
     const a = anchors.shield;
     const shieldBob = stride * 1.6;
     layers.push({
       zOrder: a.zOrder,
       draw: () =>
-        drawItemSprite(ctx, equipped.shield, {
+        drawItemSprite(ctx, armorItem, {
           x: baseX + a.x,
           y: baseY + a.y - bob + shieldBob,
           rot: a.rot,
           scale: a.scale,
           slot: 'shield',
+          onSpriteLoad: state.onSpriteLoad,
         }),
     });
   }
@@ -302,6 +453,7 @@ export function drawEquippedCharacter(ctx, state) {
           rot: a.rot + weaponSwingRot,
           scale: a.scale,
           slot: 'weapon',
+          onSpriteLoad: state.onSpriteLoad,
         });
         // Attack slash trail arc
         if (anim === 'attack' && animProgress > 0.15 && animProgress < 0.82) {
@@ -345,14 +497,15 @@ function drawAttackSlashArc(ctx, x, y, dir, rarity, progress) {
   ctx.restore();
 }
 
-function drawItemSprite(ctx, item, { x, y, rot, scale, slot }) {
+function drawItemSprite(ctx, item, { x, y, rot, scale, slot, onSpriteLoad = null }) {
+  if (!item || typeof item !== 'object') return;
   const meta = RARITY_META[item.rarity] || RARITY_META.common;
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(rot || 0);
   ctx.scale(scale || 1, scale || 1);
 
-  // Subtle rarity glow halo for rare / epic / legendary items
+  // Subtle rarity glow halo for rare / epic / legendary / relic items
   if (item.rarity && item.rarity !== 'common') {
     ctx.save();
     ctx.beginPath();
@@ -363,8 +516,8 @@ function drawItemSprite(ctx, item, { x, y, rot, scale, slot }) {
     ctx.restore();
   }
 
-  // Render trimmed transparent PNG in assets/rpg/ (gracefully falls back to vector art while loading)
-  const png = getOptionalItemPng(item);
+  // Render trimmed transparent PNG in assets/items/ (gracefully falls back to vector art while loading)
+  const png = getOptionalItemPng(item, onSpriteLoad);
   if (png) {
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(png, -12, -12, 24, 24);
@@ -996,7 +1149,7 @@ function drawHairFront(ctx, hx, hy, hw, hh, style, palette, accentColor) {
   ctx.restore();
 }
 
-export function renderEquippedPreview(canvas, state = {}, size = 104) {
+export function renderEquippedPreview(canvas, state = {}, size = 104, _isRedraw = false) {
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -1005,6 +1158,19 @@ export function renderEquippedPreview(canvas, state = {}, size = 104) {
     canvas.width = size * dpr;
     canvas.height = size * dpr;
   }
+
+  let queuedRedraw = false;
+  const onSpriteLoad = _isRedraw
+    ? null
+    : () => {
+        if (queuedRedraw) return;
+        queuedRedraw = true;
+        if (typeof requestAnimationFrame === 'function') {
+          requestAnimationFrame(() => renderEquippedPreview(canvas, state, size, true));
+        } else {
+          renderEquippedPreview(canvas, state, size, true);
+        }
+      };
 
   ctx.save();
   ctx.scale(dpr, dpr);
@@ -1034,6 +1200,7 @@ export function renderEquippedPreview(canvas, state = {}, size = 104) {
     elapsed: 0.2,
     idleSeed: 0.4,
     isPlayer: false,
+    onSpriteLoad,
   });
 
   ctx.restore();

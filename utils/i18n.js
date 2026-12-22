@@ -165,8 +165,8 @@ export const EN = {
   'qd.chestStoredNote': '🎒 Stored in your inventory.',
   'qd.equipNow': '⚡ Equip Now',
   'qd.equippedDone': '✅ Equipped',
-  'qd.silverRatesMini': 'Silver Chest Rates: Common 82% · Rare 15% · Epic 2.5% · Legendary 0.5%',
-  'qd.goldRatesMini': 'Gold Chest Rates: Rare 72% · Epic 23% · Legendary 5%',
+  'qd.silverRatesMini': 'Silver Chest Rates: Common 82% · Rare 15% · Epic 2.5% · Relic/Legendary 0.5%',
+  'qd.goldRatesMini': 'Gold Chest Rates: Rare 72% · Epic 23% · Relic/Legendary 5%',
 
   // Master-Detail Equipment Modal
   'qd.slot.weapon': '⚔️ Weapon',

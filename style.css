@@ -3935,6 +3935,110 @@ input[type="text"]:focus {
   white-space: nowrap;
 }
 
+/* Tiny Swords Item Sprites & Safe Fallback Icons */
+.qd-item-sprite {
+  display: block;
+  object-fit: contain;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  pointer-events: none;
+  flex-shrink: 0;
+}
+
+.qd-item-sprite--chest {
+  width: 40px;
+  height: 40px;
+}
+
+.qd-item-sprite--bag {
+  width: 30px;
+  height: 30px;
+}
+
+.qd-item-sprite--slot {
+  width: 24px;
+  height: 24px;
+}
+
+.qd-item-sprite--mini {
+  width: 16px;
+  height: 16px;
+}
+
+.qd-item-sprite-fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.qd-chest-sprite-wrap {
+  width: 58px;
+  height: 58px;
+  margin: 6px auto 4px;
+  border-radius: 14px;
+  border: 2px solid var(--rarity-color, #94a3b8);
+  background: var(--rarity-bg, #ffffff);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
+}
+
+.qd-preset-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 5px 6px;
+}
+
+.qd-preset-btn__name {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.qd-preset-btn__icons {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.qd-preset-slot-icon {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  background: rgba(15, 23, 42, 0.05);
+  display: grid;
+  place-items: center;
+  font-size: 0.72rem;
+}
+
+.qd-tag-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  font-size: 0.65rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.qd-tag-pill--vocab {
+  background: #f1f5f9;
+  color: #475569;
+  border-color: #cbd5e1;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
 
 
 
