@@ -4039,6 +4039,62 @@ input[type="text"]:focus {
   letter-spacing: 0.02em;
 }
 
+/* Compact Mobile-Safe Damage Breakdown Readout & Flawless Badge */
+.qd-dmg-readout {
+  margin-top: 6px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1.5px solid #cbd5e1;
+  color: #1e293b;
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+  word-break: break-word;
+}
+
+.qd-dmg-readout--hit {
+  background: #f0fdf4;
+  border-color: #86efac;
+  color: #166534;
+}
+
+.qd-dmg-readout--crit {
+  background: #fffbeb;
+  border-color: #fcd34d;
+  color: #92400e;
+}
+
+.qd-dmg-readout--hurt {
+  background: #fef2f2;
+  border-color: #fca5a5;
+  color: #991b1b;
+}
+
+.qd-dmg-readout--safe {
+  background: #f0f9ff;
+  border-color: #7dd3fc;
+  color: #075985;
+}
+
+.qd-flawless-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin: 0 auto 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #fef3c7, #fde68a);
+  border: 1.5px solid #f59e0b;
+  color: #92400e;
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  box-shadow: 0 2px 8px rgba(245, 158, 11, 0.22);
+}
+
 
 
 

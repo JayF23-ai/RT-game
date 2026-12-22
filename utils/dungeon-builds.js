@@ -448,6 +448,9 @@ export function formatClozePrompt(promptText, scholarInsight = false) {
 
 export const GACHA_PITY_THRESHOLD = 10;
 export const MAX_BONUS_STAGE_PTS = 30;
+export const MISS_ACCURACY_PENALTY = 15;
+export const FALLBACK_ACCURACY_PENALTY = 10;
+export const FLAWLESS_BONUS_RATE = 0.2;
 
 function safeNonNegInt(val, fallback = 0) {
   const n = Number(val);
@@ -457,13 +460,16 @@ function safeNonNegInt(val, fallback = 0) {
 
 /**
  * Computes Normal (baseline 1.0x) vs Nightmare (modest +20% XP/coins, extra Gacha pity/shards,
- * strictly capped bonus points) rewards with strict NaN/negative-value guards.
+ * strictly capped bonus points) rewards with Flawless accuracy scoring (perfect runs beat runs
+ * with misses or fallbacks) and strict NaN/negative-value guards.
  */
 export function computeStageRewards({
   mode = 'normal',
   isBoss = false,
   baseStageScore = 0,
   bonusScore = 0,
+  missCount = 0,
+  fallbackCount = 0,
   currentPity = 0,
   currentShards = 0,
 } = {}) {
@@ -472,6 +478,8 @@ export function computeStageRewards({
   const scoreMultiplier = isNightmare ? 1.15 : 1.0;
 
   const safeBaseScore = safeNonNegInt(baseStageScore, 0);
+  const safeMissCount = safeNonNegInt(missCount, 0);
+  const safeFallbackCount = safeNonNegInt(fallbackCount, 0);
   const cappedBonusPts = isNightmare
     ? Math.min(MAX_BONUS_STAGE_PTS, safeNonNegInt(bonusScore, 0))
     : 0;
@@ -482,10 +490,20 @@ export function computeStageRewards({
 
   const coinsEarned = safeNonNegInt(Math.round(baseCoins * rewardMultiplier), baseCoins);
   const xpEarned = safeNonNegInt(Math.round(baseXp * rewardMultiplier), baseXp);
-  const baseEarned = safeNonNegInt(
+
+  const rawStagePoints = safeNonNegInt(
     Math.round((safeBaseScore + baseClearBonus) * scoreMultiplier),
     baseClearBonus
   );
+  const accuracyPenalty =
+    safeMissCount * MISS_ACCURACY_PENALTY + safeFallbackCount * FALLBACK_ACCURACY_PENALTY;
+  const adjustedStagePoints = Math.max(0, rawStagePoints - accuracyPenalty);
+  const isFlawless = safeMissCount === 0 && safeFallbackCount === 0;
+  const flawlessBonusPts = isFlawless
+    ? Math.max(10, Math.round(adjustedStagePoints * FLAWLESS_BONUS_RATE))
+    : 0;
+
+  const baseEarned = safeNonNegInt(adjustedStagePoints + flawlessBonusPts, 0);
   const totalEarned = safeNonNegInt(baseEarned + cappedBonusPts, baseEarned);
 
   const pityGain = isNightmare ? (isBoss ? 3 : 2) : isBoss ? 2 : 1;
@@ -500,6 +518,11 @@ export function computeStageRewards({
     mode: isNightmare ? 'nightmare' : 'normal',
     rewardMultiplier,
     scoreMultiplier,
+    missCount: safeMissCount,
+    fallbackCount: safeFallbackCount,
+    accuracyPenalty,
+    isFlawless,
+    flawlessBonusPts,
     baseEarned,
     cappedBonusPts,
     totalEarned,
@@ -535,10 +558,13 @@ export function sanitizeModeResumeBucket(
     return validSet ? validSet.has(clean) : true;
   };
 
-  const answeredCorrectIds = Array.from(
-    new Set((Array.isArray(raw.answeredCorrectIds) ? raw.answeredCorrectIds : []).filter(filterId))
-  );
-  const clearedSet = new Set(answeredCorrectIds);
+  const rawCleared = Array.isArray(raw.clearedQuestionIds)
+    ? raw.clearedQuestionIds
+    : Array.isArray(raw.answeredCorrectIds)
+      ? raw.answeredCorrectIds
+      : [];
+  const clearedQuestionIds = Array.from(new Set(rawCleared.filter(filterId)));
+  const clearedSet = new Set(clearedQuestionIds);
 
   const retryQueue = Array.from(
     new Set(
@@ -562,6 +588,8 @@ export function sanitizeModeResumeBucket(
   const currentFloor = Math.max(1, Math.min(safeMaxFloor, Math.round(Number(raw.currentFloor) || 1)));
   const playerHp = Math.max(1, Math.min(safeMaxHp, Math.round(Number(raw.playerHp) || safeMaxHp)));
   const flow = isNightmare ? Math.max(0, Math.min(100, Math.round(Number(raw.flow) || 0))) : 0;
+  const missCount = Math.max(0, Math.min(99, Math.round(Number(raw.missCount) || 0)));
+  const fallbackCount = Math.max(0, Math.min(99, Math.round(Number(raw.fallbackCount) || 0)));
 
   return {
     chapterId,
@@ -569,9 +597,12 @@ export function sanitizeModeResumeBucket(
     currentFloor,
     playerHp,
     flow,
-    answeredCorrectIds,
+    clearedQuestionIds,
+    answeredCorrectIds: clearedQuestionIds,
     retryQueue,
     retryCounts,
+    missCount,
+    fallbackCount,
     updatedAt: Number(raw.updatedAt) || Date.now(),
   };
 }

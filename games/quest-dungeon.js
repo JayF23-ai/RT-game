@@ -44,7 +44,7 @@ import {
   readModeResumeBucket,
   writeModeResumeBucket,
   clearModeResumeBucket,
-} from '../utils/dungeon-builds.js?v=20261235';
+} from '../utils/dungeon-builds.js?v=20261236';
 import { getWordStem } from './word-chain.js?v=20261235';
 
 const BASE_HP = 100;
@@ -293,8 +293,11 @@ export class QuestDungeonGame {
     this.bonusScore = 0;
     this.turnCount = 0;
     this.fallbackUsed = false;
+    this.missCount = 0;
+    this.fallbackCount = 0;
     this.questionMap = new Map();
-    this.answeredCorrectIds = new Set();
+    this.clearedQuestionIds = new Set();
+    this.answeredCorrectIds = this.clearedQuestionIds;
     this.pendingQueue = [];
     this.retryQueue = [];
     this.retryCounts = {};
@@ -355,6 +358,7 @@ export class QuestDungeonGame {
       intentBadge: document.getElementById('qd-intent-badge'),
       flowBadge: document.getElementById('qd-flow-badge'),
       battleCanvas: document.getElementById('qd-battle-canvas'),
+      dmgReadout: document.getElementById('qd-dmg-readout'),
 
       qDirection: document.getElementById('qd-q-direction'),
       retryBadge: document.getElementById('qd-retry-badge'),
@@ -389,6 +393,7 @@ export class QuestDungeonGame {
       resultModal: document.getElementById('qd-result-modal'),
       resultEmoji: document.getElementById('qd-result-emoji'),
       resultTitle: document.getElementById('qd-result-title'),
+      flawlessBadge: document.getElementById('qd-flawless-badge'),
       resultSubtitle: document.getElementById('qd-result-subtitle'),
       chestBox: document.getElementById('qd-chest-box'),
       bossRecap: document.getElementById('qd-boss-recap'),
@@ -1521,29 +1526,48 @@ export class QuestDungeonGame {
       maxFloor: this.getTotalFloors(),
       maxHp: stats.maxHp,
     });
+    const bucketCleared = savedBucket
+      ? savedBucket.clearedQuestionIds || savedBucket.answeredCorrectIds || []
+      : [];
     const matchesBucket =
       savedBucket &&
       savedBucket.chapterId === ch.id &&
       savedBucket.stageNum === stageNum &&
-      savedBucket.answeredCorrectIds.length < this.requiredLearnCount;
+      bucketCleared.length < this.requiredLearnCount;
 
     if (matchesBucket) {
-      this.answeredCorrectIds = new Set(savedBucket.answeredCorrectIds);
-      this.learnedQuestionIds = new Set(savedBucket.answeredCorrectIds);
+      this.clearedQuestionIds = new Set(bucketCleared);
+      this.answeredCorrectIds = this.clearedQuestionIds;
+      this.learnedQuestionIds = new Set(bucketCleared);
       this.retryQueue = [...savedBucket.retryQueue];
       this.retryCounts = { ...savedBucket.retryCounts };
+      this.missCount = Math.max(0, Number(savedBucket.missCount) || 0);
+      this.fallbackCount = Math.max(0, Number(savedBucket.fallbackCount) || 0);
       this.heroHp = savedBucket.playerHp;
       this.flow = isNightmare ? savedBucket.flow : 0;
       const inRetry = new Set(this.retryQueue);
       this.pendingQueue = validIds.filter(
-        (id) => !this.answeredCorrectIds.has(id) && !inRetry.has(id)
+        (id) => !this.clearedQuestionIds.has(id) && !inRetry.has(id)
       );
     } else {
-      this.answeredCorrectIds = new Set();
+      this.clearedQuestionIds = new Set();
+      this.answeredCorrectIds = this.clearedQuestionIds;
       this.learnedQuestionIds = new Set();
       this.retryQueue = [];
       this.retryCounts = {};
+      this.missCount = 0;
+      this.fallbackCount = 0;
       this.pendingQueue = [...validIds];
+    }
+
+    const gearClassAtk = Math.max(0, stats.atk - BASE_ATK);
+    if (isNightmare) {
+      this.setDamageReadout(
+        `⚔️ ${stats.build.coreName}: Base ${BASE_ATK} + Gear/Class +${gearClassAtk} = ${stats.atk} ATK · ${stats.crit}% CRIT`,
+        ''
+      );
+    } else {
+      this.setDamageReadout('🌿 Classic MCQ · Answer correctly to strike!', '');
     }
 
     this.questionIdx = 0;
@@ -1557,6 +1581,19 @@ export class QuestDungeonGame {
     this.startBattleLoop();
   }
 
+  setDamageReadout(text, tone = '') {
+    if (!this.els.dmgReadout) return;
+    if (!text) {
+      this.els.dmgReadout.hidden = true;
+      this.els.dmgReadout.textContent = '';
+      this.els.dmgReadout.className = 'qd-dmg-readout';
+      return;
+    }
+    this.els.dmgReadout.textContent = text;
+    this.els.dmgReadout.className = tone ? `qd-dmg-readout qd-dmg-readout--${tone}` : 'qd-dmg-readout';
+    this.els.dmgReadout.hidden = false;
+  }
+
   getActiveQuestion() {
     if (this.activeQuestionId && this.questionMap.has(this.activeQuestionId)) {
       return this.questionMap.get(this.activeQuestionId);
@@ -1567,13 +1604,13 @@ export class QuestDungeonGame {
   popNextQuestionId() {
     while (this.pendingQueue.length > 0) {
       const nextId = this.pendingQueue.shift();
-      if (this.questionMap.has(nextId) && !this.answeredCorrectIds.has(nextId)) {
+      if (this.questionMap.has(nextId) && !this.clearedQuestionIds.has(nextId)) {
         return nextId;
       }
     }
     while (this.retryQueue.length > 0) {
       const nextId = this.retryQueue.shift();
-      if (this.questionMap.has(nextId) && !this.answeredCorrectIds.has(nextId)) {
+      if (this.questionMap.has(nextId) && !this.clearedQuestionIds.has(nextId)) {
         return nextId;
       }
     }
@@ -1588,6 +1625,7 @@ export class QuestDungeonGame {
     );
     const stats = this.getTotalStats();
     const validIds = this.stageQuestions.map((q) => q.id);
+    const clearedList = Array.from(this.clearedQuestionIds);
     writeModeResumeBucket(
       this.playerProfile?.name,
       this.difficultyMode,
@@ -1597,9 +1635,12 @@ export class QuestDungeonGame {
         currentFloor: floorNum,
         playerHp: this.heroHp,
         flow: this.isNightmareMode() ? this.flow : 0,
-        answeredCorrectIds: Array.from(this.answeredCorrectIds),
+        clearedQuestionIds: clearedList,
+        answeredCorrectIds: clearedList,
         retryQueue: this.retryQueue,
         retryCounts: this.retryCounts,
+        missCount: this.missCount,
+        fallbackCount: this.fallbackCount,
       },
       {
         validQuestionIds: validIds,
@@ -1860,6 +1901,7 @@ export class QuestDungeonGame {
     const isStriker = stats.build.coreId === 'striker';
 
     this.fallbackUsed = true;
+    this.fallbackCount += 1;
     this.els.qForm.hidden = true;
     if (this.els.fallbackMcqBtn) this.els.fallbackMcqBtn.hidden = true;
     this.els.qChoices.hidden = false;
@@ -1875,10 +1917,11 @@ export class QuestDungeonGame {
 
     this.sfx.playClick();
     this.els.qFeedback.textContent = isStriker
-      ? '⚠️ Switched to 4 Choices — Striker penalty: Combo reset & -25% FLOW'
-      : '⚠️ Switched to 4 Choices — Combo & bonus penalty applied';
+      ? '⚠️ Switched to 4 Choices — Striker penalty: Combo reset, -25% FLOW & accuracy penalty'
+      : '⚠️ Switched to 4 Choices — Combo & accuracy penalty applied';
     this.els.qFeedback.className = 'qd-q-feedback qd-q-feedback--err';
     this.updateBattleHud();
+    this.persistActiveModeResume();
   }
 
   evaluateAnswer(rawInput, { viaTyping = false } = {}) {
@@ -2014,14 +2057,40 @@ export class QuestDungeonGame {
         this.spawnFloatingText(`BONUS! +${bonusAward} pts`, 180, 48, '#A855F7', 16);
       }
       if (isOverdrive) {
-        this.spawnFloatingText(`OVERDRIVE! -${damage}`, 240, 62, '#F97316', 18);
+        this.spawnFloatingText(`OVERDRIVE -${damage} DMG`, 246, 60, '#FB923C', 17);
       } else {
         this.spawnFloatingText(
-          isCrit ? `CRIT! -${damage}` : `-${damage}`,
-          250,
-          74,
-          isCrit ? '#F59E0B' : '#22C55E',
+          isCrit ? `-${damage} CRIT!` : `-${damage} DMG`,
+          254,
+          72,
+          isCrit ? '#FBBF24' : '#4ADE80',
           isCrit ? 18 : 15
+        );
+      }
+
+      if (isNightmare) {
+        const gearClassAtk = Math.max(0, stats.atk - BASE_ATK);
+        const modDelta = damage - stats.atk;
+        const modPart =
+          modDelta > 0
+            ? ` + FLOW/Streak +${modDelta}`
+            : modDelta < 0
+              ? ` - Guard ${Math.abs(modDelta)}`
+              : '';
+        const tags = [
+          isOverdrive ? 'OVERDRIVE' : '',
+          isCrit ? 'CRIT!' : '',
+          this.currentAffix?.id === 'ironclad' && !isCrit && !isOverdrive ? 'Ironclad -25%' : '',
+        ].filter(Boolean);
+        const tagSuffix = tags.length ? ` · ${tags.join(' ')}` : '';
+        this.setDamageReadout(
+          `⚔️ Base ${BASE_ATK} + Gear/Class +${gearClassAtk}${modPart} = ${damage} DMG${tagSuffix}`,
+          isCrit || isOverdrive ? 'crit' : 'hit'
+        );
+      } else {
+        this.setDamageReadout(
+          `⚔️ Hit! Enemy -${damage} DMG (${this.enemyHp}/${this.enemyMaxHp} HP)`,
+          isCrit ? 'crit' : 'hit'
         );
       }
 
@@ -2057,25 +2126,27 @@ export class QuestDungeonGame {
       this.els.qFeedback.textContent = `${t('qd.correctFeedback', { meaning: q.meaning })} — ${q.explanation}`;
       this.els.qFeedback.className = 'qd-q-feedback qd-q-feedback--ok';
     } else if (isBonusQ) {
-      // Zero HP loss & zero combo/FLOW loss on Bonus / Discovery questions (no forced retry clutter)
-      this.answeredCorrectIds.add(q.id);
+      // Zero HP loss & zero combo/FLOW/accuracy loss on Bonus / Discovery questions
+      this.clearedQuestionIds.add(q.id);
       this.learnedQuestionIds.add(q.id);
       this.retryQueue = this.retryQueue.filter((id) => id !== q.id);
       this.pendingQueue = this.pendingQueue.filter((id) => id !== q.id);
-      if (this.answeredCorrectIds.size >= this.requiredLearnCount) {
+      if (this.clearedQuestionIds.size >= this.requiredLearnCount) {
         this.enemyHp = 0;
       }
-      this.spawnFloatingText('SAFE! No HP Lost', 96, 70, '#38BDF8', 15);
+      this.spawnFloatingText('SAFE -0 HP', 96, 70, '#38BDF8', 15);
+      this.setDamageReadout('✨ Bonus Discovery: SAFE -0 HP (No Combo or Accuracy Loss)', 'safe');
       this.els.qFeedback.textContent = `✨ Safe Discovery (0 HP / 0 Combo lost): "${q.displayAnswer}" — ${q.explanation}`;
       this.els.qFeedback.className = 'qd-q-feedback qd-q-feedback--ok';
     } else {
       this.combo = 0;
+      this.missCount += 1;
       if (isNightmare) {
         this.flow = Math.floor(this.flow * 0.5);
       }
-      // Requeue ONLY this missed question (never reset prior answeredCorrectIds)
+      // Requeue ONLY this missed question (never reset prior clearedQuestionIds)
       this.retryCounts[q.id] = (Number(this.retryCounts[q.id]) || 0) + 1;
-      if (!this.answeredCorrectIds.has(q.id) && !this.retryQueue.includes(q.id)) {
+      if (!this.clearedQuestionIds.has(q.id) && !this.retryQueue.includes(q.id)) {
         this.retryQueue.push(q.id);
       }
       // Record wrong question for Boss priority
@@ -2115,18 +2186,32 @@ export class QuestDungeonGame {
       this.sfx.playHurt(isParry);
 
       this.spawnFloatingText(
-        isParry ? `PARRY! -${takenDmg}` : `-${takenDmg}`,
+        isParry ? `PARRY -${takenDmg} HP` : `-${takenDmg} HP`,
         96,
-        74,
+        72,
         isParry ? '#38BDF8' : '#EF4444',
         16
       );
 
       // Guardian / Inquisitor RIPOSTE counter-strike on Charge telegraph (Nightmare only)
+      let riposteDmg = 0;
       if (isNightmare && isParry && isCharge && build.riposteRatio > 0 && this.enemyHp > 1) {
-        const riposteDmg = Math.max(8, Math.round(stats.atk * build.riposteRatio));
+        riposteDmg = Math.max(8, Math.round(stats.atk * build.riposteRatio));
         this.enemyHp = Math.max(1, this.enemyHp - riposteDmg);
-        this.spawnFloatingText(`RIPOSTE! -${riposteDmg}`, 248, 56, '#38BDF8', 16);
+        this.spawnFloatingText(`RIPOSTE -${riposteDmg}`, 248, 56, '#38BDF8', 16);
+      }
+
+      if (isNightmare) {
+        const riposteNote = riposteDmg > 0 ? ` · RIPOSTE -${riposteDmg}` : '';
+        this.setDamageReadout(
+          `🛡️ Enemy Hit: -${takenDmg} HP${isParry ? ' (PARRY)' : ''}${riposteNote} · Misses: ${this.missCount}`,
+          'hurt'
+        );
+      } else {
+        this.setDamageReadout(
+          `🛡️ Miss! You -${takenDmg} HP (${this.heroHp}/${this.heroMaxHp} HP) · Re-queued for Retry`,
+          'hurt'
+        );
       }
 
       this.els.qFeedback.textContent = `${t('qd.wrongFeedback', { answer: q.displayAnswer })} — ${q.explanation}`;
@@ -2246,6 +2331,8 @@ export class QuestDungeonGame {
       isBoss: this.isBossStage,
       baseStageScore: this.stageScore,
       bonusScore: this.bonusScore,
+      missCount: this.missCount,
+      fallbackCount: this.fallbackCount,
       currentPity: this.saveData.gachaPity || 0,
       currentShards: this.saveData.gachaShards || 0,
     });
@@ -2287,6 +2374,7 @@ export class QuestDungeonGame {
 
     this.els.resultEmoji.textContent = '💀';
     this.els.resultTitle.textContent = t('qd.defeatTitle');
+    if (this.els.flawlessBadge) this.els.flawlessBadge.hidden = true;
     this.els.resultSubtitle.textContent = t('qd.defeatSub', { enemy: this.enemyMeta.name });
     this.els.chestBox.hidden = true;
     this.els.bossRecap.hidden = true;
@@ -2353,6 +2441,15 @@ export class QuestDungeonGame {
       ? t('qd.bossVictoryTitle', { name: this.enemyMeta.name })
       : t('qd.stageVictoryTitle', { n: this.currentStageNum });
 
+    if (this.els.flawlessBadge) {
+      if (rewardSummary?.isFlawless) {
+        this.els.flawlessBadge.textContent = `✨ FLAWLESS CLEAR · +${rewardSummary.flawlessBonusPts} pts (+20%)`;
+        this.els.flawlessBadge.hidden = false;
+      } else {
+        this.els.flawlessBadge.hidden = true;
+      }
+    }
+
     const baseSub = t('qd.victorySub', {
       done: this.learnedQuestionIds.size,
       total: this.requiredLearnCount,
@@ -2361,12 +2458,17 @@ export class QuestDungeonGame {
     });
     if (rewardSummary) {
       const modeTag = rewardSummary.mode === 'nightmare' ? '🔥 Nightmare (+20%)' : '🌿 Normal';
+      const accuracyPart = rewardSummary.isFlawless
+        ? ` · ✨ FLAWLESS (+${rewardSummary.flawlessBonusPts})`
+        : rewardSummary.accuracyPenalty > 0
+          ? ` · ⚠️ -${rewardSummary.accuracyPenalty} accuracy (${rewardSummary.missCount} miss${rewardSummary.missCount === 1 ? '' : 'es'}${rewardSummary.fallbackCount > 0 ? `, ${rewardSummary.fallbackCount} fallback` : ''})`
+          : '';
       const bonusPart =
         rewardSummary.cappedBonusPts > 0 ? ` · ✨ +${rewardSummary.cappedBonusPts} Bonus` : '';
       const pityPart = rewardSummary.pityTriggered
         ? ` · 🌟 Pity Epic+!`
         : ` · 🎯 Pity ${rewardSummary.nextPity}/${GACHA_PITY_THRESHOLD}`;
-      this.els.resultSubtitle.textContent = `${modeTag} · +${rewardSummary.coinsEarned} 🪙 · +${rewardSummary.xpEarned} XP · +${rewardSummary.shardsGain} 💎${pityPart}${bonusPart} · ${baseSub}`;
+      this.els.resultSubtitle.textContent = `${modeTag}${accuracyPart} · +${rewardSummary.coinsEarned} 🪙 · +${rewardSummary.xpEarned} XP · +${rewardSummary.shardsGain} 💎${pityPart}${bonusPart} · ${baseSub}`;
     } else {
       this.els.resultSubtitle.textContent = baseSub;
     }

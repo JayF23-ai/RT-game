@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=20261235" />
+  <link rel="stylesheet" href="style.css?v=20261236" />
 </head>
 <body>
   <div id="app">
@@ -525,9 +525,10 @@
             <span id="qd-flow-badge" class="qd-tactic-pill qd-flow-pill">⚡ FLOW 0%</span>
           </div>
 
-          <!-- Tier 2: 2.5D Battle Canvas -->
+          <!-- Tier 2: 2.5D Battle Canvas + Compact Damage Formula Readout -->
           <div class="qd-arena-wrap">
             <canvas id="qd-battle-canvas" class="qd-battle-canvas" width="520" height="220"></canvas>
+            <div id="qd-dmg-readout" class="qd-dmg-readout" role="status" aria-live="polite" hidden></div>
           </div>
 
           <!-- Tier 3: Question Card, Choices, Text Input, Hint & Potion -->
@@ -644,6 +645,7 @@
           <div class="modal-card qd-modal-card" role="dialog" aria-modal="true" aria-labelledby="qd-result-title">
             <div id="qd-result-emoji" class="modal-card__emoji" aria-hidden="true">🎉</div>
             <h3 id="qd-result-title" class="modal-card__title">Victory!</h3>
+            <div id="qd-flawless-badge" class="qd-flawless-badge" hidden>✨ FLAWLESS CLEAR</div>
             <p id="qd-result-subtitle" class="modal-card__subtitle"></p>
             <div id="qd-chest-box" class="qd-chest-box" hidden></div>
             <div id="qd-boss-recap" class="qd-boss-recap" hidden></div>
@@ -712,6 +714,6 @@
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   </div>
 
-  <script type="module" src="app.js?v=20261235"></script>
+  <script type="module" src="app.js?v=20261236"></script>
 </body>
 </html>
