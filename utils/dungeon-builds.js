@@ -665,4 +665,136 @@ export function clearModeResumeBucket(nickname, mode) {
   }
 }
 
+/**
+ * Computes a smooth enemy HP (and optional Nightmare Boss phase shield) pool
+ * sized to `requiredQuestions` and player `atk` so every question produces a
+ * visible drop without freezing at 1 HP early.
+ */
+export function computePacedEnemyPool({
+  baseHp = 200,
+  powerScale = 1,
+  requiredQuestions = 6,
+  playerAtk = 22,
+  isBoss = false,
+  isNightmare = false,
+} = {}) {
+  const qCount = Math.max(1, Math.round(Number(requiredQuestions) || 6));
+  const safeAtk = Math.max(10, Math.round(Number(playerAtk) || 22));
+  const scaledBase = Math.max(60, Math.round((Number(baseHp) || 200) * Math.max(0.5, Number(powerScale) || 1)));
+  // Ensure the HP pool comfortably accommodates every question at ~1.18x ATK
+  const pacedFloor = Math.round(safeAtk * (isBoss ? 1.24 : 1.18) * qCount);
+  const enemyMaxHp = Math.max(scaledBase, pacedFloor);
+  const enemyShieldMax = isNightmare && isBoss ? Math.max(24, Math.round(enemyMaxHp * 0.22)) : 0;
+
+  return {
+    enemyMaxHp,
+    enemyHp: enemyMaxHp,
+    enemyShieldMax,
+    enemyShield: enemyShieldMax,
+  };
+}
+
+/**
+ * Applies remaining-question damage pacing so every non-final correct answer
+ * produces a visible HP/shield drop while reserving enough HP for all remaining
+ * uncleared questions, and the final cleared question triggers a crisp 0 HP finisher.
+ */
+export function computePacedEnemyHit({
+  currentHp = 100,
+  maxHp = 100,
+  currentShield = 0,
+  rawDamage = 25,
+  baseExpectedHit = 25,
+  remainingAfter = 0,
+  totalQuestions = 6,
+} = {}) {
+  const safeHp = Math.max(0, Math.round(Number(currentHp) || 0));
+  const safeMaxHp = Math.max(1, Math.round(Number(maxHp) || 1));
+  const safeShield = Math.max(0, Math.round(Number(currentShield) || 0));
+  const safeRaw = Math.max(6, Math.round(Number(rawDamage) || 6));
+  const safeRemainingAfter = Math.max(0, Math.round(Number(remainingAfter) || 0));
+  const safeTotalQ = Math.max(1, Math.round(Number(totalQuestions) || 1));
+  const totalPool = safeHp + safeShield;
+
+  // Final cleared question: clean 0 HP + 0 Shield finisher
+  if (safeRemainingAfter === 0) {
+    return {
+      damage: Math.max(safeRaw, totalPool),
+      shieldDamage: safeShield,
+      hpDamage: safeHp,
+      nextShield: 0,
+      nextHp: 0,
+      isFinisher: true,
+    };
+  }
+
+  const remainingBefore = safeRemainingAfter + 1;
+  const idealSlice = totalPool / remainingBefore;
+
+  // Preserve combat feel: CRIT / OVERDRIVE / Typing hits chunk harder (~1.35x slice),
+  // Ironclad non-crits chunk lighter (~0.75x slice), regular hits stay near 1.0x slice.
+  const weightRaw = safeRaw / Math.max(1, Number(baseExpectedHit) || 22);
+  const hitWeight = Math.max(0.72, Math.min(1.36, weightRaw));
+
+  // Reserve a visible HP floor per remaining question so the enemy NEVER freezes at 1 HP early
+  const minReservePerQ = Math.max(4, Math.floor(safeMaxHp / (safeTotalQ * 2.4)));
+  const reserveFloor = Math.min(
+    Math.max(safeRemainingAfter, safeHp - 1),
+    safeRemainingAfter * minReservePerQ
+  );
+  const maxAllowedDrop = Math.max(1, totalPool - reserveFloor);
+  const minVisibleStep = Math.min(maxAllowedDrop, Math.max(4, Math.round(idealSlice * 0.65)));
+
+  const damage = Math.max(minVisibleStep, Math.min(maxAllowedDrop, Math.round(idealSlice * hitWeight)));
+
+  const shieldDamage = Math.min(safeShield, damage);
+  const nextShield = safeShield - shieldDamage;
+  const hpDamage = Math.min(Math.max(0, safeHp - Math.max(1, safeRemainingAfter)), damage - shieldDamage);
+  const nextHp = Math.max(safeRemainingAfter, safeHp - hpDamage);
+
+  return {
+    damage: shieldDamage + (safeHp - nextHp),
+    shieldDamage,
+    hpDamage: safeHp - nextHp,
+    nextShield,
+    nextHp,
+    isFinisher: false,
+  };
+}
+
+/**
+ * Computes a safe Riposte counter-strike drop that visibly chips enemy HP/shield
+ * without ever pinning the enemy at 1 HP before the remaining questions are cleared.
+ */
+export function computePacedRiposteHit({
+  currentHp = 100,
+  maxHp = 100,
+  currentShield = 0,
+  rawRiposte = 16,
+  remainingQuestions = 1,
+  totalQuestions = 6,
+} = {}) {
+  const safeHp = Math.max(0, Math.round(Number(currentHp) || 0));
+  const safeMaxHp = Math.max(1, Math.round(Number(maxHp) || 1));
+  const safeShield = Math.max(0, Math.round(Number(currentShield) || 0));
+  const safeRem = Math.max(1, Math.round(Number(remainingQuestions) || 1));
+  const safeTotal = Math.max(1, Math.round(Number(totalQuestions) || 1));
+  const minReservePerQ = Math.max(4, Math.floor(safeMaxHp / (safeTotal * 2.4)));
+  const reserveFloor = Math.min(Math.max(safeRem, safeHp - 1), safeRem * minReservePerQ);
+  const maxDrop = Math.max(0, safeHp + safeShield - reserveFloor);
+  const applied = Math.min(Math.max(0, Math.round(Number(rawRiposte) || 0)), maxDrop);
+  if (applied <= 0) {
+    return { damage: 0, nextShield: safeShield, nextHp: safeHp };
+  }
+  const shieldDamage = Math.min(safeShield, applied);
+  const nextShield = safeShield - shieldDamage;
+  const nextHp = Math.max(safeRem, safeHp - (applied - shieldDamage));
+  return {
+    damage: shieldDamage + (safeHp - nextHp),
+    nextShield,
+    nextHp,
+  };
+}
+
+
 

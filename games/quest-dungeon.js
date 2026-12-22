@@ -44,7 +44,10 @@ import {
   readModeResumeBucket,
   writeModeResumeBucket,
   clearModeResumeBucket,
-} from '../utils/dungeon-builds.js?v=20261236';
+  computePacedEnemyPool,
+  computePacedEnemyHit,
+  computePacedRiposteHit,
+} from '../utils/dungeon-builds.js?v=20261237';
 import { getWordStem } from './word-chain.js?v=20261235';
 
 const BASE_HP = 100;
@@ -313,6 +316,8 @@ export class QuestDungeonGame {
     this.heroMaxHp = BASE_HP;
     this.enemyHp = 180;
     this.enemyMaxHp = 180;
+    this.enemyShield = 0;
+    this.enemyShieldMax = 0;
     this.enemyMeta = { name: 'Monster', icon: '👾', atk: 12 };
 
     // Battle Canvas VFX state
@@ -1480,19 +1485,16 @@ export class QuestDungeonGame {
     this.shakeTimer = 0;
     this.redFlashAlpha = 0;
 
+    let baseEnemyHp = 200;
     if (this.isBossStage) {
       this.enemyMeta = { ...ch.boss };
-      const scaledBossHp = Math.round((Number(ch.boss.hp) || 520) * powerScale);
-      this.enemyMaxHp = scaledBossHp;
-      this.enemyHp = scaledBossHp;
+      baseEnemyHp = Number(ch.boss.hp) || 520;
       this.stageQuestions = this.buildBossQuestionDeck(ch);
     } else {
       const stageData = ch.stages.find((s) => s.stage === stageNum);
       if (!stageData) return;
       this.enemyMeta = { ...stageData.monster };
-      const scaledHp = Math.round((Number(stageData.monster.hp) || 200) * powerScale);
-      this.enemyMaxHp = scaledHp;
-      this.enemyHp = scaledHp;
+      baseEnemyHp = Number(stageData.monster.hp) || 200;
 
       const baseDeck = stageData.questions.map((q) => ({ ...q }));
       if (isNightmare) {
@@ -1517,6 +1519,19 @@ export class QuestDungeonGame {
     }
 
     this.requiredLearnCount = this.stageQuestions.length;
+    const pacedPool = computePacedEnemyPool({
+      baseHp: baseEnemyHp,
+      powerScale,
+      requiredQuestions: this.requiredLearnCount,
+      playerAtk: stats.atk,
+      isBoss: this.isBossStage,
+      isNightmare,
+    });
+    this.enemyMaxHp = pacedPool.enemyMaxHp;
+    this.enemyHp = pacedPool.enemyHp;
+    this.enemyShieldMax = pacedPool.enemyShieldMax;
+    this.enemyShield = pacedPool.enemyShield;
+
     this.questionMap = new Map(this.stageQuestions.map((q) => [q.id, q]));
     const validIds = this.stageQuestions.map((q) => q.id);
 
@@ -1549,6 +1564,15 @@ export class QuestDungeonGame {
       this.pendingQueue = validIds.filter(
         (id) => !this.clearedQuestionIds.has(id) && !inRetry.has(id)
       );
+      // Pace resumed enemy HP cleanly to the remaining uncleared questions
+      const remainingOnResume = Math.max(1, this.requiredLearnCount - this.clearedQuestionIds.size);
+      this.enemyHp = Math.max(
+        remainingOnResume * 8,
+        Math.round(this.enemyMaxHp * (remainingOnResume / Math.max(1, this.requiredLearnCount)))
+      );
+      if (this.enemyShieldMax > 0 && this.clearedQuestionIds.size >= 2) {
+        this.enemyShield = 0;
+      }
     } else {
       this.clearedQuestionIds = new Set();
       this.answeredCorrectIds = this.clearedQuestionIds;
@@ -1999,19 +2023,23 @@ export class QuestDungeonGame {
           : 1;
       const ironcladMult =
         isNightmare && this.currentAffix?.id === 'ironclad' && !isCrit && !isOverdrive ? 0.75 : 1;
-      const baseExpectedHit = Math.max(
-        stats.atk,
-        Math.ceil(this.enemyMaxHp / Math.max(1, this.requiredLearnCount))
-      );
-      const damage = Math.max(
+      const rawDamage = Math.max(
         6,
         Math.round(
-          Math.min(
-            baseExpectedHit * (isOverdrive ? 1.65 : 1.35),
-            stats.atk * comboMult * (isCrit ? 1.55 : 1) * overdriveMult * typingBurstMult * ironcladMult
-          )
+          stats.atk * comboMult * (isCrit ? 1.55 : 1) * overdriveMult * typingBurstMult * ironcladMult
         )
       );
+      const remainingAfter = Math.max(0, this.requiredLearnCount - this.clearedQuestionIds.size);
+      const paced = computePacedEnemyHit({
+        currentHp: this.enemyHp,
+        maxHp: this.enemyMaxHp,
+        currentShield: this.enemyShield,
+        rawDamage,
+        baseExpectedHit: stats.atk,
+        remainingAfter,
+        totalQuestions: this.requiredLearnCount,
+      });
+      const damage = paced.damage;
       const speedBonus = isNightmare && build.coreId === 'striker' ? 6 : 0;
       const typingPtsBonus =
         isNightmare && viaTyping && !this.fallbackUsed
@@ -2035,17 +2063,10 @@ export class QuestDungeonGame {
       }
 
       this.stageScore += pts;
-      const allWordsLearned = this.answeredCorrectIds.size >= this.requiredLearnCount;
-      let nextEnemyHp = Math.max(0, this.enemyHp - damage);
-      if (!allWordsLearned && nextEnemyHp <= 0) {
-        nextEnemyHp = 1;
-      } else if (allWordsLearned) {
-        // Finishing blow once every unique question in the stage is mastered
-        nextEnemyHp = 0;
-      }
-
       const prevPhase = this.bossPhase;
-      this.enemyHp = nextEnemyHp;
+      const shieldBroke = paced.shieldDamage > 0 && paced.nextShield === 0;
+      this.enemyHp = paced.nextHp;
+      this.enemyShield = paced.nextShield;
       this.heroAnim = 'attack';
       this.heroAnimTimer = 0.42;
       this.enemyAnim = 'hurt';
@@ -2055,6 +2076,9 @@ export class QuestDungeonGame {
 
       if (isBonusQ && bonusAward > 0) {
         this.spawnFloatingText(`BONUS! +${bonusAward} pts`, 180, 48, '#A855F7', 16);
+      }
+      if (shieldBroke) {
+        this.spawnFloatingText('🛡️ SHIELD BREAK!', 244, 44, '#38BDF8', 14);
       }
       if (isOverdrive) {
         this.spawnFloatingText(`OVERDRIVE -${damage} DMG`, 246, 60, '#FB923C', 17);
@@ -2080,6 +2104,7 @@ export class QuestDungeonGame {
         const tags = [
           isOverdrive ? 'OVERDRIVE' : '',
           isCrit ? 'CRIT!' : '',
+          shieldBroke ? 'SHIELD BREAK' : '',
           this.currentAffix?.id === 'ironclad' && !isCrit && !isOverdrive ? 'Ironclad -25%' : '',
         ].filter(Boolean);
         const tagSuffix = tags.length ? ` · ${tags.join(' ')}` : '';
@@ -2094,11 +2119,14 @@ export class QuestDungeonGame {
         );
       }
 
-      // 3-Phase Boss transition check
+      // 3-Phase Boss transition check (Nightmare Boss refreshes a compact phase shield when >= 2 Qs remain)
       if (this.isBossStage && this.enemyHp > 0) {
         const nextPhase = this.computeBossPhase();
         if (nextPhase > prevPhase) {
           this.bossPhase = nextPhase;
+          if (isNightmare && this.enemyShieldMax > 0 && remainingAfter >= 2) {
+            this.enemyShield = Math.max(16, Math.round(this.enemyShieldMax * 0.45));
+          }
           this.shakeTimer = 0.36;
           this.sfx.playBossPhase();
           const phaseBanner =
@@ -2133,6 +2161,7 @@ export class QuestDungeonGame {
       this.pendingQueue = this.pendingQueue.filter((id) => id !== q.id);
       if (this.clearedQuestionIds.size >= this.requiredLearnCount) {
         this.enemyHp = 0;
+        this.enemyShield = 0;
       }
       this.spawnFloatingText('SAFE -0 HP', 96, 70, '#38BDF8', 15);
       this.setDamageReadout('✨ Bonus Discovery: SAFE -0 HP (No Combo or Accuracy Loss)', 'safe');
@@ -2195,10 +2224,22 @@ export class QuestDungeonGame {
 
       // Guardian / Inquisitor RIPOSTE counter-strike on Charge telegraph (Nightmare only)
       let riposteDmg = 0;
-      if (isNightmare && isParry && isCharge && build.riposteRatio > 0 && this.enemyHp > 1) {
-        riposteDmg = Math.max(8, Math.round(stats.atk * build.riposteRatio));
-        this.enemyHp = Math.max(1, this.enemyHp - riposteDmg);
-        this.spawnFloatingText(`RIPOSTE -${riposteDmg}`, 248, 56, '#38BDF8', 16);
+      const remainingNow = Math.max(1, this.requiredLearnCount - this.clearedQuestionIds.size);
+      if (isNightmare && isParry && isCharge && build.riposteRatio > 0 && this.enemyHp > remainingNow) {
+        const ripostePaced = computePacedRiposteHit({
+          currentHp: this.enemyHp,
+          maxHp: this.enemyMaxHp,
+          currentShield: this.enemyShield,
+          rawRiposte: Math.max(8, Math.round(stats.atk * build.riposteRatio)),
+          remainingQuestions: remainingNow,
+          totalQuestions: this.requiredLearnCount,
+        });
+        if (ripostePaced.damage > 0) {
+          riposteDmg = ripostePaced.damage;
+          this.enemyHp = ripostePaced.nextHp;
+          this.enemyShield = ripostePaced.nextShield;
+          this.spawnFloatingText(`RIPOSTE -${riposteDmg}`, 248, 56, '#38BDF8', 16);
+        }
       }
 
       if (isNightmare) {
@@ -3179,9 +3220,22 @@ export class QuestDungeonGame {
     }
     ctx.restore();
 
-    // HP Bars (Hero left, Enemy right)
+    // HP Bars (Hero left, Enemy right) + optional Nightmare Boss Phase Shield bar
     this.drawBattleHpBar(ctx, 14, 12, 148, this.playerProfile.name, this.heroHp, this.heroMaxHp, '#22C55E');
     this.drawBattleHpBar(ctx, 198, 12, 148, this.enemyMeta.name, this.enemyHp, this.enemyMaxHp, '#EF4444');
+    if (this.isNightmareMode() && this.enemyShieldMax > 0 && this.enemyShield > 0) {
+      const sRatio = Math.max(0, Math.min(1, this.enemyShield / Math.max(1, this.enemyShieldMax)));
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+      ctx.fillRect(198, 38, 148, 6);
+      ctx.fillStyle = '#38BDF8';
+      ctx.fillRect(199, 39, 146 * sRatio, 4);
+      ctx.fillStyle = '#E0F2FE';
+      ctx.font = '700 8.5px "Be Vietnam Pro", sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(`🛡️ ${this.enemyShield}`, 346, 52);
+      ctx.restore();
+    }
 
     // Red hurt screen flash
     if (this.redFlashAlpha > 0) {

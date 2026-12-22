@@ -9,6 +9,9 @@ import {
   FALLBACK_ACCURACY_PENALTY,
   computeStageRewards,
   sanitizeModeResumeBucket,
+  computePacedEnemyPool,
+  computePacedEnemyHit,
+  computePacedRiposteHit,
 } from '../utils/dungeon-builds.js';
 import { mergeLeaderboardMilestone } from '../utils/dungeon-storage.js';
 
@@ -133,7 +136,134 @@ assert.ok(qdSrc.includes('CRIT!'), 'quest-dungeon.js must render CRIT! popup');
 assert.ok(qdSrc.includes('RIPOSTE -'), 'quest-dungeon.js must render RIPOSTE popup');
 assert.ok(qdSrc.includes('this.els.qForm.hidden = true;'), 'Boss typing form must remain hidden on MCQ');
 
-console.log('ALL DUNGEON COMBAT, FLAWLESS ACCURACY & RETRY QUEUE TESTS PASSED!', {
+// 5. Smooth HP-to-question pacing: enemies NEVER freeze at 1 HP before the final question
+// Case A: 7-question Nightmare floor with high-ATK gear + consecutive CRIT/OVERDRIVE bursts
+{
+  const totalQ = 7;
+  const pool = computePacedEnemyPool({
+    baseHp: 200,
+    powerScale: 1.4,
+    requiredQuestions: totalQ,
+    playerAtk: 68,
+    isBoss: false,
+    isNightmare: true,
+  });
+  let hp = pool.enemyHp;
+  let shield = pool.enemyShield;
+  const drops = [];
+  for (let q = 1; q <= totalQ; q++) {
+    const remainingAfter = totalQ - q;
+    const rawDamage = q % 2 === 0 ? 150 : 115; // Heavy CRIT / OVERDRIVE bursts
+    const hit = computePacedEnemyHit({
+      currentHp: hp,
+      maxHp: pool.enemyMaxHp,
+      currentShield: shield,
+      rawDamage,
+      baseExpectedHit: 68,
+      remainingAfter,
+      totalQuestions: totalQ,
+    });
+    assert.ok(hit.damage > 0, `Q${q} must deal positive visible damage`);
+    if (remainingAfter > 0) {
+      assert.ok(hit.nextHp < hp, `Q${q} must visibly drop enemy HP (${hp} -> ${hit.nextHp})`);
+      assert.ok(hit.nextHp > 1, `Q${q} must NEVER freeze enemy at 1 HP (got ${hit.nextHp})`);
+      assert.equal(hit.isFinisher, false);
+    } else {
+      assert.equal(hit.nextHp, 0, 'Final question (Q7) must trigger 0 HP finisher');
+      assert.equal(hit.isFinisher, true);
+    }
+    drops.push(`${hp}->${hit.nextHp}`);
+    hp = hit.nextHp;
+    shield = hit.nextShield;
+  }
+}
+
+// Case B: 6-question Normal floor (no shield bar)
+{
+  const totalQ = 6;
+  const pool = computePacedEnemyPool({
+    baseHp: 180,
+    powerScale: 1.0,
+    requiredQuestions: totalQ,
+    playerAtk: 34,
+    isBoss: false,
+    isNightmare: false,
+  });
+  assert.equal(pool.enemyShieldMax, 0, 'Normal mode must have no Boss shield bar');
+  let hp = pool.enemyHp;
+  for (let q = 1; q <= totalQ; q++) {
+    const remainingAfter = totalQ - q;
+    const hit = computePacedEnemyHit({
+      currentHp: hp,
+      maxHp: pool.enemyMaxHp,
+      currentShield: 0,
+      rawDamage: 55,
+      baseExpectedHit: 34,
+      remainingAfter,
+      totalQuestions: totalQ,
+    });
+    if (remainingAfter > 0) {
+      assert.ok(hit.nextHp < hp && hit.nextHp > 1, `Normal Q${q} must drop smoothly without 1 HP clamp`);
+    } else {
+      assert.equal(hit.nextHp, 0);
+    }
+    hp = hit.nextHp;
+  }
+}
+
+// Case C: 14-question Nightmare Boss with Phase Shield + Riposte guard
+{
+  const totalQ = 14;
+  const pool = computePacedEnemyPool({
+    baseHp: 520,
+    powerScale: 1.5,
+    requiredQuestions: totalQ,
+    playerAtk: 60,
+    isBoss: true,
+    isNightmare: true,
+  });
+  assert.ok(pool.enemyShieldMax > 0, 'Nightmare Boss must have a Phase Shield bar');
+  let hp = pool.enemyHp;
+  let shield = pool.enemyShield;
+  for (let q = 1; q <= totalQ; q++) {
+    const remainingAfter = totalQ - q;
+    // Test Riposte mid-fight before Q5
+    if (q === 5) {
+      const rip = computePacedRiposteHit({
+        currentHp: hp,
+        maxHp: pool.enemyMaxHp,
+        currentShield: shield,
+        rawRiposte: 40,
+        remainingQuestions: totalQ - q + 1,
+        totalQuestions: totalQ,
+      });
+      assert.ok(rip.nextHp > 1, 'Riposte must never pin Boss at 1 HP');
+      hp = rip.nextHp;
+      shield = rip.nextShield;
+    }
+    const prevTotal = hp + shield;
+    const hit = computePacedEnemyHit({
+      currentHp: hp,
+      maxHp: pool.enemyMaxHp,
+      currentShield: shield,
+      rawDamage: 95,
+      baseExpectedHit: 60,
+      remainingAfter,
+      totalQuestions: totalQ,
+    });
+    if (remainingAfter > 0) {
+      assert.ok(hit.nextHp + hit.nextShield < prevTotal, `Boss Q${q} must visibly drop HP or shield`);
+      assert.ok(hit.nextHp > 1, `Boss Q${q} must never freeze at 1 HP`);
+    } else {
+      assert.equal(hit.nextHp, 0);
+      assert.equal(hit.nextShield, 0);
+    }
+    hp = hit.nextHp;
+    shield = hit.nextShield;
+  }
+}
+
+console.log('ALL DUNGEON COMBAT, FLAWLESS ACCURACY, RETRY QUEUE & HP PACING TESTS PASSED!', {
   normalPerfect: normalPerfect.totalEarned,
   normalOneMiss: normalOneMiss.totalEarned,
   nmPerfectBoss: nmPerfectBoss.totalEarned,
