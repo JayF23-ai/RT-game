@@ -427,23 +427,154 @@ export function getEnemyIntent(turnIdx = 0, affixId = 'normal', isBoss = false, 
     : { id: 'strike', label: '⚔️ Intent: Strike', shortLabel: '⚔️ Strike', dmgMult: 1.0 };
 }
 
-/**
- * Formats a prompt with Cloze masking when fighting a Cloze-affix enemy.
- * Scholar insight softens the mask by revealing extra letters.
- */
-export function formatClozePrompt(promptText, scholarInsight = false) {
-  const raw = String(promptText || '').trim();
-  if (!raw || raw.length < 4) return raw;
-  const words = raw.split(/\s+/);
-  return words
-    .map((w) => {
-      if (w.length <= 3) return w;
-      const keepStart = scholarInsight ? 2 : 1;
-      const keepEnd = scholarInsight && w.length >= 6 ? 2 : 1;
-      const midLen = Math.max(1, w.length - keepStart - keepEnd);
-      return `${w.slice(0, keepStart)}${'_'.repeat(Math.min(4, midLen))}${w.slice(w.length - keepEnd)}`;
+const VIETNAMESE_CHAR_RE =
+  /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i;
+
+export function hasVietnameseText(str) {
+  return VIETNAMESE_CHAR_RE.test(String(str || ''));
+}
+
+function maskSingleEnglishWord(word, scholarInsight = false) {
+  const clean = String(word || '').replace(/[^A-Za-z'-]/g, '');
+  if (!clean) return '';
+  const len = clean.length;
+  if (len <= 2) return `${clean[0]}_`;
+  if (len === 3) return `${clean[0]}_${clean[2]}`;
+
+  const chars = clean.split('');
+  const revealed = new Set([0, len - 1]);
+  if (scholarInsight) {
+    revealed.add(1);
+    if (len >= 6) revealed.add(len - 2);
+  }
+  // Reveal one interior anchor for longer words so the English pattern is readable
+  if (len >= 7) {
+    revealed.add(Math.floor(len / 2));
+  }
+
+  return chars
+    .map((ch, idx) => {
+      if (ch === '-' || ch === "'") return ch;
+      return revealed.has(idx) ? ch : '_';
+    })
+    .join('');
+}
+
+function maskEnglishTarget(englishText, scholarInsight = false) {
+  const raw = String(englishText || '').trim();
+  if (!raw) return '';
+
+  // Keep only pure ASCII English tokens (reject any token with Vietnamese diacritics BEFORE trimming)
+  const englishTokens = raw
+    .split(/\s+/)
+    .filter((tok) => tok.length > 0 && !hasVietnameseText(tok))
+    .map((tok) => tok.replace(/^[^A-Za-z'-]+|[^A-Za-z'-]+$/g, ''))
+    .filter((tok) => tok.length > 0 && /^[A-Za-z][A-Za-z'-]*$/.test(tok));
+
+  if (englishTokens.length === 0) return '';
+  if (englishTokens.length === 1) {
+    return maskSingleEnglishWord(englishTokens[0], scholarInsight);
+  }
+
+  // Multi-word phrase / phrasal verb / idiom: blank the primary content word slot
+  let targetIdx = 0;
+  let bestScore = -1;
+  englishTokens.forEach((tok, idx) => {
+    const score = tok.length + (idx === englishTokens.length - 1 ? 0.5 : 0);
+    if (score > bestScore) {
+      bestScore = score;
+      targetIdx = idx;
+    }
+  });
+
+  return englishTokens
+    .map((tok, idx) => {
+      if (idx !== targetIdx) return tok;
+      const blankLen = Math.max(3, Math.min(6, tok.length));
+      if (scholarInsight && tok.length >= 3) {
+        return `${tok[0]}${'_'.repeat(Math.max(2, blankLen - 1))}`;
+      }
+      return '_'.repeat(blankLen);
     })
     .join(' ');
+}
+
+function extractEnglishContextCloze(explanation, targetEnglish, scholarInsight = false) {
+  const raw = String(explanation || '').trim();
+  const target = String(targetEnglish || '').trim();
+  if (!raw || !target || !raw.includes('=')) return null;
+
+  // Many chapter explanations follow "<English example sentence> = <Vietnamese translation>"
+  const candidate = raw
+    .split('=')[0]
+    .replace(/^(?:Ví dụ|Example|Ex)\s*:\s*/i, '')
+    .trim();
+  if (!candidate || candidate.length < target.length + 3 || hasVietnameseText(candidate)) {
+    return null;
+  }
+
+  const escaped = target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const targetRe = new RegExp(`\\b${escaped}\\b`, 'i');
+  if (!targetRe.test(candidate)) return null;
+
+  const replacement = maskEnglishTarget(target, scholarInsight);
+  if (!replacement) return null;
+  return candidate.replace(targetRe, replacement);
+}
+
+/**
+ * Formats an English-only Cloze prompt for a Cloze-affix enemy (Nightmare only).
+ * Strictly strips/ignores Vietnamese text so masked Vietnamese hints (e.g. "đ__g ng___p")
+ * NEVER appear; Vietnamese meanings are revealed only after answering or in the Lexicon.
+ */
+export function formatClozeQuestionPrompt(question, scholarInsight = false) {
+  if (!question || typeof question !== 'object') return '';
+  const direction = String(question.direction || 'en-to-vi');
+
+  // Determine the English target word/phrase regardless of question direction
+  let englishTarget = '';
+  if (direction === 'vi-to-en') {
+    englishTarget = String(question.displayAnswer || '').trim();
+    if (!englishTarget || hasVietnameseText(englishTarget)) {
+      const asciiAccepted = (question.acceptedAnswers || []).find(
+        (a) => a && !hasVietnameseText(a) && /[A-Za-z]/.test(a)
+      );
+      englishTarget = asciiAccepted ? String(asciiAccepted).trim() : '';
+    }
+  } else {
+    englishTarget = String(question.prompt || '').trim();
+  }
+
+  // For vi-to-en, prefer a clean English example sentence with the target blanked if available
+  if (direction === 'vi-to-en' && englishTarget) {
+    const contextCloze = extractEnglishContextCloze(
+      question.explanation,
+      englishTarget,
+      scholarInsight
+    );
+    if (contextCloze && !hasVietnameseText(contextCloze)) {
+      return contextCloze;
+    }
+  }
+
+  const masked = maskEnglishTarget(englishTarget, scholarInsight);
+  if (masked) return masked;
+
+  // Ultimate safe fallback: strip any Vietnamese words from prompt without ever masking Vietnamese
+  const fallbackEnglish = maskEnglishTarget(question.prompt || '', scholarInsight);
+  return fallbackEnglish || '_____';
+}
+
+/**
+ * Formats a prompt with English-only Cloze masking when fighting a Cloze-affix enemy.
+ * Accepts either a full question object or a raw string (Vietnamese tokens are stripped).
+ */
+export function formatClozePrompt(promptOrQuestion, scholarInsight = false) {
+  if (promptOrQuestion && typeof promptOrQuestion === 'object') {
+    return formatClozeQuestionPrompt(promptOrQuestion, scholarInsight);
+  }
+  const masked = maskEnglishTarget(String(promptOrQuestion || ''), scholarInsight);
+  return masked || '_____';
 }
 
 export const GACHA_PITY_THRESHOLD = 10;

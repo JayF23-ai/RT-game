@@ -47,7 +47,7 @@ import {
   computePacedEnemyPool,
   computePacedEnemyHit,
   computePacedRiposteHit,
-} from '../utils/dungeon-builds.js?v=20261237';
+} from '../utils/dungeon-builds.js?v=20261238';
 import { getWordStem } from './word-chain.js?v=20261235';
 
 const BASE_HP = 100;
@@ -1825,11 +1825,17 @@ export class QuestDungeonGame {
 
     const isTypingChallenge = Boolean(isNightmare && this.isBossStage && q.isBossTyping);
     const isBonusQ = Boolean(isNightmare && (q.isBonus || q.noDamageOnMiss));
+    const isClozeActive = Boolean(isNightmare && this.currentAffix?.id === 'cloze' && !isBonusQ);
     const retryCount = Number(this.retryCounts?.[q.id]) || 0;
 
     this.hintUsedOnCurrentQ = false;
-    this.els.qDirection.textContent =
-      q.direction === 'vi-to-en' ? t('qd.dirViEn') : t('qd.dirEnVi');
+    this.els.qDirection.textContent = isClozeActive
+      ? q.direction === 'vi-to-en'
+        ? '📝 English Cloze · Fill in the English word'
+        : '📝 English Cloze · Pick the matching meaning'
+      : q.direction === 'vi-to-en'
+        ? t('qd.dirViEn')
+        : t('qd.dirEnVi');
     if (this.els.retryBadge) {
       if (retryCount > 0) {
         this.els.retryBadge.textContent = `🔁 Retry #${retryCount}`;
@@ -1856,10 +1862,9 @@ export class QuestDungeonGame {
         this.els.bonusBanner.hidden = true;
       }
     }
-    this.els.qPrompt.textContent =
-      isNightmare && this.currentAffix?.id === 'cloze' && !isBonusQ
-        ? formatClozePrompt(q.prompt, build.scholarInsight)
-        : q.prompt;
+    this.els.qPrompt.textContent = isClozeActive
+      ? formatClozePrompt(q, build.scholarInsight)
+      : q.prompt;
     this.els.qInput.value = '';
     this.els.qInput.disabled = false;
     this.els.qFeedback.textContent = '';

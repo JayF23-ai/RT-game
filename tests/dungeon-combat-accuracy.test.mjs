@@ -12,6 +12,8 @@ import {
   computePacedEnemyPool,
   computePacedEnemyHit,
   computePacedRiposteHit,
+  formatClozePrompt,
+  hasVietnameseText,
 } from '../utils/dungeon-builds.js';
 import { mergeLeaderboardMilestone } from '../utils/dungeon-storage.js';
 
@@ -263,7 +265,41 @@ assert.ok(qdSrc.includes('this.els.qForm.hidden = true;'), 'Boss typing form mus
   }
 }
 
-console.log('ALL DUNGEON COMBAT, FLAWLESS ACCURACY, RETRY QUEUE & HP PACING TESTS PASSED!', {
+// 6. English-only Cloze masking across ALL 9 chapter question banks (zero Vietnamese ___ masks)
+{
+  const mixedOut = formatClozePrompt('đồng nghiệp colleague', false);
+  assert.equal(hasVietnameseText(mixedOut), false, `Mixed string must strip Vietnamese: ${mixedOut}`);
+  assert.ok(mixedOut.includes('_') && /^c[a-z_]+e$/i.test(mixedOut), `Expected masked English word, got: ${mixedOut}`);
+
+  const pureViOut = formatClozePrompt('đồng nghiệp', false);
+  assert.equal(hasVietnameseText(pureViOut), false, `Pure Vietnamese string must never be masked: ${pureViOut}`);
+  assert.equal(pureViOut, '_____');
+
+  const chaptersIndex = JSON.parse(
+    fs.readFileSync(path.join(repoRoot, 'chapters/chapters-index.json'), 'utf8')
+  );
+  let totalChecked = 0;
+  for (const chMeta of chaptersIndex) {
+    const chData = JSON.parse(fs.readFileSync(path.join(repoRoot, chMeta.file), 'utf8'));
+    for (const stage of chData.stages || []) {
+      for (const q of stage.questions || []) {
+        for (const insight of [false, true]) {
+          const masked = formatClozePrompt(q, insight);
+          assert.ok(masked && masked.includes('_'), `Cloze must contain blank for ${q.id}: ${masked}`);
+          assert.equal(
+            hasVietnameseText(masked),
+            false,
+            `Vietnamese character leaked into Cloze for ${q.id} (insight=${insight}): "${masked}"`
+          );
+          totalChecked += 1;
+        }
+      }
+    }
+  }
+  assert.ok(totalChecked >= 400, `Expected to verify >= 400 cloze renders, checked ${totalChecked}`);
+}
+
+console.log('ALL DUNGEON COMBAT, FLAWLESS ACCURACY, RETRY QUEUE, HP PACING & ENGLISH CLOZE TESTS PASSED!', {
   normalPerfect: normalPerfect.totalEarned,
   normalOneMiss: normalOneMiss.totalEarned,
   nmPerfectBoss: nmPerfectBoss.totalEarned,
