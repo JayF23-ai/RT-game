@@ -25,7 +25,7 @@ import {
   recordLexiconEncounter,
   backfillLexiconFromClearedChapter,
   computeMasteryLevel,
-} from '../utils/lexicon-storage.js?v=20261235';
+} from '../utils/lexicon-storage.js?v=20261243';
 import {
   ARCHETYPE_META,
   AFFIX_META,
@@ -60,7 +60,7 @@ import {
   writeLexiconCollapsedChapters,
   isLexiconChapterExpanded,
   resolveLexiconAccordionStates,
-} from '../utils/dungeon-builds.js?v=20261242';
+} from '../utils/dungeon-builds.js?v=20261243';
 import { getWordStem } from './word-chain.js?v=20261235';
 
 const BASE_HP = 100;
@@ -3544,6 +3544,16 @@ export class QuestDungeonGame {
   async openLexiconModal() {
     if (!this.els.lexiconModal) return;
     this.sfx.playClick();
+    // Reset stale search state on open and default to Vocabulary when Idioms is empty
+    this.lexiconSearch = '';
+    if (this.els.lexiconSearch) this.els.lexiconSearch.value = '';
+    const book = readLexiconBook(this.playerProfile?.name);
+    const entries = Object.values(book.entries || {}).filter((e) => e && typeof e === 'object');
+    const hasVocab = entries.some((e) => e.category !== 'idiom');
+    const hasIdioms = entries.some((e) => e.category === 'idiom');
+    if ((this.lexiconTab === 'idiom' || this.lexiconTab === 'idioms') && !hasIdioms && hasVocab) {
+      this.lexiconTab = 'vocab';
+    }
     this.els.lexiconModal.hidden = false;
     this.renderLexiconModal();
     // Lazily backfill any already-cleared floors so returning players see unlocked entries immediately
@@ -3584,7 +3594,15 @@ export class QuestDungeonGame {
   renderLexiconModal() {
     if (!this.els.lexiconBody) return;
     const book = readLexiconBook(this.playerProfile?.name);
-    const allEntries = Object.values(book.entries || {});
+    const rawValues = Object.values(book.entries || {});
+    const allEntries = [];
+    for (const entry of rawValues) {
+      if (!entry || typeof entry !== 'object' || !String(entry.english || '').trim()) {
+        console.warn('[LexiconBook] Skipped malformed lexicon entry during render:', entry);
+        continue;
+      }
+      allEntries.push(entry);
+    }
 
     const vocabAll = allEntries.filter((e) => e.category !== 'idiom');
     const idiomsAll = allEntries.filter((e) => e.category === 'idiom');
@@ -3600,17 +3618,21 @@ export class QuestDungeonGame {
       `;
     }
 
-    // 2. Tabs
-    const isIdiomTab = this.lexiconTab === 'idiom';
+    // 2. Hard-isolated active tab ('vocabulary' | 'idioms')
+    const activeTab =
+      this.lexiconTab === 'idiom' || this.lexiconTab === 'idioms' ? 'idioms' : 'vocabulary';
+    const isIdiomTab = activeTab === 'idioms';
+    this.els.lexiconBody.dataset.activeTab = activeTab;
+
     if (this.els.lexTabVocab) {
       this.els.lexTabVocab.textContent = t('qd.lexTabVocab', { n: vocabAll.length });
-      this.els.lexTabVocab.classList.toggle('qd-lex-tab--active', !isIdiomTab);
-      this.els.lexTabVocab.setAttribute('aria-selected', String(!isIdiomTab));
+      this.els.lexTabVocab.classList.toggle('qd-lex-tab--active', activeTab === 'vocabulary');
+      this.els.lexTabVocab.setAttribute('aria-selected', String(activeTab === 'vocabulary'));
     }
     if (this.els.lexTabIdiom) {
       this.els.lexTabIdiom.textContent = t('qd.lexTabIdioms', { n: idiomsAll.length });
-      this.els.lexTabIdiom.classList.toggle('qd-lex-tab--active', isIdiomTab);
-      this.els.lexTabIdiom.setAttribute('aria-selected', String(isIdiomTab));
+      this.els.lexTabIdiom.classList.toggle('qd-lex-tab--active', activeTab === 'idioms');
+      this.els.lexTabIdiom.setAttribute('aria-selected', String(activeTab === 'idioms'));
     }
 
     // 3. Mastery filter chips active state
@@ -3618,42 +3640,6 @@ export class QuestDungeonGame {
       this.els.lexiconFilters.querySelectorAll('[data-mastery]').forEach((btn) => {
         btn.classList.toggle('qd-filter-chip--active', btn.dataset.mastery === this.lexiconMastery);
       });
-    }
-
-    // 4. Filter active category list by search + mastery
-    const pool = isIdiomTab ? idiomsAll : vocabAll;
-    const query = this.lexiconSearch;
-    const filtered = pool.filter((entry) => {
-      const mastery = computeMasteryLevel(entry);
-      if (this.lexiconMastery !== 'all' && mastery !== this.lexiconMastery) {
-        return false;
-      }
-      if (!query) return true;
-      const hay = `${entry.english} ${entry.vietnamese} ${entry.figurative} ${entry.example} ${entry.chapterTitle} ${entry.bossName}`.toLowerCase();
-      return hay.includes(query);
-    });
-
-    // Empty state handling
-    if (pool.length === 0) {
-      this.els.lexiconBody.innerHTML = `
-        <div class="qd-lex-empty">
-          <div class="qd-lex-empty__icon">${isIdiomTab ? '💬' : '📚'}</div>
-          <div class="qd-lex-empty__title">${isIdiomTab ? t('qd.lexEmptyIdiomTitle') : t('qd.lexEmptyVocabTitle')}</div>
-          <div class="qd-lex-empty__desc">${isIdiomTab ? t('qd.lexEmptyIdiomDesc') : t('qd.lexEmptyVocabDesc')}</div>
-        </div>
-      `;
-      return;
-    }
-
-    if (filtered.length === 0) {
-      this.els.lexiconBody.innerHTML = `
-        <div class="qd-lex-empty">
-          <div class="qd-lex-empty__icon">🔍</div>
-          <div class="qd-lex-empty__title">${t('qd.lexEmptySearchTitle')}</div>
-          <div class="qd-lex-empty__desc">${t('qd.lexEmptySearchDesc')}</div>
-        </div>
-      `;
-      return;
     }
 
     const renderMasteryBadge = (entry) => {
@@ -3667,21 +3653,65 @@ export class QuestDungeonGame {
       return `<span class="qd-mastery-badge qd-mastery-badge--learning">${t('qd.lexMasteryLearning')}</span>`;
     };
 
-    if (isIdiomTab) {
-      // Dedicated Idioms section: figurative meaning, example, Floor/Boss origin, Mastery badge
-      const sortedIdioms = [...filtered].sort((a, b) => {
-        if (a.floorNum !== b.floorNum) return a.floorNum - b.floorNum;
-        if (a.stageNum !== b.stageNum) return a.stageNum - b.stageNum;
-        return a.english.localeCompare(b.english);
+    const query = String(this.lexiconSearch || '').trim().toLowerCase();
+    const filterBySearchAndMastery = (list) =>
+      list.filter((entry) => {
+        const mastery = computeMasteryLevel(entry);
+        if (this.lexiconMastery !== 'all' && mastery !== this.lexiconMastery) {
+          return false;
+        }
+        if (!query) return true;
+        const hay = `${entry.english || ''} ${entry.vietnamese || ''} ${entry.figurative || ''} ${entry.example || ''} ${entry.chapterTitle || entry.chapter || ''} ${entry.bossName || ''}`.toLowerCase();
+        return hay.includes(query);
+      });
+
+    // =========================================================================
+    // BRANCH A: IDIOMS TAB (strictly guarded behind activeTab === 'idioms')
+    // =========================================================================
+    if (activeTab === 'idioms') {
+      if (idiomsAll.length === 0) {
+        this.els.lexiconBody.innerHTML = `
+          <div class="qd-lex-empty">
+            <div class="qd-lex-empty__icon">💬</div>
+            <div class="qd-lex-empty__title">${t('qd.lexEmptyIdiomTitle')}</div>
+            <div class="qd-lex-empty__desc">${t('qd.lexEmptyIdiomDesc')}</div>
+          </div>
+        `;
+        return;
+      }
+
+      const filteredIdioms = filterBySearchAndMastery(idiomsAll);
+      if (filteredIdioms.length === 0) {
+        this.els.lexiconBody.innerHTML = `
+          <div class="qd-lex-empty">
+            <div class="qd-lex-empty__icon">🔍</div>
+            <div class="qd-lex-empty__title">${t('qd.lexEmptySearchTitle')}</div>
+            <div class="qd-lex-empty__desc">${t('qd.lexEmptySearchDesc')}</div>
+          </div>
+        `;
+        return;
+      }
+
+      const sortedIdioms = [...filteredIdioms].sort((a, b) => {
+        const floorDiff = (Number(a.floorNum) || 1) - (Number(b.floorNum) || 1);
+        if (floorDiff !== 0) return floorDiff;
+        const stageDiff = (Number(a.stageNum) || 1) - (Number(b.stageNum) || 1);
+        if (stageDiff !== 0) return stageDiff;
+        return String(a.english || '').localeCompare(String(b.english || ''));
       });
 
       this.els.lexiconBody.innerHTML = `
         <div class="qd-lex-idiom-list">
           ${sortedIdioms
             .map((entry) => {
-              const originText = entry.isBoss && entry.bossName
-                ? t('qd.lexOriginBoss', { floor: entry.floorNum, boss: this.escapeHtml(entry.bossName) })
-                : t('qd.lexOriginStage', { floor: entry.floorNum, stage: entry.stageNum });
+              const floorNum = Math.max(1, Number(entry.floorNum) || 1);
+              const stageNum = Math.max(1, Number(entry.stageNum) || 1);
+              const correctCount = Math.max(0, Number(entry.correctCount) || 0);
+              const seenCount = Math.max(0, Number(entry.seenCount) || 0);
+              const originText =
+                entry.isBoss && entry.bossName
+                  ? t('qd.lexOriginBoss', { floor: floorNum, boss: this.escapeHtml(entry.bossName) })
+                  : t('qd.lexOriginStage', { floor: floorNum, stage: stageNum });
               const bonusTag = entry.isBonusUnlock
                 ? `<span class="qd-lex-bonus-tag">✨ BONUS</span>`
                 : '';
@@ -3693,7 +3723,7 @@ export class QuestDungeonGame {
                   </div>
                   <div class="qd-lex-idiom-row">
                     <span class="qd-lex-label">${t('qd.lexFigurativeLabel')}:</span>
-                    <span class="qd-lex-meaning">${this.escapeHtml(entry.figurative || entry.vietnamese)}</span>
+                    <span class="qd-lex-meaning">${this.escapeHtml(entry.figurative || entry.vietnamese || '')}</span>
                   </div>
                   ${
                     entry.example
@@ -3705,7 +3735,7 @@ export class QuestDungeonGame {
                   }
                   <div class="qd-lex-card__foot">
                     <span class="qd-lex-origin">${originText}</span>
-                    <span class="qd-lex-hits">✅ ${entry.correctCount} · 👀 ${entry.seenCount}</span>
+                    <span class="qd-lex-hits">✅ ${correctCount} · 👀 ${seenCount}</span>
                   </div>
                 </article>
               `;
@@ -3716,28 +3746,60 @@ export class QuestDungeonGame {
       return;
     }
 
-    // Vocabulary section: dynamically grouped by Topic / Chapter (order from chaptersIndex)
-    const groupsMap = new Map();
-    const indexOrder = new Map(this.chaptersIndex.map((c, idx) => [c.id, idx]));
+    // =========================================================================
+    // BRANCH B: VOCABULARY TAB (NEVER falls through to Idioms empty state)
+    // =========================================================================
+    if (vocabAll.length === 0) {
+      this.els.lexiconBody.innerHTML = `
+        <div class="qd-lex-empty">
+          <div class="qd-lex-empty__icon">📚</div>
+          <div class="qd-lex-empty__title">${t('qd.lexEmptyVocabTitle')}</div>
+          <div class="qd-lex-empty__desc">${t('qd.lexEmptyVocabDesc')}</div>
+        </div>
+      `;
+      return;
+    }
 
-    for (const entry of filtered) {
-      const chId = entry.chapterId || 'other';
+    const filteredVocab = filterBySearchAndMastery(vocabAll);
+    if (filteredVocab.length === 0) {
+      this.els.lexiconBody.innerHTML = `
+        <div class="qd-lex-empty">
+          <div class="qd-lex-empty__icon">🔍</div>
+          <div class="qd-lex-empty__title">${t('qd.lexEmptySearchTitle')}</div>
+          <div class="qd-lex-empty__desc">${t('qd.lexEmptySearchDesc')}</div>
+        </div>
+      `;
+      return;
+    }
+
+    // Defensive chapter grouping & sorting (chapter || 'General', missing counts default to 0)
+    const groupsMap = new Map();
+    const safeChaptersIndex = Array.isArray(this.chaptersIndex) ? this.chaptersIndex : [];
+    const indexOrder = new Map(safeChaptersIndex.map((c, idx) => [c.id, idx]));
+
+    for (const entry of filteredVocab) {
+      const chId = String(entry.chapterId || entry.chapter || 'general').trim() || 'general';
       if (!groupsMap.has(chId)) {
-        const meta = this.chaptersIndex.find((c) => c.id === chId);
+        const meta = safeChaptersIndex.find((c) => c.id === chId);
+        const fallbackTitle = chId === 'general' ? 'General' : chId;
         groupsMap.set(chId, {
           chapterId: chId,
           order: indexOrder.has(chId) ? indexOrder.get(chId) : 999,
-          floorNum: indexOrder.has(chId) ? indexOrder.get(chId) + 1 : entry.floorNum,
-          title: meta?.title || entry.chapterTitle || chId,
-          icon: meta?.icon || entry.chapterIcon || '📘',
-          accent: meta?.accent || '#2F855A',
+          floorNum: indexOrder.has(chId)
+            ? indexOrder.get(chId) + 1
+            : Math.max(1, Number(entry.floorNum) || 1),
+          title: String(meta?.title || entry.chapterTitle || entry.chapter || fallbackTitle).trim() || 'General',
+          icon: String(meta?.icon || entry.chapterIcon || '📘').trim() || '📘',
+          accent: String(meta?.accent || '#2F855A').trim() || '#2F855A',
           items: [],
         });
       }
       groupsMap.get(chId).items.push(entry);
     }
 
-    const sortedGroups = Array.from(groupsMap.values()).sort((a, b) => a.order - b.order);
+    const sortedGroups = Array.from(groupsMap.values()).sort(
+      (a, b) => a.order - b.order || a.title.localeCompare(b.title)
+    );
     const hasActiveFilterOrSearch = Boolean((query && query.length > 0) || this.lexiconMastery !== 'all');
     const rawCollapsedIds = readLexiconCollapsedChapters();
     const chapterIds = sortedGroups.map((g) => g.chapterId);
@@ -3754,7 +3816,6 @@ export class QuestDungeonGame {
       writeLexiconCollapsedChapters(sanitizedCollapsed);
     }
     const collapsedSet = new Set(sanitizedCollapsed);
-    this.els.lexiconBody.dataset.activeTab = 'vocab';
 
     const groupStates = sortedGroups.map((grp) => ({
       grp,
@@ -3772,11 +3833,18 @@ export class QuestDungeonGame {
         const safeChId = this.escapeHtml(grp.chapterId);
         const panelId = `qd-lex-panel-${grp.chapterId.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
         const itemsHtml = grp.items
-          .sort((a, b) => a.stageNum - b.stageNum || a.english.localeCompare(b.english))
+          .sort(
+            (a, b) =>
+              (Number(a.stageNum) || 0) - (Number(b.stageNum) || 0) ||
+              String(a.english || '').localeCompare(String(b.english || ''))
+          )
           .map((entry) => {
+            const stageNum = Math.max(1, Number(entry.stageNum) || 1);
+            const correctCount = Math.max(0, Number(entry.correctCount) || 0);
+            const seenCount = Math.max(0, Number(entry.seenCount) || 0);
             const origin = entry.isBoss
               ? `F${grp.floorNum} · 👑 Boss`
-              : `F${grp.floorNum} · S${entry.stageNum}`;
+              : `F${grp.floorNum} · S${stageNum}`;
             const bonusTag = entry.isBonusUnlock
               ? `<span class="qd-lex-bonus-tag">✨ BONUS</span>`
               : '';
@@ -3786,11 +3854,11 @@ export class QuestDungeonGame {
                   <div class="qd-lex-card__term">${this.escapeHtml(entry.english)} ${bonusTag}</div>
                   ${renderMasteryBadge(entry)}
                 </div>
-                <div class="qd-lex-meaning">${this.escapeHtml(entry.vietnamese)}</div>
+                <div class="qd-lex-meaning">${this.escapeHtml(entry.vietnamese || '')}</div>
                 ${entry.example ? `<div class="qd-lex-example">${this.escapeHtml(entry.example)}</div>` : ''}
                 <div class="qd-lex-card__foot">
                   <span class="qd-lex-origin">${origin}</span>
-                  <span class="qd-lex-hits">✅ ${entry.correctCount} · 👀 ${entry.seenCount}</span>
+                  <span class="qd-lex-hits">✅ ${correctCount} · 👀 ${seenCount}</span>
                 </div>
               </article>
             `;

@@ -448,19 +448,31 @@ assert.ok(qdSrc.includes('this.els.qForm.hidden = true;'), 'Boss typing form mus
   assert.ok(cssSrc.includes('.qd-lex-group__grid[hidden]'), 'Hidden accordion grid must collapse via CSS');
   assert.ok(cssSrc.includes('font-variant-numeric: tabular-nums'), 'Count badge must use tabular-nums to prevent digit overlap');
 
-  // Safe accordion fallback & migration (never leave all chapters hidden on open; prune stale IDs)
+  // Safe accordion fallback & migration (auto-expand ALL chapters if saved state yields 0 visible items; prune stale IDs)
   const migrated = resolveLexiconAccordionStates({
     chapterIds: ['workplace', 'travel', 'movies'],
     collapsedIds: ['workplace', 'travel', 'movies', 'stale_legacy_chapter'],
     hasActiveFilterOrSearch: false,
     allowAllCollapsed: false,
   });
-  assert.equal(migrated.expandedMap.workplace, true, 'First chapter must auto-expand if saved state hid all chapters');
-  assert.equal(migrated.expandedMap.travel, false);
-  assert.equal(migrated.expandedMap.movies, false);
-  assert.deepEqual(migrated.sanitizedCollapsed, ['travel', 'movies'], 'Stale chapter IDs must be pruned');
+  assert.equal(migrated.expandedMap.workplace, true, 'All chapters must auto-expand if saved state hid all chapters');
+  assert.equal(migrated.expandedMap.travel, true);
+  assert.equal(migrated.expandedMap.movies, true);
+  assert.deepEqual(migrated.sanitizedCollapsed, [], 'All-hidden collapse map must reset cleanly');
 
-  // Verify quest-dungeon.js imports all Lexicon accordion helpers (prevents ReferenceError!)
+  const partial = resolveLexiconAccordionStates({
+    chapterIds: ['workplace', 'travel', 'movies'],
+    collapsedIds: ['travel', 'stale_legacy_chapter'],
+    hasActiveFilterOrSearch: false,
+    allowAllCollapsed: false,
+  });
+  assert.equal(partial.expandedMap.workplace, true);
+  assert.equal(partial.expandedMap.travel, false);
+  assert.equal(partial.expandedMap.movies, true);
+  assert.deepEqual(partial.sanitizedCollapsed, ['travel'], 'Stale chapter IDs must be pruned');
+
+  // Verify hard-isolated Idioms empty state guard and explicit Lexicon imports
+  assert.ok(qdSrc.includes("if (activeTab === 'idioms')"), 'Idioms empty state must be strictly guarded behind activeTab === idioms');
   const importHeader = qdSrc.slice(0, 2200);
   for (const sym of [
     'readLexiconCollapsedChapters',

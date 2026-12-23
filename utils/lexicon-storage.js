@@ -83,15 +83,15 @@ function normalizeEntry(rawId, raw) {
     vietnamese: String(raw.vietnamese || '').trim(),
     figurative: String(raw.figurative || raw.vietnamese || '').trim(),
     example: String(raw.example || '').trim(),
-    chapterId: String(raw.chapterId || 'unknown').trim(),
-    chapterTitle: String(raw.chapterTitle || 'Dungeon Floor').trim(),
+    chapterId: String(raw.chapterId || raw.chapter || 'general').trim() || 'general',
+    chapterTitle: String(raw.chapterTitle || raw.chapter || 'General').trim() || 'General',
     chapterIcon: String(raw.chapterIcon || '📘').trim(),
     floorNum: Math.max(1, Number(raw.floorNum) || 1),
     stageNum: Math.max(1, Math.min(6, Number(raw.stageNum) || 1)),
     isBoss: Boolean(raw.isBoss || Number(raw.stageNum) === 6),
     isBonusUnlock: Boolean(raw.isBonusUnlock),
     bossName: String(raw.bossName || '').trim(),
-    seenCount: Math.max(1, Number(raw.seenCount) || 1),
+    seenCount: Math.max(0, Number(raw.seenCount) || 0),
     correctCount: Math.max(0, Number(raw.correctCount) || 0),
     wrongCount: Math.max(0, Number(raw.wrongCount) || 0),
     unlockedAt: Number(raw.unlockedAt) || Date.now(),
@@ -114,11 +114,14 @@ export function readLexiconBook(nickname) {
         const norm = normalizeEntry(id, item);
         if (norm) {
           book.entries[norm.id] = norm;
+        } else {
+          console.warn('[LexiconBook] Skipped malformed lexicon entry:', id);
         }
       }
     }
     return book;
-  } catch {
+  } catch (err) {
+    console.warn('[LexiconBook] Failed to read localStorage lexicon:', err?.message || err);
     return book;
   }
 }

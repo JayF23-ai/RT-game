@@ -1268,9 +1268,9 @@ export function resolveLexiconAccordionStates({
   }
 
   const collapsedSet = new Set(sanitizedCollapsed);
-  // Safe fallback: if saved collapsed state hides ALL chapters on open, expand the first chapter
+  // Safe fallback: if saved collapsed state yields 0 visible chapters on open, auto-expand all chapters
   if (!allowAllCollapsed && validIds.every((id) => collapsedSet.has(id))) {
-    collapsedSet.delete(validIds[0]);
+    collapsedSet.clear();
   }
 
   const expandedMap = {};
