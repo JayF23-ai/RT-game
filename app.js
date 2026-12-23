@@ -4,7 +4,7 @@ import {
   normalizeOutfit,
   renderChibiPreview,
   computePlayerStatus,
-} from './lobby.js?v=20261245';
+} from './lobby.js?v=20261246';
 import { LeaderboardStore } from './leaderboard.js?v=20261234';
 import { WordChainGame } from './games/word-chain.js?v=20261235';
 import { WordScrambleGame } from './games/word-scramble.js?v=20261234';

@@ -144,8 +144,8 @@ export const LOBBY_ZONES = [
   },
   {
     id: 'lexicon-library',
-    title: 'Libary',
-    shortTitle: 'Libary',
+    title: 'Library',
+    shortTitle: 'Library',
     subtitle: 'Vocabulary & Idioms',
     desc: 'Browse unlocked Vocabulary & Idioms, mastery progress, and meanings',
     icon: '📖',

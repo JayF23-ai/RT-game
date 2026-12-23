@@ -490,7 +490,7 @@ assert.ok(qdSrc.includes('this.els.qForm.hidden = true;'), 'Boss typing form mus
   const htmlSrc = fs.readFileSync(path.join(repoRoot, 'index.html'), 'utf8');
 
   assert.ok(lobbySrc.includes("id: 'lexicon-library'"), 'LOBBY_ZONES must define lexicon-library');
-  assert.ok(lobbySrc.includes("shortTitle: 'Libary'"), 'LOBBY_ZONES must label the building Libary');
+  assert.ok(lobbySrc.includes("shortTitle: 'Library'"), 'LOBBY_ZONES must label the building Library');
   assert.ok(lobbySrc.includes('drawLexiconLibrary25D('), 'lobby.js must render 2.5D Lexicon Library building');
   assert.ok(lobbySrc.includes('isPointInsideLexiconLibrary('), 'lobby.js must support click/tap hit-testing on Lexicon Library');
   assert.ok(lobbySrc.includes("key === 'e'"), 'lobby.js must support E / Enter interaction');
