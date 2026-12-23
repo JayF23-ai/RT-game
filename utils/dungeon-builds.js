@@ -1135,7 +1135,7 @@ export function readAutoNextPref(mode = 'normal') {
  */
 export function writeAutoNextPref(mode = 'normal', enabled = false) {
   const bucket = mode === 'nightmare' ? 'nightmare' : 'normal';
-  let prefs = { normal: false, nightmare: false };
+  let prefs = { normal: false, nightmare: false, lexiconCollapsed: [] };
   try {
     if (typeof localStorage !== 'undefined') {
       const raw = localStorage.getItem(UI_PREFS_STORAGE_KEY);
@@ -1143,8 +1143,10 @@ export function writeAutoNextPref(mode = 'normal', enabled = false) {
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === 'object') {
           prefs = {
+            ...parsed,
             normal: Boolean(parsed.normal),
             nightmare: Boolean(parsed.nightmare),
+            lexiconCollapsed: Array.isArray(parsed.lexiconCollapsed) ? parsed.lexiconCollapsed : [],
           };
         }
       }
@@ -1167,6 +1169,69 @@ export function getPostAnswerAdvanceDelayMs({ isCorrect = false, autoNext = fals
   if (!autoNext) return null;
   return isCorrect ? AUTO_NEXT_CORRECT_DELAY_MS : AUTO_NEXT_WRONG_DELAY_MS;
 }
+
+/**
+ * Reads persisted collapsed Lexicon chapter IDs from localStorage UI prefs.
+ */
+export function readLexiconCollapsedChapters() {
+  try {
+    if (typeof localStorage === 'undefined') return [];
+    const raw = localStorage.getItem(UI_PREFS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (parsed && Array.isArray(parsed.lexiconCollapsed)) {
+      return Array.from(
+        new Set(parsed.lexiconCollapsed.map((id) => String(id || '').trim()).filter(Boolean))
+      );
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return [];
+}
+
+/**
+ * Persists collapsed Lexicon chapter IDs inside localStorage UI prefs without
+ * touching Auto-Next prefs, dungeon saves, Lexicon data, or dungeonLeaderboard.
+ */
+export function writeLexiconCollapsedChapters(chapterIds = []) {
+  const clean = Array.from(
+    new Set((Array.isArray(chapterIds) ? chapterIds : []).map((id) => String(id || '').trim()).filter(Boolean))
+  );
+  let prefs = { normal: false, nightmare: false, lexiconCollapsed: clean };
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const raw = localStorage.getItem(UI_PREFS_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          prefs = { ...parsed, lexiconCollapsed: clean };
+        }
+      }
+      localStorage.setItem(UI_PREFS_STORAGE_KEY, JSON.stringify(prefs));
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return clean;
+}
+
+/**
+ * Determines whether a Lexicon chapter accordion should render expanded.
+ * Auto-expands chapters with matches whenever search or mastery filter is active.
+ */
+export function isLexiconChapterExpanded({
+  chapterId,
+  collapsedIds = [],
+  hasActiveFilterOrSearch = false,
+} = {}) {
+  if (hasActiveFilterOrSearch) return true;
+  const cleanId = String(chapterId || '').trim();
+  if (!cleanId) return true;
+  const collapsedSet = new Set(collapsedIds);
+  return !collapsedSet.has(cleanId);
+}
+
 
 
 

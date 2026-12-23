@@ -3480,6 +3480,41 @@ input[type="text"]:focus {
   padding-right: 4px;
 }
 
+.qd-lex-bulk-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.qd-lex-bulk-note {
+  margin-right: auto;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #475569;
+}
+
+.qd-lex-bulk-btn {
+  appearance: none;
+  font-family: inherit;
+  min-height: 30px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 0.74rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.qd-lex-bulk-btn:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+}
+
 .qd-lex-group {
   display: flex;
   flex-direction: column;
@@ -3487,25 +3522,62 @@ input[type="text"]:focus {
 }
 
 .qd-lex-group__head {
+  appearance: none;
+  font-family: inherit;
+  width: 100%;
+  min-height: 40px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 6px 10px;
+  padding: 7px 10px;
+  border: 1px solid #e2e8f0;
+  border-left: 4px solid var(--chapter-accent, #2F855A);
   border-radius: var(--radius-sm);
   background: #f8fafc;
-  border-left: 4px solid var(--chapter-accent, #2F855A);
+  color: var(--ink-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.qd-lex-group__head:hover {
+  background: #f1f5f9;
+}
+
+.qd-lex-group__head:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+.qd-lex-group__chevron {
+  flex: 0 0 auto;
+  width: 16px;
+  text-align: center;
+  font-size: 0.9rem;
+  line-height: 1;
+  color: #475569;
 }
 
 .qd-lex-group__title {
+  flex: 1 1 auto;
+  min-width: 0;
   font-size: 0.84rem;
   font-weight: 800;
   color: var(--ink-primary);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 
 .qd-lex-group__count {
+  flex: 0 0 auto;
+  min-width: 28px;
+  text-align: center;
   font-size: 0.72rem;
   font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  white-space: nowrap;
   padding: 2px 8px;
   border-radius: 999px;
   background: #e2e8f0;
@@ -3516,6 +3588,10 @@ input[type="text"]:focus {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 8px;
+}
+
+.qd-lex-group__grid[hidden] {
+  display: none;
 }
 
 .qd-lex-idiom-list {

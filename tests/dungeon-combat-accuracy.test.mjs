@@ -26,6 +26,9 @@ import {
   readAutoNextPref,
   writeAutoNextPref,
   getPostAnswerAdvanceDelayMs,
+  readLexiconCollapsedChapters,
+  writeLexiconCollapsedChapters,
+  isLexiconChapterExpanded,
 } from '../utils/dungeon-builds.js';
 import { mergeLeaderboardMilestone } from '../utils/dungeon-storage.js';
 
@@ -408,7 +411,44 @@ assert.ok(qdSrc.includes('this.els.qForm.hidden = true;'), 'Boss typing form mus
   );
 }
 
-console.log('ALL DUNGEON COMBAT, FLAWLESS, RETRY, HP PACING, CLOZE, NIGHTMARE & AUTO-NEXT TESTS PASSED!', {
+// 9. Lexicon Book collapsible chapter accordions & smart filter/search auto-expand
+{
+  assert.deepEqual(readLexiconCollapsedChapters(), []);
+  writeLexiconCollapsedChapters(['workplace', 'travel', 'workplace']);
+  assert.deepEqual(readLexiconCollapsedChapters(), ['workplace', 'travel']);
+  // Ensure Auto-Next prefs inside the same UI prefs key were preserved
+  assert.equal(readAutoNextPref('normal'), true, 'Writing lexiconCollapsed must preserve Auto-Next prefs');
+  writeAutoNextPref('nightmare', true);
+  assert.deepEqual(
+    readLexiconCollapsedChapters(),
+    ['workplace', 'travel'],
+    'Writing Auto-Next pref must preserve lexiconCollapsed'
+  );
+
+  // Collapsed state respected when idle; auto-expanded when searching or filtering
+  assert.equal(
+    isLexiconChapterExpanded({ chapterId: 'workplace', collapsedIds: ['workplace'], hasActiveFilterOrSearch: false }),
+    false
+  );
+  assert.equal(
+    isLexiconChapterExpanded({ chapterId: 'movies', collapsedIds: ['workplace'], hasActiveFilterOrSearch: false }),
+    true
+  );
+  assert.equal(
+    isLexiconChapterExpanded({ chapterId: 'workplace', collapsedIds: ['workplace'], hasActiveFilterOrSearch: true }),
+    true,
+    'Active search/mastery filter must auto-expand matching chapters'
+  );
+
+  const cssSrc = fs.readFileSync(path.join(repoRoot, 'style.css'), 'utf8');
+  assert.ok(qdSrc.includes('data-lex-toggle='), 'Lexicon chapter headers must be interactive toggle buttons');
+  assert.ok(qdSrc.includes('aria-expanded='), 'Lexicon toggles must expose aria-expanded');
+  assert.ok(qdSrc.includes('id="qd-lex-bulk-toggle"'), 'Lexicon must include Collapse All / Expand All control');
+  assert.ok(cssSrc.includes('.qd-lex-group__grid[hidden]'), 'Hidden accordion grid must collapse via CSS');
+  assert.ok(cssSrc.includes('font-variant-numeric: tabular-nums'), 'Count badge must use tabular-nums to prevent digit overlap');
+}
+
+console.log('ALL DUNGEON COMBAT, FLAWLESS, RETRY, HP PACING, CLOZE, NIGHTMARE, AUTO-NEXT & LEXICON ACCORDION TESTS PASSED!', {
   normalPerfect: normalPerfect.totalEarned,
   normalOneMiss: normalOneMiss.totalEarned,
   nmPerfectBoss: nmPerfectBoss.totalEarned,

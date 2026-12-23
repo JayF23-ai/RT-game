@@ -3729,8 +3729,29 @@ export class QuestDungeonGame {
     }
 
     const sortedGroups = Array.from(groupsMap.values()).sort((a, b) => a.order - b.order);
-    this.els.lexiconBody.innerHTML = sortedGroups
-      .map((grp) => {
+    const hasActiveFilterOrSearch = Boolean((query && query.length > 0) || this.lexiconMastery !== 'all');
+    const collapsedIds = readLexiconCollapsedChapters();
+    const collapsedSet = new Set(collapsedIds);
+
+    const groupStates = sortedGroups.map((grp) => ({
+      grp,
+      expanded: isLexiconChapterExpanded({
+        chapterId: grp.chapterId,
+        collapsedIds,
+        hasActiveFilterOrSearch,
+      }),
+    }));
+
+    const anyExpanded = groupStates.some((g) => g.expanded);
+    const bulkBtnLabel = anyExpanded ? '▾ Collapse All' : '▸ Expand All';
+    const bulkNote = hasActiveFilterOrSearch
+      ? `<span class="qd-lex-bulk-note">Auto-expanded matching chapters</span>`
+      : '';
+
+    const groupsHtml = groupStates
+      .map(({ grp, expanded }) => {
+        const safeChId = this.escapeHtml(grp.chapterId);
+        const panelId = `qd-lex-panel-${grp.chapterId.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
         const itemsHtml = grp.items
           .sort((a, b) => a.stageNum - b.stageNum || a.english.localeCompare(b.english))
           .map((entry) => {
@@ -3758,16 +3779,95 @@ export class QuestDungeonGame {
           .join('');
 
         return `
-          <section class="qd-lex-group" style="--chapter-accent: ${grp.accent};">
-            <header class="qd-lex-group__head">
+          <section class="qd-lex-group${expanded ? '' : ' qd-lex-group--collapsed'}" data-chapter-id="${safeChId}" style="--chapter-accent: ${grp.accent};">
+            <button
+              type="button"
+              class="qd-lex-group__head"
+              data-lex-toggle="${safeChId}"
+              aria-expanded="${String(expanded)}"
+              aria-controls="${panelId}"
+            >
+              <span class="qd-lex-group__chevron" aria-hidden="true">${expanded ? '▾' : '▸'}</span>
               <span class="qd-lex-group__title">F${grp.floorNum} · ${grp.icon} ${this.escapeHtml(grp.title)}</span>
               <span class="qd-lex-group__count">${grp.items.length}</span>
-            </header>
-            <div class="qd-lex-group__grid">${itemsHtml}</div>
+            </button>
+            <div id="${panelId}" class="qd-lex-group__grid"${expanded ? '' : ' hidden'}>${itemsHtml}</div>
           </section>
         `;
       })
       .join('');
+
+    this.els.lexiconBody.innerHTML = `
+      <div class="qd-lex-bulk-bar">
+        ${bulkNote}
+        <button type="button" id="qd-lex-bulk-toggle" class="qd-lex-bulk-btn">${bulkBtnLabel}</button>
+      </div>
+      ${groupsHtml}
+    `;
+
+    const syncBulkBtn = () => {
+      const bulkBtn = this.els.lexiconBody.querySelector('#qd-lex-bulk-toggle');
+      if (!bulkBtn) return;
+      const openExists = Array.from(
+        this.els.lexiconBody.querySelectorAll('[data-lex-toggle]')
+      ).some((btn) => btn.getAttribute('aria-expanded') === 'true');
+      bulkBtn.textContent = openExists ? '▾ Collapse All' : '▸ Expand All';
+    };
+
+    // Wire per-chapter accordion toggles in-place without re-fetching data
+    this.els.lexiconBody.querySelectorAll('[data-lex-toggle]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const chId = btn.dataset.lexToggle;
+        const section = btn.closest('.qd-lex-group');
+        const panelId = btn.getAttribute('aria-controls');
+        const panel = panelId ? document.getElementById(panelId) : null;
+        const nextExpanded = btn.getAttribute('aria-expanded') !== 'true';
+
+        btn.setAttribute('aria-expanded', String(nextExpanded));
+        const chev = btn.querySelector('.qd-lex-group__chevron');
+        if (chev) chev.textContent = nextExpanded ? '▾' : '▸';
+        if (section) section.classList.toggle('qd-lex-group--collapsed', !nextExpanded);
+        if (panel) panel.hidden = !nextExpanded;
+
+        if (!hasActiveFilterOrSearch && chId) {
+          if (nextExpanded) collapsedSet.delete(chId);
+          else collapsedSet.add(chId);
+          writeLexiconCollapsedChapters(Array.from(collapsedSet));
+        }
+        this.sfx.playClick();
+        syncBulkBtn();
+      });
+    });
+
+    const bulkBtn = this.els.lexiconBody.querySelector('#qd-lex-bulk-toggle');
+    if (bulkBtn) {
+      bulkBtn.addEventListener('click', () => {
+        const toggles = Array.from(this.els.lexiconBody.querySelectorAll('[data-lex-toggle]'));
+        const anyOpen = toggles.some((b) => b.getAttribute('aria-expanded') === 'true');
+        const targetExpanded = !anyOpen;
+
+        for (const btn of toggles) {
+          const chId = btn.dataset.lexToggle;
+          const section = btn.closest('.qd-lex-group');
+          const panelId = btn.getAttribute('aria-controls');
+          const panel = panelId ? document.getElementById(panelId) : null;
+          btn.setAttribute('aria-expanded', String(targetExpanded));
+          const chev = btn.querySelector('.qd-lex-group__chevron');
+          if (chev) chev.textContent = targetExpanded ? '▾' : '▸';
+          if (section) section.classList.toggle('qd-lex-group--collapsed', !targetExpanded);
+          if (panel) panel.hidden = !targetExpanded;
+          if (!hasActiveFilterOrSearch && chId) {
+            if (targetExpanded) collapsedSet.delete(chId);
+            else collapsedSet.add(chId);
+          }
+        }
+        if (!hasActiveFilterOrSearch) {
+          writeLexiconCollapsedChapters(Array.from(collapsedSet));
+        }
+        this.sfx.playClick();
+        syncBulkBtn();
+      });
+    }
   }
 
   escapeHtml(str) {
