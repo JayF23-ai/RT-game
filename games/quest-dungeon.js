@@ -3556,6 +3556,9 @@ export class QuestDungeonGame {
     }
     this.els.lexiconModal.hidden = false;
     this.renderLexiconModal();
+    if (!Array.isArray(this.chaptersIndex) || this.chaptersIndex.length === 0) {
+      await this.loadChaptersIndex();
+    }
     // Lazily backfill any already-cleared floors so returning players see unlocked entries immediately
     await this.backfillClearedChaptersToLexicon();
     if (!this.els.lexiconModal.hidden) {

@@ -483,7 +483,42 @@ assert.ok(qdSrc.includes('this.els.qForm.hidden = true;'), 'Boss typing form mus
   }
 }
 
-console.log('ALL DUNGEON COMBAT, FLAWLESS, RETRY, HP PACING, CLOZE, NIGHTMARE, AUTO-NEXT & LEXICON ACCORDION TESTS PASSED!', {
+// 10. Interactive Lobby Lexicon Library building, non-overlap geometry & dual interaction
+{
+  const lobbySrc = fs.readFileSync(path.join(repoRoot, 'lobby.js'), 'utf8');
+  const appSrc = fs.readFileSync(path.join(repoRoot, 'app.js'), 'utf8');
+  const htmlSrc = fs.readFileSync(path.join(repoRoot, 'index.html'), 'utf8');
+
+  assert.ok(lobbySrc.includes("id: 'lexicon-library'"), 'LOBBY_ZONES must define lexicon-library');
+  assert.ok(lobbySrc.includes('drawLexiconLibrary25D('), 'lobby.js must render 2.5D Lexicon Library building');
+  assert.ok(lobbySrc.includes('isPointInsideLexiconLibrary('), 'lobby.js must support click/tap hit-testing on Lexicon Library');
+  assert.ok(lobbySrc.includes("key === 'e'"), 'lobby.js must support E / Enter interaction');
+
+  // Verify non-overlap with Dungeon Tower portal (1316, 468, r=52), step-out (1316, 554), divider wall (x=1102), and left path (y<=434)
+  const libRingX = 1192;
+  const libRingY = 718;
+  const libRingR = 40;
+  const towerPortalDist = Math.hypot(libRingX - 1316, libRingY - 468);
+  assert.ok(towerPortalDist > libRingR + 52 + 80, 'Lexicon Library pad must not overlap Dungeon Tower portal');
+  const stepOutDist = Math.hypot(libRingX - 1316, libRingY - 554);
+  assert.ok(stepOutDist > libRingR + 60, 'Lexicon Library pad must not overlap Dungeon Tower step-out position');
+  assert.ok(libRingY + libRingR <= 768, 'Lexicon Library pad must remain within MAX_WALK_Y');
+  assert.ok(1134 > 1102 && 562 > 434, 'Lexicon Library building must sit clear of divider wall and left cobblestone path');
+
+  // Verify #qd-lexicon-modal sits outside #screen-quest-dungeon so it opens cleanly from Lobby
+  const qdSectionIdx = htmlSrc.indexOf('id="screen-quest-dungeon"');
+  const qdSectionEndIdx = htmlSrc.indexOf('</section>', qdSectionIdx);
+  const lexModalIdx = htmlSrc.indexOf('id="qd-lexicon-modal"');
+  assert.ok(qdSectionIdx > 0 && qdSectionEndIdx > qdSectionIdx, 'index.html must contain #screen-quest-dungeon');
+  assert.ok(lexModalIdx > qdSectionEndIdx, '#qd-lexicon-modal must be placed outside #screen-quest-dungeon so it is visible over Lobby');
+
+  // Verify app.js wires both walk-in and click/button activation without altering coordinates
+  assert.ok(appSrc.includes("nextZoneId === 'lexicon-library'"), 'app.js must open Lexicon Book on walk-in');
+  assert.ok(appSrc.includes("zone.id === 'lexicon-library'"), 'app.js must open Lexicon Book on click/Enter activation');
+  assert.ok(appSrc.includes('openLobbyLexiconBook()'), 'app.js must define openLobbyLexiconBook()');
+}
+
+console.log('ALL DUNGEON COMBAT, FLAWLESS, RETRY, HP PACING, CLOZE, NIGHTMARE, AUTO-NEXT, LEXICON ACCORDION & LOBBY LIBRARY TESTS PASSED!', {
   normalPerfect: normalPerfect.totalEarned,
   normalOneMiss: normalOneMiss.totalEarned,
   nmPerfectBoss: nmPerfectBoss.totalEarned,

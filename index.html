@@ -685,51 +685,52 @@
             </div>
           </div>
         </div>
-        <!-- Modal 4: Categorized Lexicon Book (Vocabulary & Idioms) -->
-        <div id="qd-lexicon-modal" class="modal-backdrop" hidden>
-          <div class="modal-card qd-modal-card qd-lexicon-card" role="dialog" aria-modal="true" aria-label="Lexicon Book">
-            <div class="admin-modal__header">
-              <h3 class="admin-modal__title">📖 Lexicon Book</h3>
-              <button type="button" id="qd-lexicon-close-btn" class="quick-chat__close" aria-label="Close">✕</button>
-            </div>
-
-            <div id="qd-lexicon-stats" class="qd-lexicon-stats"></div>
-
-            <div class="qd-lexicon-tabs" role="tablist" aria-label="Lexicon Categories">
-              <button type="button" id="qd-lex-tab-vocab" class="qd-lex-tab qd-lex-tab--active" role="tab" aria-selected="true">
-                📚 Vocabulary (0)
-              </button>
-              <button type="button" id="qd-lex-tab-idiom" class="qd-lex-tab" role="tab" aria-selected="false">
-                💬 Idioms (0)
-              </button>
-            </div>
-
-            <div class="qd-lexicon-controls">
-              <input
-                type="search"
-                id="qd-lexicon-search"
-                class="qd-lexicon-search"
-                placeholder="Search word, idiom, or Vietnamese meaning..."
-                autocomplete="off"
-              />
-              <div id="qd-lexicon-filters" class="qd-lexicon-filters" role="group" aria-label="Filter by mastery">
-                <button type="button" class="qd-filter-chip qd-filter-chip--active" data-mastery="all">All</button>
-                <button type="button" class="qd-filter-chip" data-mastery="mastered">👑 Mastered</button>
-                <button type="button" class="qd-filter-chip" data-mastery="familiar">⭐ Familiar</button>
-                <button type="button" class="qd-filter-chip" data-mastery="learning">🌱 Learning</button>
-              </div>
-            </div>
-
-            <div id="qd-lexicon-body" class="qd-lexicon-body"></div>
-          </div>
-        </div>
       </div>
     </section>
+
+    <!-- Shared Modal: Categorized Lexicon Book (accessible from Lobby Lexicon Library & Quest Dungeon) -->
+    <div id="qd-lexicon-modal" class="modal-backdrop" hidden>
+      <div class="modal-card qd-modal-card qd-lexicon-card" role="dialog" aria-modal="true" aria-label="Lexicon Book">
+        <div class="admin-modal__header">
+          <h3 class="admin-modal__title">📖 Lexicon Book</h3>
+          <button type="button" id="qd-lexicon-close-btn" class="quick-chat__close" aria-label="Close">✕</button>
+        </div>
+
+        <div id="qd-lexicon-stats" class="qd-lexicon-stats"></div>
+
+        <div class="qd-lexicon-tabs" role="tablist" aria-label="Lexicon Categories">
+          <button type="button" id="qd-lex-tab-vocab" class="qd-lex-tab qd-lex-tab--active" role="tab" aria-selected="true">
+            📚 Vocabulary (0)
+          </button>
+          <button type="button" id="qd-lex-tab-idiom" class="qd-lex-tab" role="tab" aria-selected="false">
+            💬 Idioms (0)
+          </button>
+        </div>
+
+        <div class="qd-lexicon-controls">
+          <input
+            type="search"
+            id="qd-lexicon-search"
+            class="qd-lexicon-search"
+            placeholder="Search word, idiom, or Vietnamese meaning..."
+            autocomplete="off"
+          />
+          <div id="qd-lexicon-filters" class="qd-lexicon-filters" role="group" aria-label="Filter by mastery">
+            <button type="button" class="qd-filter-chip qd-filter-chip--active" data-mastery="all">All</button>
+            <button type="button" class="qd-filter-chip" data-mastery="mastered">👑 Mastered</button>
+            <button type="button" class="qd-filter-chip" data-mastery="familiar">⭐ Familiar</button>
+            <button type="button" class="qd-filter-chip" data-mastery="learning">🌱 Learning</button>
+          </div>
+        </div>
+
+        <div id="qd-lexicon-body" class="qd-lexicon-body"></div>
+      </div>
+    </div>
 
     <!-- Toast Notification -->
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   </div>
 
-  <script type="module" src="app.js?v=20261243"></script>
+  <script type="module" src="app.js?v=20261244"></script>
 </body>
 </html>

@@ -4,11 +4,11 @@ import {
   normalizeOutfit,
   renderChibiPreview,
   computePlayerStatus,
-} from './lobby.js?v=20261235';
+} from './lobby.js?v=20261244';
 import { LeaderboardStore } from './leaderboard.js?v=20261234';
 import { WordChainGame } from './games/word-chain.js?v=20261235';
 import { WordScrambleGame } from './games/word-scramble.js?v=20261234';
-import { QuestDungeonGame } from './games/quest-dungeon.js?v=20261243';
+import { QuestDungeonGame } from './games/quest-dungeon.js?v=20261244';
 import { RealtimeService } from './firebase-client.js?v=20261234';
 import { t } from './utils/i18n.js?v=20261235';
 
@@ -855,6 +855,15 @@ class VocabHubApp {
       return;
     }
 
+    // Walking into the Lexicon Library interaction pad opens the existing Lexicon Book modal
+    if (
+      nextZoneId === 'lexicon-library' &&
+      prevZoneId !== 'lexicon-library' &&
+      this.currentScreen === 'lobby'
+    ) {
+      this.openLobbyLexiconBook();
+    }
+
     this.refreshZoneActionBar();
     this.evaluateZoneMatchmaking();
   }
@@ -968,11 +977,21 @@ class VocabHubApp {
       }
     } else if (zone.id === 'quest-dungeon') {
       this.enterQuestDungeon();
+    } else if (zone.id === 'lexicon-library') {
+      this.openLobbyLexiconBook();
     } else if (zone.id === 'leaderboard') {
       this.navigateTo('leaderboard');
     } else {
       this.showToast(t('lobby.zoneSoonToast', { title: zone.shortTitle }));
     }
+  }
+
+  openLobbyLexiconBook() {
+    if (!this.questDungeon) return;
+    if (!this.questDungeon.playerProfile?.name && this.profile?.name) {
+      this.questDungeon.loadProfileProgress(this.profile);
+    }
+    this.questDungeon.openLexiconModal();
   }
 
   enterQuestDungeon() {

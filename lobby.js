@@ -142,6 +142,24 @@ export const LOBBY_ZONES = [
     accent: '#B91C1C',
     obstacle: { x: 1230, y: 214, w: 172, h: 174 },
   },
+  {
+    id: 'lexicon-library',
+    title: 'Lexicon Library',
+    shortTitle: 'Lexicon Library',
+    subtitle: 'Vocabulary & Idioms',
+    desc: 'Browse unlocked Vocabulary & Idioms, mastery progress, and meanings',
+    icon: '📖',
+    buttonText: 'Open Lexicon Book',
+    status: 'active',
+    x: 1192,
+    y: 622,
+    ringX: 1192,
+    ringY: 718,
+    ringR: 40,
+    accent: '#6D28D9',
+    obstacle: { x: 1138, y: 604, w: 108, h: 66 },
+    hitBox: { x: 1126, y: 540, w: 132, h: 140 },
+  },
 ];
 
 // Wide walkable waypoints outside interaction rings for ambient NPCs
@@ -672,8 +690,13 @@ export class Lobby2D {
     if (targetTag === 'INPUT' || targetTag === 'TEXTAREA' || e.target?.isContentEditable) {
       return;
     }
-    const openModal = document.querySelector('#screen-lobby .modal-backdrop:not([hidden])');
-    if (openModal) return;
+    const openModal = document.querySelector('.modal-backdrop:not([hidden])');
+    if (openModal) {
+      if (e.key === 'Escape' && openModal.id === 'qd-lexicon-modal') {
+        openModal.hidden = true;
+      }
+      return;
+    }
 
     const key = e.key.toLowerCase();
     const moveKeys = ['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd'];
@@ -684,10 +707,23 @@ export class Lobby2D {
       return;
     }
 
-    if ((key === 'enter' || key === ' ') && this.activeZoneId) {
-      e.preventDefault();
-      const zone = LOBBY_ZONES.find((z) => z.id === this.activeZoneId);
+    if (key === 'enter' || key === ' ' || key === 'e') {
+      let zone = this.activeZoneId
+        ? LOBBY_ZONES.find((z) => z.id === this.activeZoneId)
+        : null;
+      if (!zone && (key === 'e' || key === 'enter')) {
+        const libZone = LOBBY_ZONES.find((z) => z.id === 'lexicon-library');
+        if (libZone) {
+          const dist = Math.hypot(this.player.x - libZone.ringX, this.player.y - libZone.ringY);
+          if (dist <= libZone.ringR + 44) {
+            zone = libZone;
+          }
+        }
+      }
       if (zone && this.onZoneActivate) {
+        e.preventDefault();
+        this.keys.clear();
+        this.player.target = null;
         this.onZoneActivate(zone);
       }
     }
@@ -697,9 +733,27 @@ export class Lobby2D {
     this.keys.delete(e.key.toLowerCase());
   }
 
+  isPointInsideLexiconLibrary(worldX, worldY) {
+    const libZone = LOBBY_ZONES.find((z) => z.id === 'lexicon-library');
+    if (!libZone) return null;
+    const hb = libZone.hitBox;
+    const inBuilding =
+      hb &&
+      worldX >= hb.x &&
+      worldX <= hb.x + hb.w &&
+      worldY >= hb.y &&
+      worldY <= hb.y + hb.h;
+    const inPad =
+      Math.hypot(worldX - libZone.ringX, worldY - libZone.ringY) <= libZone.ringR + 8;
+    return inBuilding || inPad ? libZone : null;
+  }
+
   handlePointerDown(e) {
     if (e.isPrimary === false) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+    const openModal = document.querySelector('.modal-backdrop:not([hidden])');
+    if (openModal) return;
 
     // Prevent mobile browsers from firing synthetic click/tap-highlight/scroll after touch
     if (e.cancelable) {
@@ -712,6 +766,21 @@ export class Lobby2D {
 
     const worldX = this.camera.x + screenX / this.camera.zoom;
     const worldY = this.camera.y + screenY / this.camera.zoom;
+
+    // Direct click/tap on Lexicon Library building or interaction pad opens Lexicon Book
+    const clickedLibrary = this.isPointInsideLexiconLibrary(worldX, worldY);
+    if (clickedLibrary && this.onZoneActivate) {
+      this.keys.clear();
+      this.player.target = null;
+      this.ripples.push({
+        x: clickedLibrary.ringX,
+        y: clickedLibrary.ringY,
+        age: 0,
+        maxAge: 0.55,
+      });
+      this.onZoneActivate(clickedLibrary);
+      return;
+    }
 
     const clampedX = Math.max(MIN_WALK_X, Math.min(MAX_WALK_X, worldX));
     const clampedY = Math.max(MIN_WALK_Y, Math.min(MAX_WALK_Y, worldY));
@@ -1438,6 +1507,8 @@ export class Lobby2D {
     list.push({ sortY: 350, draw: (c) => this.drawCourtyardBrazier25D(c, 1118, 336) });
     list.push({ sortY: 468, draw: (c) => this.drawCourtyardBrazier25D(c, 1118, 454) });
     list.push({ sortY: 394, draw: (c) => this.drawDungeonTower25D(c, 1222, 134, 188, 260) });
+    // 2c. Lexicon Library Pavilion (bottom-left Dungeon Courtyard, near Tower & player exit)
+    list.push({ sortY: 674, draw: (c) => this.drawLexiconLibrary25D(c, 1134, 562, 116, 112) });
 
     // 3. Zone 1 — Word Chain Study Table & Chairs
     list.push({ sortY: 168, draw: (c) => this.drawChairBack25D(c, 198, 154, '#5fa37a') });
@@ -2291,6 +2362,224 @@ export class Lobby2D {
       ctx.fillStyle = '#fef08a';
       ctx.fill();
     }
+
+    ctx.restore();
+  }
+
+  // 2.5D Lexicon Library Pavilion (bottom-left of Dungeon Tower Courtyard)
+  drawLexiconLibrary25D(ctx, x, y, w, h) {
+    ctx.save();
+    const cx = x + w / 2;
+    const baseY = y + h;
+    const pulse = 0.78 + Math.sin(this.elapsed * 2.8) * 0.2;
+
+    // 1. Soft ground shadow + subtle violet-gold scholar aura
+    ctx.beginPath();
+    ctx.ellipse(cx, baseY + 5, w * 0.56, 14, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.32)';
+    ctx.fill();
+
+    // 2. Stepped stone dais base
+    this.roundRect(ctx, x - 6, baseY - 10, w + 12, 16, 6);
+    ctx.fillStyle = '#475569';
+    ctx.fill();
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Stone entry step in front of doorway
+    this.roundRect(ctx, cx - 22, baseY + 1, 44, 7, 3);
+    ctx.fillStyle = '#64748b';
+    ctx.fill();
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    // 3. Main Library Walls (warm stone-cream facade with 2.5D depth bevel)
+    const wallX = x + 6;
+    const wallY = y + 36;
+    const wallW = w - 12;
+    const wallH = h - 42;
+    this.roundRect(ctx, wallX, wallY, wallW, wallH, 5);
+    ctx.fillStyle = '#e7dcc8';
+    ctx.fill();
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 2.1;
+    ctx.stroke();
+
+    // Side shading & timber corner pilasters
+    ctx.fillStyle = 'rgba(30, 41, 59, 0.14)';
+    ctx.fillRect(wallX + wallW - 14, wallY + 2, 12, wallH - 4);
+    ctx.fillStyle = '#5c3d24';
+    ctx.fillRect(wallX + 1, wallY + 1, 6, wallH - 2);
+    ctx.fillRect(wallX + wallW - 7, wallY + 1, 6, wallH - 2);
+
+    // Horizontal timber beam under eaves
+    ctx.fillStyle = '#6b4728';
+    ctx.fillRect(wallX - 2, wallY, wallW + 4, 6);
+    ctx.strokeStyle = '#3b2412';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(wallX - 2, wallY, wallW + 4, 6);
+
+    // 4. Arched Oak Double Doors (center)
+    const doorW = 30;
+    const doorH = 38;
+    const dx = cx - doorW / 2;
+    const dy = baseY - doorH - 5;
+
+    ctx.beginPath();
+    ctx.moveTo(dx - 3, baseY - 5);
+    ctx.lineTo(dx - 3, dy + 13);
+    ctx.quadraticCurveTo(dx - 3, dy - 2, cx, dy - 2);
+    ctx.quadraticCurveTo(dx + doorW + 3, dy - 2, dx + doorW + 3, dy + 13);
+    ctx.lineTo(dx + doorW + 3, baseY - 5);
+    ctx.closePath();
+    ctx.fillStyle = '#475569';
+    ctx.fill();
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(dx, baseY - 5);
+    ctx.lineTo(dx, dy + 13);
+    ctx.quadraticCurveTo(dx, dy + 2, cx, dy + 2);
+    ctx.quadraticCurveTo(dx + doorW, dy + 2, dx + doorW, dy + 13);
+    ctx.lineTo(dx + doorW, baseY - 5);
+    ctx.closePath();
+    ctx.fillStyle = '#7c4a21';
+    ctx.fill();
+    ctx.strokeStyle = '#3b2412';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Door center seam & brass handles
+    ctx.beginPath();
+    ctx.moveTo(cx, dy + 3);
+    ctx.lineTo(cx, baseY - 5);
+    ctx.strokeStyle = '#3b2412';
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath();
+    ctx.arc(cx - 4, dy + 21, 1.8, 0, Math.PI * 2);
+    ctx.arc(cx + 4, dy + 21, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 5. Warm Glowing Arched Library Windows (flanking doors)
+    for (const wx of [wallX + 20, wallX + wallW - 20]) {
+      const wy = wallY + 20;
+      ctx.beginPath();
+      ctx.moveTo(wx - 8, wy + 24);
+      ctx.lineTo(wx - 8, wy + 9);
+      ctx.quadraticCurveTo(wx, wy - 1, wx + 8, wy + 9);
+      ctx.lineTo(wx + 8, wy + 24);
+      ctx.closePath();
+      ctx.fillStyle = `rgba(253, 224, 71, ${0.76 * pulse})`;
+      ctx.fill();
+      ctx.strokeStyle = '#4c1d95';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      // Window mullion cross
+      ctx.beginPath();
+      ctx.moveTo(wx, wy + 2);
+      ctx.lineTo(wx, wy + 24);
+      ctx.moveTo(wx - 7, wy + 14);
+      ctx.lineTo(wx + 7, wy + 14);
+      ctx.strokeStyle = 'rgba(76, 29, 149, 0.55)';
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+
+      // Window sill
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(wx - 10, wy + 24, 20, 3.5);
+    }
+
+    // 6. Pitched Indigo/Violet Shingled Roof with Gold Trim
+    const roofTopY = y - 10;
+    const roofEaveY = wallY + 4;
+    ctx.beginPath();
+    ctx.moveTo(x - 6, roofEaveY);
+    ctx.lineTo(cx, roofTopY);
+    ctx.lineTo(x + w + 6, roofEaveY);
+    ctx.closePath();
+    const roofGrad = ctx.createLinearGradient(x, roofTopY, x + w, roofEaveY);
+    roofGrad.addColorStop(0, '#5b21b6');
+    roofGrad.addColorStop(0.55, '#4c1d95');
+    roofGrad.addColorStop(1, '#312e81');
+    ctx.fillStyle = roofGrad;
+    ctx.fill();
+    ctx.strokeStyle = '#1e1b4b';
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+
+    // Gold roof ridge & gable trim
+    ctx.beginPath();
+    ctx.moveTo(x - 4, roofEaveY);
+    ctx.lineTo(cx, roofTopY + 1);
+    ctx.lineTo(x + w + 4, roofEaveY);
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Subtle shingle lines on roof
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.lineWidth = 1.1;
+    for (let row = 1; row <= 3; row++) {
+      const t = row / 4;
+      const ry = roofTopY + (roofEaveY - roofTopY) * t;
+      const halfSpan = (w / 2 + 3) * t;
+      ctx.beginPath();
+      ctx.moveTo(cx - halfSpan + 6, ry);
+      ctx.lineTo(cx + halfSpan - 6, ry);
+      ctx.stroke();
+    }
+
+    // 7. Gable Open-Book Crest Emblem
+    const emblemY = roofTopY + 28;
+    ctx.beginPath();
+    ctx.arc(cx, emblemY, 12, 0, Math.PI * 2);
+    ctx.fillStyle = '#1e1b4b';
+    ctx.fill();
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    // Stylized open book pages inside crest
+    ctx.fillStyle = '#fef3c7';
+    ctx.beginPath();
+    ctx.moveTo(cx, emblemY - 3);
+    ctx.quadraticCurveTo(cx - 5, emblemY - 6, cx - 8, emblemY - 3);
+    ctx.lineTo(cx - 8, emblemY + 5);
+    ctx.quadraticCurveTo(cx - 4, emblemY + 3, cx, emblemY + 6);
+    ctx.quadraticCurveTo(cx + 4, emblemY + 3, cx + 8, emblemY + 5);
+    ctx.lineTo(cx + 8, emblemY - 3);
+    ctx.quadraticCurveTo(cx + 5, emblemY - 6, cx, emblemY - 3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#b45309';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // 8. Hanging warm lantern above doorway
+    const lanternY = dy - 1;
+    const glow = ctx.createRadialGradient(cx, lanternY, 1, cx, lanternY, 15);
+    glow.addColorStop(0, `rgba(253, 224, 71, ${0.55 * pulse})`);
+    glow.addColorStop(1, 'rgba(251, 191, 36, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(cx, lanternY, 15, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(cx, lanternY, 3, 0, Math.PI * 2);
+    ctx.fillStyle = '#fef08a';
+    ctx.fill();
+    ctx.strokeStyle = '#92400e';
+    ctx.lineWidth = 1;
+    ctx.stroke();
 
     ctx.restore();
   }
@@ -3157,7 +3446,11 @@ export class Lobby2D {
 
     // Compact floor prompt badge at bottom arc of ring
     let ringLabel = isInside ? '✨ READY' : 'STEP IN';
-    if (
+    if (zone.id === 'lexicon-library') {
+      const distToLib = Math.hypot(this.player.x - zone.ringX, this.player.y - zone.ringY);
+      const isNearLib = distToLib <= zone.ringR + 44;
+      ringLabel = isInside || isNearLib ? 'E / ENTER · OPEN' : 'CLICK / STEP IN';
+    } else if (
       (zone.id === 'word-chain' || zone.id === 'word-scramble') &&
       remoteInZoneCount > 0 &&
       !isInside
@@ -3188,6 +3481,7 @@ export class Lobby2D {
     if (zone.id === 'word-scramble') labelY = zone.obstacle.y + zone.obstacle.h + 30;
     if (zone.id === 'leaderboard') labelY = 278;
     if (zone.id === 'quest-dungeon') labelY = 104;
+    if (zone.id === 'lexicon-library') labelY = 532;
 
     ctx.save();
     const titleText = `${zone.icon} ${zone.shortTitle}`;
