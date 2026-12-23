@@ -53,7 +53,10 @@ import {
   computeIncomingEnemyDamage,
   updateEnemyBreakGauge,
   computeFlowSiphon,
-} from '../utils/dungeon-builds.js?v=20261239';
+  readAutoNextPref,
+  writeAutoNextPref,
+  getPostAnswerAdvanceDelayMs,
+} from '../utils/dungeon-builds.js?v=20261240';
 import { getWordStem } from './word-chain.js?v=20261235';
 
 const BASE_HP = 100;
@@ -389,6 +392,9 @@ export class QuestDungeonGame {
       qInput: document.getElementById('qd-answer-input'),
       fallbackMcqBtn: document.getElementById('qd-fallback-mcq-btn'),
       qFeedback: document.getElementById('qd-q-feedback'),
+      postAnswerBar: document.getElementById('qd-post-answer-bar'),
+      nextQuestionBtn: document.getElementById('qd-next-question-btn'),
+      autoNextToggle: document.getElementById('qd-auto-next-toggle'),
       hintBtn: document.getElementById('qd-hint-btn'),
       potionBtn: document.getElementById('qd-potion-btn'),
 
@@ -1142,6 +1148,18 @@ export class QuestDungeonGame {
     if (this.els.fallbackMcqBtn) {
       this.els.fallbackMcqBtn.addEventListener('click', () => {
         this.triggerBossMcqFallback();
+      });
+    }
+
+    if (this.els.nextQuestionBtn) {
+      this.els.nextQuestionBtn.addEventListener('click', () => {
+        this.advanceToNextQuestion();
+      });
+    }
+
+    if (this.els.autoNextToggle) {
+      this.els.autoNextToggle.addEventListener('click', () => {
+        this.toggleAutoNext();
       });
     }
 
@@ -2395,26 +2413,104 @@ export class QuestDungeonGame {
 
     this.updateBattleHud();
     this.persistActiveModeResume();
+    this.showPostAnswerControls(isCorrect);
+  }
 
-    setTimeout(() => {
-      if (!this.battleActive) return;
-      if (this.enemyHp <= 0 && this.answeredCorrectIds.size >= this.requiredLearnCount) {
-        this.handleStageVictory();
-      } else if (this.heroHp <= 0) {
-        this.handleStageDefeat();
-      } else {
-        const nextId = this.popNextQuestionId();
-        if (!nextId) {
-          this.enemyHp = 0;
-          this.handleStageVictory();
-          return;
-        }
-        this.activeQuestionId = nextId;
-        this.questionIdx += 1;
-        this.answeringLocked = false;
-        this.renderCurrentQuestion();
+  clearAdvanceTimer() {
+    if (this.advanceTimerId) {
+      clearTimeout(this.advanceTimerId);
+      this.advanceTimerId = null;
+    }
+  }
+
+  syncAutoNextButton() {
+    if (!this.els.autoNextToggle) return;
+    const enabled = readAutoNextPref(this.difficultyMode);
+    this.els.autoNextToggle.textContent = enabled ? 'Auto-Next: ON' : 'Auto-Next: OFF';
+    this.els.autoNextToggle.setAttribute('aria-pressed', String(enabled));
+    this.els.autoNextToggle.classList.toggle('qd-auto-next-btn--on', enabled);
+  }
+
+  toggleAutoNext() {
+    const nextEnabled = !readAutoNextPref(this.difficultyMode);
+    writeAutoNextPref(this.difficultyMode, nextEnabled);
+    this.sfx.playClick();
+    this.syncAutoNextButton();
+
+    // Update any active post-answer wait without touching retryQueue or clearedQuestionIds
+    if (this.battleActive && this.awaitingAdvance) {
+      this.clearAdvanceTimer();
+      const delayMs = getPostAnswerAdvanceDelayMs({
+        isCorrect: this.lastAnswerWasCorrect,
+        autoNext: nextEnabled,
+      });
+      if (delayMs !== null) {
+        this.advanceTimerId = setTimeout(() => {
+          this.advanceToNextQuestion();
+        }, delayMs);
       }
-    }, 1050);
+    }
+  }
+
+  showPostAnswerControls(isCorrect) {
+    this.clearAdvanceTimer();
+    this.awaitingAdvance = true;
+    this.lastAnswerWasCorrect = Boolean(isCorrect);
+
+    const willEndStage =
+      (this.enemyHp <= 0 && this.clearedQuestionIds.size >= this.requiredLearnCount) ||
+      this.heroHp <= 0;
+
+    if (this.els.nextQuestionBtn) {
+      this.els.nextQuestionBtn.textContent = willEndStage
+        ? this.heroHp <= 0
+          ? 'Continue →'
+          : 'Finish Stage →'
+        : 'Next Question →';
+      this.els.nextQuestionBtn.disabled = false;
+    }
+    this.syncAutoNextButton();
+    if (this.els.postAnswerBar) {
+      this.els.postAnswerBar.hidden = false;
+    }
+
+    const autoNextEnabled = readAutoNextPref(this.difficultyMode);
+    const delayMs = getPostAnswerAdvanceDelayMs({
+      isCorrect: this.lastAnswerWasCorrect,
+      autoNext: autoNextEnabled,
+    });
+    if (delayMs !== null) {
+      this.advanceTimerId = setTimeout(() => {
+        this.advanceToNextQuestion();
+      }, delayMs);
+    }
+  }
+
+  advanceToNextQuestion() {
+    if (!this.battleActive || !this.awaitingAdvance) return;
+    this.awaitingAdvance = false;
+    this.clearAdvanceTimer();
+    if (this.els.postAnswerBar) {
+      this.els.postAnswerBar.hidden = true;
+    }
+
+    if (this.enemyHp <= 0 && this.clearedQuestionIds.size >= this.requiredLearnCount) {
+      this.handleStageVictory();
+    } else if (this.heroHp <= 0) {
+      this.handleStageDefeat();
+    } else {
+      const nextId = this.popNextQuestionId();
+      if (!nextId) {
+        this.enemyHp = 0;
+        this.enemyShield = 0;
+        this.handleStageVictory();
+        return;
+      }
+      this.activeQuestionId = nextId;
+      this.questionIdx += 1;
+      this.answeringLocked = false;
+      this.renderCurrentQuestion();
+    }
   }
 
   useHint() {
@@ -3207,6 +3303,11 @@ export class QuestDungeonGame {
   }
 
   stopBattleLoop() {
+    this.clearAdvanceTimer();
+    this.awaitingAdvance = false;
+    if (this.els?.postAnswerBar) {
+      this.els.postAnswerBar.hidden = true;
+    }
     if (this.battleRafId) {
       cancelAnimationFrame(this.battleRafId);
       this.battleRafId = null;

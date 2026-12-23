@@ -1105,5 +1105,69 @@ export function computePacedRiposteHit({
   };
 }
 
+export const UI_PREFS_STORAGE_KEY = 'vocabhub_dungeon_ui_prefs_v1';
+export const AUTO_NEXT_CORRECT_DELAY_MS = 1000;
+export const AUTO_NEXT_WRONG_DELAY_MS = 2400;
+
+/**
+ * Reads the per-mode Auto-Next toggle preference from localStorage UI prefs
+ * (defaults to false / manual-first so learners can read feedback at their own pace).
+ */
+export function readAutoNextPref(mode = 'normal') {
+  const bucket = mode === 'nightmare' ? 'nightmare' : 'normal';
+  try {
+    if (typeof localStorage === 'undefined') return false;
+    const raw = localStorage.getItem(UI_PREFS_STORAGE_KEY);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object') {
+      return Boolean(parsed[bucket]);
+    }
+  } catch {
+    // Ignore storage access/parse errors
+  }
+  return false;
+}
+
+/**
+ * Persists the per-mode Auto-Next toggle preference in localStorage UI prefs
+ * without touching retryQueue, clearedQuestionIds, or dungeonLeaderboard.
+ */
+export function writeAutoNextPref(mode = 'normal', enabled = false) {
+  const bucket = mode === 'nightmare' ? 'nightmare' : 'normal';
+  let prefs = { normal: false, nightmare: false };
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const raw = localStorage.getItem(UI_PREFS_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          prefs = {
+            normal: Boolean(parsed.normal),
+            nightmare: Boolean(parsed.nightmare),
+          };
+        }
+      }
+      prefs[bucket] = Boolean(enabled);
+      localStorage.setItem(UI_PREFS_STORAGE_KEY, JSON.stringify(prefs));
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return prefs[bucket];
+}
+
+/**
+ * Computes the post-answer auto-advance delay:
+ * - null when Auto-Next is OFF (wait for explicit Next Question click)
+ * - 1000ms for correct answers when Auto-Next is ON
+ * - >= 2400ms for wrong answers when Auto-Next is ON
+ */
+export function getPostAnswerAdvanceDelayMs({ isCorrect = false, autoNext = false } = {}) {
+  if (!autoNext) return null;
+  return isCorrect ? AUTO_NEXT_CORRECT_DELAY_MS : AUTO_NEXT_WRONG_DELAY_MS;
+}
+
+
 
 

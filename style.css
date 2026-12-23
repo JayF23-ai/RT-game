@@ -4114,6 +4114,56 @@ input[type="text"]:focus {
   box-shadow: 0 2px 8px rgba(234, 88, 12, 0.28);
 }
 
+/* Manual-First Post-Answer Feedback Bar & Persistent Auto-Next Toggle */
+.qd-post-answer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1.5px solid #cbd5e1;
+}
+
+.qd-post-answer-bar[hidden] {
+  display: none;
+}
+
+.qd-next-q-btn {
+  flex: 1 1 150px;
+  min-height: 38px;
+  font-weight: 800;
+}
+
+.qd-auto-next-btn {
+  min-height: 36px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  color: #475569;
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.qd-auto-next-btn:hover {
+  border-color: #64748b;
+  color: #0f172a;
+}
+
+.qd-auto-next-btn--on {
+  background: #ecfdf5;
+  border-color: #10b981;
+  color: #065f46;
+}
+
 
 
 

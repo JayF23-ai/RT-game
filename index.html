@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=20261239" />
+  <link rel="stylesheet" href="style.css?v=20261240" />
 </head>
 <body>
   <div id="app">
@@ -574,6 +574,21 @@
 
             <p id="qd-q-feedback" class="qd-q-feedback" role="status" aria-live="polite"></p>
 
+            <div id="qd-post-answer-bar" class="qd-post-answer-bar" hidden>
+              <button type="button" id="qd-next-question-btn" class="btn btn--primary btn--sm qd-next-q-btn">
+                Next Question →
+              </button>
+              <button
+                type="button"
+                id="qd-auto-next-toggle"
+                class="qd-auto-next-btn"
+                aria-pressed="false"
+                title="Automatically advance after answering (1s correct, 2.4s wrong)"
+              >
+                Auto-Next: OFF
+              </button>
+            </div>
+
             <div class="qd-battle-tools">
               <button type="button" id="qd-hint-btn" class="btn btn--surface btn--sm">
                 💡 Hint (-12 pts · 2)
@@ -715,6 +730,6 @@
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   </div>
 
-  <script type="module" src="app.js?v=20261239"></script>
+  <script type="module" src="app.js?v=20261240"></script>
 </body>
 </html>

@@ -21,6 +21,11 @@ import {
   updateEnemyBreakGauge,
   computeFlowSiphon,
   inferQuestionVocabTag,
+  AUTO_NEXT_CORRECT_DELAY_MS,
+  AUTO_NEXT_WRONG_DELAY_MS,
+  readAutoNextPref,
+  writeAutoNextPref,
+  getPostAnswerAdvanceDelayMs,
 } from '../utils/dungeon-builds.js';
 import { mergeLeaderboardMilestone } from '../utils/dungeon-storage.js';
 
@@ -365,7 +370,45 @@ assert.ok(qdSrc.includes('this.els.qForm.hidden = true;'), 'Boss typing form mus
   assert.ok(html.includes('id="qd-break-badge"'), 'index.html must include #qd-break-badge');
 }
 
-console.log('ALL DUNGEON COMBAT, FLAWLESS, RETRY, HP PACING, CLOZE & NIGHTMARE PRESSURE TESTS PASSED!', {
+// 8. Manual-first Next Question button & persistent per-mode Auto-Next toggle
+{
+  assert.equal(getPostAnswerAdvanceDelayMs({ isCorrect: true, autoNext: false }), null);
+  assert.equal(getPostAnswerAdvanceDelayMs({ isCorrect: false, autoNext: false }), null);
+  assert.equal(getPostAnswerAdvanceDelayMs({ isCorrect: true, autoNext: true }), AUTO_NEXT_CORRECT_DELAY_MS);
+  assert.equal(AUTO_NEXT_CORRECT_DELAY_MS, 1000);
+  assert.ok(
+    getPostAnswerAdvanceDelayMs({ isCorrect: false, autoNext: true }) >= 2400 &&
+      AUTO_NEXT_WRONG_DELAY_MS >= 2400,
+    'Wrong-answer Auto-Next delay must be at least 2400ms'
+  );
+
+  // Per-mode localStorage UI pref isolation
+  const mem = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+    setItem: (k, v) => mem.set(k, String(v)),
+    removeItem: (k) => mem.delete(k),
+  };
+  assert.equal(readAutoNextPref('normal'), false, 'Default Auto-Next must be OFF (manual-first)');
+  assert.equal(readAutoNextPref('nightmare'), false);
+  writeAutoNextPref('nightmare', true);
+  assert.equal(readAutoNextPref('nightmare'), true);
+  assert.equal(readAutoNextPref('normal'), false, 'Toggling Nightmare Auto-Next must not alter Normal');
+  writeAutoNextPref('normal', true);
+  writeAutoNextPref('nightmare', false);
+  assert.equal(readAutoNextPref('normal'), true);
+  assert.equal(readAutoNextPref('nightmare'), false);
+
+  assert.ok(html.includes('id="qd-post-answer-bar"'), 'index.html must include #qd-post-answer-bar');
+  assert.ok(html.includes('id="qd-next-question-btn"'), 'index.html must include #qd-next-question-btn');
+  assert.ok(html.includes('id="qd-auto-next-toggle"'), 'index.html must include #qd-auto-next-toggle');
+  assert.ok(
+    qdSrc.includes('if (!this.battleActive || !this.awaitingAdvance) return;'),
+    'advanceToNextQuestion must guard against double-skipping'
+  );
+}
+
+console.log('ALL DUNGEON COMBAT, FLAWLESS, RETRY, HP PACING, CLOZE, NIGHTMARE & AUTO-NEXT TESTS PASSED!', {
   normalPerfect: normalPerfect.totalEarned,
   normalOneMiss: normalOneMiss.totalEarned,
   nmPerfectBoss: nmPerfectBoss.totalEarned,
