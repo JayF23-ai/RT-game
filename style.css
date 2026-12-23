@@ -4095,6 +4095,25 @@ input[type="text"]:focus {
   box-shadow: 0 2px 8px rgba(245, 158, 11, 0.22);
 }
 
+.qd-intent--hex {
+  background: #f5f3ff;
+  border-color: #8b5cf6;
+  color: #5b21b6;
+}
+
+.qd-break-pill {
+  background: #fff7ed;
+  border-color: #fdba74;
+  color: #9a3412;
+}
+
+.qd-break-pill--broken {
+  background: linear-gradient(135deg, #fef08a, #fb923c);
+  border-color: #ea580c;
+  color: #7c2d12;
+  box-shadow: 0 2px 8px rgba(234, 88, 12, 0.28);
+}
+
 
 
 

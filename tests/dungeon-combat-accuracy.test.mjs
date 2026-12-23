@@ -14,6 +14,13 @@ import {
   computePacedRiposteHit,
   formatClozePrompt,
   hasVietnameseText,
+  getEnemyIntent,
+  computePlayerMaxWard,
+  computeEnragedMultiplier,
+  computeIncomingEnemyDamage,
+  updateEnemyBreakGauge,
+  computeFlowSiphon,
+  inferQuestionVocabTag,
 } from '../utils/dungeon-builds.js';
 import { mergeLeaderboardMilestone } from '../utils/dungeon-storage.js';
 
@@ -299,7 +306,66 @@ assert.ok(qdSrc.includes('this.els.qForm.hidden = true;'), 'Boss typing form mus
   assert.ok(totalChecked >= 400, `Expected to verify >= 400 cloze renders, checked ${totalChecked}`);
 }
 
-console.log('ALL DUNGEON COMBAT, FLAWLESS ACCURACY, RETRY QUEUE, HP PACING & ENGLISH CLOZE TESTS PASSED!', {
+// 7. Nightmare enemy threat & combat pressure (Strike/Charge/Hex, Enraged scaling, WARD+PARRY, BREAK decay, Boss FLOW siphon)
+{
+  const strike = getEnemyIntent(0, 'normal', false, 1, { baseAtk: 14, floorNum: 3 });
+  const charge = getEnemyIntent(2, 'normal', false, 1, { baseAtk: 14, floorNum: 3 });
+  const hex = getEnemyIntent(1, 'cloze', true, 1, { baseAtk: 18, floorNum: 6 });
+  assert.equal(strike.id, 'strike');
+  assert.equal(charge.id, 'charge');
+  assert.equal(hex.id, 'hex');
+  assert.ok(charge.estDmg > strike.estDmg, 'Charge must escalate incoming damage over Strike');
+  assert.ok(charge.label.includes('DMG') && hex.label.includes('FLOW'), 'Intents must show clear DMG/FLOW numbers');
+
+  // Enraged late-floor scaling
+  const f1Mult = computeEnragedMultiplier('enraged', 1, true);
+  const f9Mult = computeEnragedMultiplier('enraged', 9, true);
+  const normalMult = computeEnragedMultiplier('enraged', 9, false);
+  assert.ok(f9Mult > f1Mult, `Floor 9 Enraged (${f9Mult}) must exceed Floor 1 (${f1Mult})`);
+  assert.equal(normalMult, 1.0, 'Normal mode must ignore Enraged scaling');
+
+  // Scholar Robe WARD absorbs before touching playerHp (and respects Guardian PARRY)
+  const robeWard = computePlayerMaxWard({ shield: { id: 'scholar-robe', archetype: 'scholar' } }, true);
+  assert.equal(robeWard, 24);
+  assert.equal(computePlayerMaxWard({ shield: { id: 'scholar-robe', archetype: 'scholar' } }, false), 0);
+
+  const absorbedHit = computeIncomingEnemyDamage({
+    rawDmg: 28,
+    isParry: true,
+    isNightmare: true,
+    currentWard: 24,
+    currentHp: 42,
+  });
+  // 28 * 0.45 = 13 mitigated -> fully absorbed by 24 WARD -> playerHp stays 42!
+  assert.equal(absorbedHit.wardAbsorbed, 13);
+  assert.equal(absorbedHit.hpDamage, 0);
+  assert.equal(absorbedHit.nextHp, 42);
+  assert.equal(absorbedHit.nextWard, 11);
+
+  // BREAK gauge builds on hits & decays on misses
+  const b1 = updateEnemyBreakGauge({ currentBreak: 40, isCorrect: true, isCrit: true, matchedVocabTag: true });
+  assert.equal(b1.nextBreak, 98);
+  const b2 = updateEnemyBreakGauge({ currentBreak: b1.nextBreak, isCorrect: true });
+  assert.equal(b2.triggeredBreak, true);
+  assert.equal(b2.isBroken, true);
+  const bMiss = updateEnemyBreakGauge({ currentBreak: 60, isCorrect: false });
+  assert.equal(bMiss.nextBreak, 30);
+  assert.equal(bMiss.isBroken, false);
+
+  // Boss FLOW siphon threatens OVERDRIVE at 100
+  const bossHexSiphon = computeFlowSiphon({ currentFlow: 100, isBoss: true, intent: hex });
+  assert.equal(bossHexSiphon.drained, 35);
+  assert.equal(bossHexSiphon.nextFlow, 65);
+
+  // vocabTag inference for Ironclad pierce
+  assert.equal(inferQuestionVocabTag({ direction: 'en-to-vi', prompt: 'carry out' }, 'idioms-phrasal-verbs'), 'phrasal');
+  assert.equal(inferQuestionVocabTag({ direction: 'vi-to-en', displayAnswer: 'break the ice' }, 'idioms-phrasal-verbs'), 'idiom');
+  assert.equal(inferQuestionVocabTag({ direction: 'en-to-vi', prompt: 'colleague' }, 'workplace'), 'stem');
+
+  assert.ok(html.includes('id="qd-break-badge"'), 'index.html must include #qd-break-badge');
+}
+
+console.log('ALL DUNGEON COMBAT, FLAWLESS, RETRY, HP PACING, CLOZE & NIGHTMARE PRESSURE TESTS PASSED!', {
   normalPerfect: normalPerfect.totalEarned,
   normalOneMiss: normalOneMiss.totalEarned,
   nmPerfectBoss: nmPerfectBoss.totalEarned,

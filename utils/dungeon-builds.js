@@ -416,15 +416,193 @@ export function getStageAffix(floorNum = 1, stageNum = 1, isBoss = false) {
 }
 
 /**
- * Determines the enemy's telegraphed intent (`strike` | `charge`) for the current turn.
+ * Infers a question's vocabTag (`stem` | `collocation` | `phrasal` | `idiom`)
+ * so equipped gear with matching vocabTag can pierce Ironclad resistance in Nightmare.
  */
-export function getEnemyIntent(turnIdx = 0, affixId = 'normal', isBoss = false, bossPhase = 1) {
-  const period =
-    affixId === 'enraged' || (isBoss && bossPhase >= 2) ? 2 : isBoss ? 3 : 3;
-  const isCharge = turnIdx > 0 && turnIdx % period === period - 1;
-  return isCharge
-    ? { id: 'charge', label: '🔥 Intent: Charge!', shortLabel: '🔥 Charge!', dmgMult: 1.45 }
-    : { id: 'strike', label: '⚔️ Intent: Strike', shortLabel: '⚔️ Strike', dmgMult: 1.0 };
+export function inferQuestionVocabTag(question, chapterId = '') {
+  if (!question || typeof question !== 'object') return 'stem';
+  if (['stem', 'collocation', 'phrasal', 'idiom'].includes(question.vocabTag)) {
+    return question.vocabTag;
+  }
+  const chLower = String(chapterId || '').toLowerCase();
+  const target = String(
+    question.direction === 'vi-to-en' ? question.displayAnswer : question.prompt
+  ).trim();
+  const words = target.split(/\s+/).filter(Boolean);
+  if (chLower.includes('idiom')) {
+    return words.length >= 3 ? 'idiom' : 'phrasal';
+  }
+  if (words.length >= 3) return 'idiom';
+  if (words.length === 2) {
+    const second = words[1].toLowerCase();
+    const particles = new Set(['up', 'out', 'off', 'in', 'on', 'down', 'over', 'away', 'back', 'through', 'for', 'into']);
+    return particles.has(second) ? 'phrasal' : 'collocation';
+  }
+  return 'stem';
+}
+
+/**
+ * Computes max WARD shield granted by Scholar armor (especially Preset 3 `scholar-robe`)
+ * in Nightmare mode. Absorbs incoming damage before touching playerHp.
+ */
+export function computePlayerMaxWard(equipped = {}, isNightmare = false) {
+  if (!isNightmare || !equipped || typeof equipped !== 'object') return 0;
+  const armor = equipped.shield || equipped.armor || null;
+  if (!armor) return 0;
+  if (armor.id === 'scholar-robe') return 24;
+  if (armor.archetype === 'scholar') return 12;
+  return 0;
+}
+
+/**
+ * Scales Enraged affix attack threat by floor number (late-floor escalation).
+ */
+export function computeEnragedMultiplier(affixId = 'normal', floorNum = 1, isNightmare = false) {
+  if (!isNightmare || affixId !== 'enraged') return 1.0;
+  const floorStep = Math.max(0, Math.min(8, (Number(floorNum) || 1) - 1));
+  return Number((1.2 + floorStep * 0.05).toFixed(2));
+}
+
+/**
+ * Determines the enemy's telegraphed intent (`strike` | `charge` | `hex`) with
+ * clear upcoming damage numbers for Nightmare combat pressure.
+ */
+export function getEnemyIntent(
+  turnIdx = 0,
+  affixId = 'normal',
+  isBoss = false,
+  bossPhase = 1,
+  { baseAtk = 12, floorNum = 1, missMult = 1 } = {}
+) {
+  const safeTurn = Math.max(0, Math.round(Number(turnIdx) || 0));
+  const phaseBonus = isBoss ? Math.max(0, (Number(bossPhase) || 1) - 1) * 3 : 0;
+  const enragedMult = computeEnragedMultiplier(affixId, floorNum, true);
+  const baseEst = Math.max(6, (Number(baseAtk) || 12) + phaseBonus) * enragedMult * (Number(missMult) || 1);
+
+  const chargePeriod = affixId === 'enraged' || (isBoss && bossPhase >= 2) ? 2 : 3;
+  const isHex =
+    safeTurn > 0 &&
+    ((isBoss && safeTurn % 3 === 1) || (affixId === 'cloze' && safeTurn % 3 === 1) || safeTurn % 4 === 3);
+  const isCharge = !isHex && safeTurn > 0 && safeTurn % chargePeriod === chargePeriod - 1;
+
+  if (isCharge) {
+    const dmgMult = isBoss ? 1.6 : 1.5;
+    const estDmg = Math.max(8, Math.round(baseEst * dmgMult));
+    return {
+      id: 'charge',
+      label: `🔥 Charge! (~${estDmg} DMG)`,
+      shortLabel: `🔥 Charge ~${estDmg}`,
+      dmgMult,
+      estDmg,
+      flowDrain: isBoss ? 25 : 10,
+    };
+  }
+  if (isHex) {
+    const dmgMult = 1.15;
+    const estDmg = Math.max(7, Math.round(baseEst * dmgMult));
+    const flowDrain = isBoss ? 35 : 22;
+    return {
+      id: 'hex',
+      label: `🔮 Hex (~${estDmg} DMG · -${flowDrain} FLOW)`,
+      shortLabel: `🔮 Hex ~${estDmg}`,
+      dmgMult,
+      estDmg,
+      flowDrain,
+    };
+  }
+  const estDmg = Math.max(6, Math.round(baseEst));
+  return {
+    id: 'strike',
+    label: `⚔️ Strike (~${estDmg} DMG)`,
+    shortLabel: `⚔️ Strike ~${estDmg}`,
+    dmgMult: 1.0,
+    estDmg,
+    flowDrain: isBoss ? 20 : 0,
+  };
+}
+
+/**
+ * Applies Guardian PARRY mitigation and WARD absorption (e.g. from `scholar-robe`)
+ * BEFORE touching playerHp.
+ */
+export function computeIncomingEnemyDamage({
+  rawDmg = 12,
+  isParry = false,
+  isNightmare = false,
+  currentWard = 0,
+  currentHp = 100,
+} = {}) {
+  const safeRaw = Math.max(1, Math.round(Number(rawDmg) || 12));
+  const mitigatedDmg = isParry
+    ? Math.max(3, Math.round(safeRaw * (isNightmare ? 0.45 : 0.5)))
+    : safeRaw;
+  const safeWard = isNightmare ? Math.max(0, Math.round(Number(currentWard) || 0)) : 0;
+  const wardAbsorbed = Math.min(safeWard, mitigatedDmg);
+  const nextWard = safeWard - wardAbsorbed;
+  const hpDamage = Math.max(0, mitigatedDmg - wardAbsorbed);
+  const nextHp = Math.max(0, Math.round(Number(currentHp) || 0) - hpDamage);
+
+  return {
+    mitigatedDmg,
+    wardAbsorbed,
+    nextWard,
+    hpDamage,
+    nextHp,
+  };
+}
+
+/**
+ * Updates enemy BREAK gauge (0..100) in Nightmare mode:
+ * correct hits build BREAK; misses decay BREAK instead of freezing enemy HP at 1.
+ */
+export function updateEnemyBreakGauge({
+  currentBreak = 0,
+  isCorrect = true,
+  isCrit = false,
+  isOverdrive = false,
+  brokeCharge = false,
+  matchedVocabTag = false,
+} = {}) {
+  const safeCur = Math.max(0, Math.min(100, Math.round(Number(currentBreak) || 0)));
+  if (isCorrect) {
+    const gain =
+      34 + (isCrit ? 12 : 0) + (isOverdrive ? 20 : 0) + (brokeCharge ? 14 : 0) + (matchedVocabTag ? 12 : 0);
+    const nextBreak = Math.min(100, safeCur + gain);
+    return {
+      nextBreak,
+      delta: nextBreak - safeCur,
+      triggeredBreak: safeCur < 100 && nextBreak >= 100,
+      isBroken: nextBreak >= 100,
+    };
+  }
+  // Miss decays BREAK gauge by 30 (never freezing HP at 1)
+  const decay = 30;
+  const nextBreak = Math.max(0, safeCur - decay);
+  return {
+    nextBreak,
+    delta: nextBreak - safeCur,
+    triggeredBreak: false,
+    isBroken: false,
+  };
+}
+
+/**
+ * Computes Boss / Hex FLOW siphon on a miss in Nightmare mode (threatening OVERDRIVE at 100).
+ */
+export function computeFlowSiphon({
+  currentFlow = 0,
+  isBoss = false,
+  intent = null,
+} = {}) {
+  const safeFlow = Math.max(0, Math.min(100, Math.round(Number(currentFlow) || 0)));
+  if (safeFlow <= 0) return { nextFlow: 0, drained: 0 };
+  const intentDrain = Number(intent?.flowDrain) || 0;
+  const baseDrain = isBoss ? Math.max(25, intentDrain) : Math.max(intentDrain, Math.ceil(safeFlow * 0.5));
+  const nextFlow = Math.max(0, safeFlow - baseDrain);
+  return {
+    nextFlow,
+    drained: safeFlow - nextFlow,
+  };
 }
 
 const VIETNAMESE_CHAR_RE =

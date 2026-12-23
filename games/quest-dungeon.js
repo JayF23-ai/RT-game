@@ -47,7 +47,13 @@ import {
   computePacedEnemyPool,
   computePacedEnemyHit,
   computePacedRiposteHit,
-} from '../utils/dungeon-builds.js?v=20261238';
+  inferQuestionVocabTag,
+  computePlayerMaxWard,
+  computeEnragedMultiplier,
+  computeIncomingEnemyDamage,
+  updateEnemyBreakGauge,
+  computeFlowSiphon,
+} from '../utils/dungeon-builds.js?v=20261239';
 import { getWordStem } from './word-chain.js?v=20261235';
 
 const BASE_HP = 100;
@@ -314,10 +320,15 @@ export class QuestDungeonGame {
 
     this.heroHp = BASE_HP;
     this.heroMaxHp = BASE_HP;
+    this.playerWard = 0;
+    this.playerWardMax = 0;
     this.enemyHp = 180;
     this.enemyMaxHp = 180;
     this.enemyShield = 0;
     this.enemyShieldMax = 0;
+    this.enemyBreak = 0;
+    this.isEnemyBroken = false;
+    this.currentFloorNum = 1;
     this.enemyMeta = { name: 'Monster', icon: '👾', atk: 12 };
 
     // Battle Canvas VFX state
@@ -361,6 +372,7 @@ export class QuestDungeonGame {
       battleTactics: document.getElementById('qd-battle-tactics'),
       affixBadge: document.getElementById('qd-affix-badge'),
       intentBadge: document.getElementById('qd-intent-badge'),
+      breakBadge: document.getElementById('qd-break-badge'),
       flowBadge: document.getElementById('qd-flow-badge'),
       battleCanvas: document.getElementById('qd-battle-canvas'),
       dmgReadout: document.getElementById('qd-dmg-readout'),
@@ -1450,6 +1462,11 @@ export class QuestDungeonGame {
       1,
       this.chaptersIndex.findIndex((c) => c.id === ch.id) + 1
     );
+    this.currentFloorNum = floorNum;
+    this.playerWardMax = computePlayerMaxWard(this.getResolvedEquipped(), isNightmare);
+    this.playerWard = this.playerWardMax;
+    this.enemyBreak = 0;
+    this.isEnemyBroken = false;
     const sanitizedResume = isNightmare
       ? sanitizeDemoResume(this.saveData.demoResume, {
           maxFloor: this.getTotalFloors(),
@@ -1470,8 +1487,12 @@ export class QuestDungeonGame {
       ? getStageAffix(floorNum, stageNum, this.isBossStage)
       : AFFIX_META.normal;
     this.currentIntent = isNightmare
-      ? getEnemyIntent(0, this.currentAffix.id, this.isBossStage, this.bossPhase)
-      : { id: 'strike', label: '⚔️ Intent: Strike', shortLabel: '⚔️ Strike', dmgMult: 1.0 };
+      ? getEnemyIntent(0, this.currentAffix.id, this.isBossStage, this.bossPhase, {
+          baseAtk: Number(this.enemyMeta?.atk) || 12,
+          floorNum,
+          missMult: stats.build.missDamageMultiplier,
+        })
+      : { id: 'strike', label: '⚔️ Strike', shortLabel: '⚔️ Strike', dmgMult: 1.0, flowDrain: 0 };
     this.stageScore = 0;
     this.combo = 0;
     this.hintsLeft = this.isBossStage ? 3 : 2;
@@ -1783,9 +1804,20 @@ export class QuestDungeonGame {
       }
       if (this.els.intentBadge && this.currentIntent) {
         this.els.intentBadge.textContent = this.currentIntent.label;
-        this.els.intentBadge.className = `qd-tactic-pill ${
-          this.currentIntent.id === 'charge' ? 'qd-intent--charge' : 'qd-intent--strike'
-        }`;
+        const intentCls =
+          this.currentIntent.id === 'charge'
+            ? 'qd-intent--charge'
+            : this.currentIntent.id === 'hex'
+              ? 'qd-intent--hex'
+              : 'qd-intent--strike';
+        this.els.intentBadge.className = `qd-tactic-pill ${intentCls}`;
+      }
+      if (this.els.breakBadge) {
+        const breakPct = Math.max(0, Math.min(100, Math.round(this.enemyBreak || 0)));
+        this.els.breakBadge.textContent = this.isEnemyBroken
+          ? '💥 BROKEN! (+25%)'
+          : `💥 BREAK ${breakPct}%`;
+        this.els.breakBadge.classList.toggle('qd-break-pill--broken', this.isEnemyBroken);
       }
       if (this.els.flowBadge) {
         const flowPct = Math.max(0, Math.min(100, Math.round(this.flow || 0)));
@@ -1819,9 +1851,14 @@ export class QuestDungeonGame {
           this.turnCount,
           this.currentAffix?.id || 'normal',
           this.isBossStage,
-          this.bossPhase
+          this.bossPhase,
+          {
+            baseAtk: Number(this.enemyMeta?.atk) || 12,
+            floorNum: this.currentFloorNum,
+            missMult: build.missDamageMultiplier,
+          }
         )
-      : { id: 'strike', label: '⚔️ Intent: Strike', shortLabel: '⚔️ Strike', dmgMult: 1.0 };
+      : { id: 'strike', label: '⚔️ Strike', shortLabel: '⚔️ Strike', dmgMult: 1.0, flowDrain: 0 };
 
     const isTypingChallenge = Boolean(isNightmare && this.isBossStage && q.isBossTyping);
     const isBonusQ = Boolean(isNightmare && (q.isBonus || q.noDamageOnMiss));
@@ -2018,20 +2055,70 @@ export class QuestDungeonGame {
         }
       }
 
+      const eq = this.getResolvedEquipped();
+      const qVocabTag = inferQuestionVocabTag(q, chId);
+      const equippedTags = [eq.weapon, eq.shield, eq.charm]
+        .filter(Boolean)
+        .map((it) => it.vocabTag);
+      const matchedVocabTag = isNightmare && equippedTags.includes(qVocabTag);
+
+      let breakTriggered = false;
+      const wasBroken = isNightmare && this.isEnemyBroken;
+      if (isNightmare) {
+        if (wasBroken) {
+          this.isEnemyBroken = false;
+          this.enemyBreak = 0;
+        } else {
+          const brk = updateEnemyBreakGauge({
+            currentBreak: this.enemyBreak,
+            isCorrect: true,
+            isCrit,
+            isOverdrive,
+            brokeCharge: this.currentIntent?.id === 'charge',
+            matchedVocabTag,
+          });
+          this.enemyBreak = brk.nextBreak;
+          this.isEnemyBroken = brk.isBroken;
+          breakTriggered = brk.triggeredBreak;
+        }
+        // Recharge Scholar WARD modestly on crit or Scholar hits
+        if (this.playerWardMax > 0 && (isCrit || build.coreId === 'scholar')) {
+          this.playerWard = Math.min(this.playerWardMax, this.playerWard + 4);
+        }
+      }
+
       const comboMult = 1 + Math.min(0.55, (this.combo - 1) * 0.12);
       const overdriveMult = isOverdrive ? 1.45 : 1;
+      const brokenMult = wasBroken || breakTriggered ? 1.25 : 1;
       const typingBurstMult =
         isNightmare && viaTyping && !this.fallbackUsed
           ? build.coreId === 'striker'
             ? 1.25
             : 1.15
           : 1;
-      const ironcladMult =
-        isNightmare && this.currentAffix?.id === 'ironclad' && !isCrit && !isOverdrive ? 0.75 : 1;
+      const ironcladActive =
+        isNightmare &&
+        this.currentAffix?.id === 'ironclad' &&
+        !wasBroken &&
+        !breakTriggered &&
+        !matchedVocabTag &&
+        !isCrit &&
+        !isOverdrive;
+      const ironcladPierced =
+        isNightmare &&
+        this.currentAffix?.id === 'ironclad' &&
+        (wasBroken || breakTriggered || matchedVocabTag);
+      const ironcladMult = ironcladActive ? 0.7 : 1;
       const rawDamage = Math.max(
         6,
         Math.round(
-          stats.atk * comboMult * (isCrit ? 1.55 : 1) * overdriveMult * typingBurstMult * ironcladMult
+          stats.atk *
+            comboMult *
+            (isCrit ? 1.55 : 1) *
+            overdriveMult *
+            brokenMult *
+            typingBurstMult *
+            ironcladMult
         )
       );
       const remainingAfter = Math.max(0, this.requiredLearnCount - this.clearedQuestionIds.size);
@@ -2076,13 +2163,15 @@ export class QuestDungeonGame {
       this.heroAnimTimer = 0.42;
       this.enemyAnim = 'hurt';
       this.enemyAnimTimer = 0.4;
-      this.shakeTimer = isOverdrive ? 0.34 : isCrit ? 0.28 : 0.14;
-      this.sfx.playHit(isCrit || isOverdrive);
+      this.shakeTimer = isOverdrive || breakTriggered ? 0.34 : isCrit ? 0.28 : 0.14;
+      this.sfx.playHit(isCrit || isOverdrive || breakTriggered);
 
       if (isBonusQ && bonusAward > 0) {
         this.spawnFloatingText(`BONUS! +${bonusAward} pts`, 180, 48, '#A855F7', 16);
       }
-      if (shieldBroke) {
+      if (breakTriggered) {
+        this.spawnFloatingText('💥 BREAK!', 244, 42, '#FB923C', 15);
+      } else if (shieldBroke) {
         this.spawnFloatingText('🛡️ SHIELD BREAK!', 244, 44, '#38BDF8', 14);
       }
       if (isOverdrive) {
@@ -2109,13 +2198,15 @@ export class QuestDungeonGame {
         const tags = [
           isOverdrive ? 'OVERDRIVE' : '',
           isCrit ? 'CRIT!' : '',
+          breakTriggered ? 'BREAK!' : '',
           shieldBroke ? 'SHIELD BREAK' : '',
-          this.currentAffix?.id === 'ironclad' && !isCrit && !isOverdrive ? 'Ironclad -25%' : '',
+          ironcladPierced ? `PIERCE (${qVocabTag})` : '',
+          ironcladActive ? 'Ironclad -30%' : '',
         ].filter(Boolean);
         const tagSuffix = tags.length ? ` · ${tags.join(' ')}` : '';
         this.setDamageReadout(
           `⚔️ Base ${BASE_ATK} + Gear/Class +${gearClassAtk}${modPart} = ${damage} DMG${tagSuffix}`,
-          isCrit || isOverdrive ? 'crit' : 'hit'
+          isCrit || isOverdrive || breakTriggered ? 'crit' : 'hit'
         );
       } else {
         this.setDamageReadout(
@@ -2159,7 +2250,7 @@ export class QuestDungeonGame {
       this.els.qFeedback.textContent = `${t('qd.correctFeedback', { meaning: q.meaning })} — ${q.explanation}`;
       this.els.qFeedback.className = 'qd-q-feedback qd-q-feedback--ok';
     } else if (isBonusQ) {
-      // Zero HP loss & zero combo/FLOW/accuracy loss on Bonus / Discovery questions
+      // Zero HP loss & zero combo/FLOW/BREAK/accuracy loss on Bonus / Discovery questions
       this.clearedQuestionIds.add(q.id);
       this.learnedQuestionIds.add(q.id);
       this.retryQueue = this.retryQueue.filter((id) => id !== q.id);
@@ -2175,8 +2266,26 @@ export class QuestDungeonGame {
     } else {
       this.combo = 0;
       this.missCount += 1;
+      let flowDrained = 0;
+      let breakDecayed = 0;
       if (isNightmare) {
-        this.flow = Math.floor(this.flow * 0.5);
+        // Boss / Hex FLOW siphon on miss (threatening OVERDRIVE at 100)
+        const siphon = computeFlowSiphon({
+          currentFlow: this.flow,
+          isBoss: this.isBossStage,
+          intent: this.currentIntent,
+        });
+        this.flow = siphon.nextFlow;
+        flowDrained = siphon.drained;
+
+        // Miss decays enemy BREAK gauge instead of freezing enemy HP at 1
+        const brk = updateEnemyBreakGauge({
+          currentBreak: this.enemyBreak,
+          isCorrect: false,
+        });
+        breakDecayed = Math.abs(brk.delta);
+        this.enemyBreak = brk.nextBreak;
+        this.isEnemyBroken = brk.isBroken;
       }
       // Requeue ONLY this missed question (never reset prior clearedQuestionIds)
       this.retryCounts[q.id] = (Number(this.retryCounts[q.id]) || 0) + 1;
@@ -2202,30 +2311,47 @@ export class QuestDungeonGame {
       const isParry = hasShield && Math.random() < parryChance;
 
       const phaseAtkBonus = this.isBossStage ? (this.bossPhase - 1) * 3 : 0;
-      const enragedMult = isNightmare && this.currentAffix?.id === 'enraged' ? 1.2 : 1;
+      const enragedMult = computeEnragedMultiplier(this.currentAffix?.id, this.currentFloorNum, isNightmare);
       const intentMult = isNightmare ? this.currentIntent?.dmgMult || 1 : 1;
       const missMult = isNightmare ? build.missDamageMultiplier : 1;
       const rawDmg = Math.round(
         ((Number(this.enemyMeta.atk) || 12) + phaseAtkBonus) * enragedMult * intentMult * missMult
       );
-      const takenDmg = isParry ? Math.max(3, Math.round(rawDmg * (isNightmare ? 0.45 : 0.5))) : rawDmg;
+      const incoming = computeIncomingEnemyDamage({
+        rawDmg,
+        isParry,
+        isNightmare,
+        currentWard: this.playerWard,
+        currentHp: this.heroHp,
+      });
 
-      this.heroHp = Math.max(0, this.heroHp - takenDmg);
+      this.playerWard = incoming.nextWard;
+      this.heroHp = incoming.nextHp;
+      const takenDmg = incoming.hpDamage;
       this.enemyAnim = 'attack';
       this.enemyAnimTimer = 0.42;
       this.heroAnim = 'hurt';
       this.heroAnimTimer = 0.45;
-      this.shakeTimer = 0.26;
-      this.redFlashAlpha = 0.42;
-      this.sfx.playHurt(isParry);
+      this.shakeTimer = isCharge ? 0.34 : 0.26;
+      this.redFlashAlpha = takenDmg > 0 ? 0.42 : 0.14;
+      this.sfx.playHurt(isParry || incoming.wardAbsorbed > 0);
 
-      this.spawnFloatingText(
-        isParry ? `PARRY -${takenDmg} HP` : `-${takenDmg} HP`,
-        96,
-        72,
-        isParry ? '#38BDF8' : '#EF4444',
-        16
-      );
+      if (incoming.wardAbsorbed > 0 && takenDmg === 0) {
+        this.spawnFloatingText(`🛡️ WARD -${incoming.wardAbsorbed}`, 96, 72, '#A78BFA', 15);
+      } else if (incoming.wardAbsorbed > 0) {
+        this.spawnFloatingText(`WARD -${incoming.wardAbsorbed} · -${takenDmg} HP`, 96, 72, '#C084FC', 14);
+      } else {
+        this.spawnFloatingText(
+          isParry ? `PARRY -${takenDmg} HP` : `-${takenDmg} HP`,
+          96,
+          72,
+          isParry ? '#38BDF8' : '#EF4444',
+          16
+        );
+      }
+      if (flowDrained > 0) {
+        this.spawnFloatingText(`⚡ -${flowDrained} FLOW`, 96, 52, '#C084FC', 13);
+      }
 
       // Guardian / Inquisitor RIPOSTE counter-strike on Charge telegraph (Nightmare only)
       let riposteDmg = 0;
@@ -2248,10 +2374,13 @@ export class QuestDungeonGame {
       }
 
       if (isNightmare) {
+        const wardNote = incoming.wardAbsorbed > 0 ? ` · 🛡️ WARD -${incoming.wardAbsorbed}` : '';
         const riposteNote = riposteDmg > 0 ? ` · RIPOSTE -${riposteDmg}` : '';
+        const flowNote = flowDrained > 0 ? ` · ⚡ -${flowDrained} FLOW` : '';
+        const breakNote = breakDecayed > 0 ? ` · BREAK -${breakDecayed}%` : '';
         this.setDamageReadout(
-          `🛡️ Enemy Hit: -${takenDmg} HP${isParry ? ' (PARRY)' : ''}${riposteNote} · Misses: ${this.missCount}`,
-          'hurt'
+          `🛡️ ${this.currentIntent?.shortLabel || 'Enemy Hit'}: -${takenDmg} HP${isParry ? ' (PARRY)' : ''}${wardNote}${riposteNote}${flowNote}${breakNote}`,
+          incoming.wardAbsorbed > 0 && takenDmg === 0 ? 'safe' : 'hurt'
         );
       } else {
         this.setDamageReadout(
@@ -3225,8 +3354,21 @@ export class QuestDungeonGame {
     }
     ctx.restore();
 
-    // HP Bars (Hero left, Enemy right) + optional Nightmare Boss Phase Shield bar
+    // HP Bars (Hero left, Enemy right) + optional Nightmare WARD & Boss Phase Shield bars
     this.drawBattleHpBar(ctx, 14, 12, 148, this.playerProfile.name, this.heroHp, this.heroMaxHp, '#22C55E');
+    if (this.isNightmareMode() && this.playerWardMax > 0 && this.playerWard > 0) {
+      const wRatio = Math.max(0, Math.min(1, this.playerWard / Math.max(1, this.playerWardMax)));
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+      ctx.fillRect(14, 38, 148, 6);
+      ctx.fillStyle = '#A78BFA';
+      ctx.fillRect(15, 39, 146 * wRatio, 4);
+      ctx.fillStyle = '#EDE9FE';
+      ctx.font = '700 8.5px "Be Vietnam Pro", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(`🛡️ WARD ${this.playerWard}`, 14, 52);
+      ctx.restore();
+    }
     this.drawBattleHpBar(ctx, 198, 12, 148, this.enemyMeta.name, this.enemyHp, this.enemyMaxHp, '#EF4444');
     if (this.isNightmareMode() && this.enemyShieldMax > 0 && this.enemyShield > 0) {
       const sRatio = Math.max(0, Math.min(1, this.enemyShield / Math.max(1, this.enemyShieldMax)));
