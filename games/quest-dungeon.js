@@ -56,7 +56,11 @@ import {
   readAutoNextPref,
   writeAutoNextPref,
   getPostAnswerAdvanceDelayMs,
-} from '../utils/dungeon-builds.js?v=20261240';
+  readLexiconCollapsedChapters,
+  writeLexiconCollapsedChapters,
+  isLexiconChapterExpanded,
+  resolveLexiconAccordionStates,
+} from '../utils/dungeon-builds.js?v=20261242';
 import { getWordStem } from './word-chain.js?v=20261235';
 
 const BASE_HP = 100;
@@ -1209,7 +1213,12 @@ export class QuestDungeonGame {
       this.els.lexiconFilters.addEventListener('click', (e) => {
         const chip = e.target.closest('[data-mastery]');
         if (!chip) return;
-        this.lexiconMastery = chip.dataset.mastery || 'all';
+        const nextMastery = chip.dataset.mastery || 'all';
+        this.lexiconMastery = nextMastery;
+        if (nextMastery === 'all') {
+          this.lexiconSearch = '';
+          if (this.els.lexiconSearch) this.els.lexiconSearch.value = '';
+        }
         this.renderLexiconModal();
       });
     }
@@ -3730,16 +3739,26 @@ export class QuestDungeonGame {
 
     const sortedGroups = Array.from(groupsMap.values()).sort((a, b) => a.order - b.order);
     const hasActiveFilterOrSearch = Boolean((query && query.length > 0) || this.lexiconMastery !== 'all');
-    const collapsedIds = readLexiconCollapsedChapters();
-    const collapsedSet = new Set(collapsedIds);
+    const rawCollapsedIds = readLexiconCollapsedChapters();
+    const chapterIds = sortedGroups.map((g) => g.chapterId);
+    const { expandedMap, sanitizedCollapsed } = resolveLexiconAccordionStates({
+      chapterIds,
+      collapsedIds: rawCollapsedIds,
+      hasActiveFilterOrSearch,
+      allowAllCollapsed: false,
+    });
+    if (
+      !hasActiveFilterOrSearch &&
+      JSON.stringify(sanitizedCollapsed) !== JSON.stringify(rawCollapsedIds)
+    ) {
+      writeLexiconCollapsedChapters(sanitizedCollapsed);
+    }
+    const collapsedSet = new Set(sanitizedCollapsed);
+    this.els.lexiconBody.dataset.activeTab = 'vocab';
 
     const groupStates = sortedGroups.map((grp) => ({
       grp,
-      expanded: isLexiconChapterExpanded({
-        chapterId: grp.chapterId,
-        collapsedIds,
-        hasActiveFilterOrSearch,
-      }),
+      expanded: Boolean(expandedMap[grp.chapterId]),
     }));
 
     const anyExpanded = groupStates.some((g) => g.expanded);

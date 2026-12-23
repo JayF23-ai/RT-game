@@ -3571,17 +3571,23 @@ input[type="text"]:focus {
 
 .qd-lex-group__count {
   flex: 0 0 auto;
-  min-width: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 22px;
   text-align: center;
   font-size: 0.72rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-  line-height: 1.25;
+  letter-spacing: 0;
+  line-height: 1;
   white-space: nowrap;
-  padding: 2px 8px;
+  padding: 0 9px;
   border-radius: 999px;
   background: #e2e8f0;
   color: #334155;
+  box-sizing: border-box;
 }
 
 .qd-lex-group__grid {

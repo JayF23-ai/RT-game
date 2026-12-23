@@ -29,6 +29,7 @@ import {
   readLexiconCollapsedChapters,
   writeLexiconCollapsedChapters,
   isLexiconChapterExpanded,
+  resolveLexiconAccordionStates,
 } from '../utils/dungeon-builds.js';
 import { mergeLeaderboardMilestone } from '../utils/dungeon-storage.js';
 
@@ -446,6 +447,28 @@ assert.ok(qdSrc.includes('this.els.qForm.hidden = true;'), 'Boss typing form mus
   assert.ok(qdSrc.includes('id="qd-lex-bulk-toggle"'), 'Lexicon must include Collapse All / Expand All control');
   assert.ok(cssSrc.includes('.qd-lex-group__grid[hidden]'), 'Hidden accordion grid must collapse via CSS');
   assert.ok(cssSrc.includes('font-variant-numeric: tabular-nums'), 'Count badge must use tabular-nums to prevent digit overlap');
+
+  // Safe accordion fallback & migration (never leave all chapters hidden on open; prune stale IDs)
+  const migrated = resolveLexiconAccordionStates({
+    chapterIds: ['workplace', 'travel', 'movies'],
+    collapsedIds: ['workplace', 'travel', 'movies', 'stale_legacy_chapter'],
+    hasActiveFilterOrSearch: false,
+    allowAllCollapsed: false,
+  });
+  assert.equal(migrated.expandedMap.workplace, true, 'First chapter must auto-expand if saved state hid all chapters');
+  assert.equal(migrated.expandedMap.travel, false);
+  assert.equal(migrated.expandedMap.movies, false);
+  assert.deepEqual(migrated.sanitizedCollapsed, ['travel', 'movies'], 'Stale chapter IDs must be pruned');
+
+  // Verify quest-dungeon.js imports all Lexicon accordion helpers (prevents ReferenceError!)
+  const importHeader = qdSrc.slice(0, 2200);
+  for (const sym of [
+    'readLexiconCollapsedChapters',
+    'writeLexiconCollapsedChapters',
+    'resolveLexiconAccordionStates',
+  ]) {
+    assert.ok(importHeader.includes(sym), `quest-dungeon.js must import ${sym}`);
+  }
 }
 
 console.log('ALL DUNGEON COMBAT, FLAWLESS, RETRY, HP PACING, CLOZE, NIGHTMARE, AUTO-NEXT & LEXICON ACCORDION TESTS PASSED!', {

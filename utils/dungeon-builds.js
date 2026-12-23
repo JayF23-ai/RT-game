@@ -1232,6 +1232,58 @@ export function isLexiconChapterExpanded({
   return !collapsedSet.has(cleanId);
 }
 
+/**
+ * Resolves safe expanded/collapsed states for Lexicon chapter accordions.
+ * - Prunes stale/mismatched chapter IDs from persisted collapsedIds.
+ * - Auto-expands all matching chapters when search or mastery filter is active.
+ * - When idle (allowAllCollapsed = false) and saved state would hide ALL chapters,
+ *   falls back to expanding the first matching chapter so the modal never looks blank.
+ */
+export function resolveLexiconAccordionStates({
+  chapterIds = [],
+  collapsedIds = [],
+  hasActiveFilterOrSearch = false,
+  allowAllCollapsed = false,
+} = {}) {
+  const validIds = Array.from(
+    new Set((Array.isArray(chapterIds) ? chapterIds : []).map((id) => String(id || '').trim()).filter(Boolean))
+  );
+  const validSet = new Set(validIds);
+  const sanitizedCollapsed = Array.from(
+    new Set(
+      (Array.isArray(collapsedIds) ? collapsedIds : [])
+        .map((id) => String(id || '').trim())
+        .filter((id) => id && validSet.has(id))
+    )
+  );
+
+  if (validIds.length === 0) {
+    return { expandedMap: {}, sanitizedCollapsed: [] };
+  }
+
+  if (hasActiveFilterOrSearch) {
+    const expandedMap = {};
+    for (const id of validIds) expandedMap[id] = true;
+    return { expandedMap, sanitizedCollapsed };
+  }
+
+  const collapsedSet = new Set(sanitizedCollapsed);
+  // Safe fallback: if saved collapsed state hides ALL chapters on open, expand the first chapter
+  if (!allowAllCollapsed && validIds.every((id) => collapsedSet.has(id))) {
+    collapsedSet.delete(validIds[0]);
+  }
+
+  const expandedMap = {};
+  for (const id of validIds) {
+    expandedMap[id] = !collapsedSet.has(id);
+  }
+  return {
+    expandedMap,
+    sanitizedCollapsed: Array.from(collapsedSet),
+  };
+}
+
+
 
 
 
