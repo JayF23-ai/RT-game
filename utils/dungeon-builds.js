@@ -847,13 +847,40 @@ export function computeStageRewards({
 
 export const RESUME_STORAGE_PREFIX = 'vocabhub_dungeon_resume_v1_';
 
+export function generateRunId() {
+  return `run_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
 export function getResumeStorageKey(nickname) {
   return `${RESUME_STORAGE_PREFIX}${nicknameToKey(nickname || 'guest') || 'guest'}`;
 }
 
+export function sanitizeCheckpointLoadout(rawLoadout, itemsById = null) {
+  if (!rawLoadout || typeof rawLoadout !== 'object') return null;
+  const pickSlot = (val, slot) => {
+    const rawId =
+      typeof val === 'string'
+        ? val.trim()
+        : val && typeof val === 'object' && typeof val.id === 'string'
+          ? val.id.trim()
+          : '';
+    if (!rawId) return null;
+    if (itemsById instanceof Map ? itemsById.has(rawId) : Boolean(itemsById && typeof itemsById === 'object' && itemsById[rawId])) {
+      return rawId;
+    }
+    const fallback = resolveFallbackItem(rawId, slot);
+    return fallback ? fallback.id : rawId;
+  };
+  const weapon = pickSlot(rawLoadout.weapon, 'weapon');
+  const shield = pickSlot(rawLoadout.shield || rawLoadout.armor, 'shield');
+  const charm = pickSlot(rawLoadout.charm, 'charm');
+  if (!weapon && !shield && !charm) return null;
+  return { weapon, shield, charm };
+}
+
 export function sanitizeModeResumeBucket(
   raw,
-  { validQuestionIds = null, maxFloor = 9, maxHp = 100, isNightmare = false } = {}
+  { validQuestionIds = null, maxFloor = 9, maxHp = 100, maxWard = 100, isNightmare = false, itemsById = null } = {}
 ) {
   if (!raw || typeof raw !== 'object') return null;
   const chapterId = String(raw.chapterId || '').trim();
@@ -892,26 +919,50 @@ export function sanitizeModeResumeBucket(
     }
   }
 
+  const missedQuestionIds = Array.from(
+    new Set((Array.isArray(raw.missedQuestionIds) ? raw.missedQuestionIds : []).filter(filterId))
+  );
+  const fallbackQuestionIds = Array.from(
+    new Set((Array.isArray(raw.fallbackQuestionIds) ? raw.fallbackQuestionIds : []).filter(filterId))
+  );
+
   const safeMaxFloor = Math.max(1, Number(maxFloor) || 1);
   const safeMaxHp = Math.max(1, Number(maxHp) || 100);
+  const safeMaxWard = Math.max(0, Math.round(Number(maxWard) || 0));
   const currentFloor = Math.max(1, Math.min(safeMaxFloor, Math.round(Number(raw.currentFloor) || 1)));
+  const questionIndex = Math.max(0, Math.min(99, Math.round(Number(raw.questionIndex) || 0)));
   const playerHp = Math.max(1, Math.min(safeMaxHp, Math.round(Number(raw.playerHp) || safeMaxHp)));
   const flow = isNightmare ? Math.max(0, Math.min(100, Math.round(Number(raw.flow) || 0))) : 0;
+  const ward = isNightmare
+    ? Math.max(0, Math.min(safeMaxWard || 100, Math.round(Number(raw.ward) || 0)))
+    : 0;
   const missCount = Math.max(0, Math.min(99, Math.round(Number(raw.missCount) || 0)));
   const fallbackCount = Math.max(0, Math.min(99, Math.round(Number(raw.fallbackCount) || 0)));
+  const runId = String(raw.runId || '').trim() || generateRunId();
+  const rawPreset = Number(raw.activePresetId);
+  const activePresetId =
+    Number.isFinite(rawPreset) && rawPreset >= 1 && rawPreset <= 3 ? Math.round(rawPreset) : null;
+  const loadout = sanitizeCheckpointLoadout(raw.loadout, itemsById);
 
   return {
     chapterId,
     stageNum,
     currentFloor,
+    questionIndex,
     playerHp,
     flow,
+    ward,
     clearedQuestionIds,
     answeredCorrectIds: clearedQuestionIds,
     retryQueue,
     retryCounts,
+    missedQuestionIds,
+    fallbackQuestionIds,
     missCount,
     fallbackCount,
+    runId,
+    activePresetId,
+    loadout,
     updatedAt: Number(raw.updatedAt) || Date.now(),
   };
 }

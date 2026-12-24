@@ -4246,6 +4246,128 @@ input[type="text"]:focus {
   color: #065f46;
 }
 
+/* ========== PER-MODE CHECKPOINT RESUME BANNER ========== */
+.qd-resume-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+  border: 1.5px solid #f59e0b;
+  color: #78350f;
+}
+
+.qd-resume-banner__info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.qd-resume-banner__title {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #78350f;
+}
+
+.qd-resume-banner__meta {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #92400e;
+}
+
+.qd-resume-banner__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* ========== POST-RUN MISS / FALLBACK SUMMARY ========== */
+.qd-miss-recap {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: #fff7ed;
+  border: 1.5px solid #fdba74;
+  text-align: left;
+}
+
+.qd-miss-recap__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.qd-miss-recap__title {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #9a3412;
+}
+
+.qd-miss-recap__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 140px;
+  overflow-y: auto;
+}
+
+.qd-miss-recap__item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.76rem;
+  color: #1e293b;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.78);
+}
+
+.qd-miss-recap__tag {
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.qd-miss-recap__tag--miss {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.qd-miss-recap__tag--fallback {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.qd-miss-recap__jump {
+  font-size: 0.74rem;
+  padding: 4px 10px;
+  min-height: 30px;
+}
+
+/* Lexicon chapter count-badge non-overlap guard */
+.qd-lex-chapter__count,
+.qd-lex-tab,
+.qd-stat-pill {
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
 
 
 

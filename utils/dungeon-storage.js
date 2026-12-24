@@ -282,60 +282,115 @@ export function recoverFromLeaderboardSnapshot(localRaw, lbEntry) {
   return mergeDungeonSaves(local, syntheticRemote, { preferLocalEquipped: false });
 }
 
+function safeLbNonNegInt(val, fallback = 0) {
+  const n = Number(val);
+  if (!Number.isFinite(n) || n < 0) return fallback;
+  return Math.round(n);
+}
+
+function safeLbMultiplier(val, fallback = 1) {
+  const n = Number(val);
+  if (!Number.isFinite(n) || n < 1) return fallback;
+  return Math.round(n * 100) / 100;
+}
+
+const MAX_RECENT_RUN_IDS = 25;
+
 /**
- * Atomic monotonic merge for `dungeonLeaderboard/{playerKey}` so a fresh or stale client
- * can NEVER overwrite a player's higher chaptersCleared / stagesCleared / dungeonScore / completedAll.
+ * Atomic monotonic merge for `dungeonLeaderboard/{playerKey}` with `runId` deduplication
+ * and strict NaN/negative guards so duplicate submits or stale clients can never double-count
+ * or overwrite higher chaptersCleared / stagesCleared / dungeonScore / completedAll.
  */
 export function mergeLeaderboardMilestone(localEntry, remoteCur, totalChapters = 9) {
-  if (!remoteCur || typeof remoteCur !== 'object') {
-    return localEntry;
-  }
-  const totalStages = Math.max(1, totalChapters) * 6;
-  const chaptersCleared = Math.max(
-    Number(localEntry.chaptersCleared) || 0,
-    Number(remoteCur.chaptersCleared) || 0
-  );
-  const stagesCleared = Math.max(
-    Number(localEntry.stagesCleared) || 0,
-    Number(remoteCur.stagesCleared) || 0
-  );
-  const dungeonScore = Math.max(
-    Number(localEntry.dungeonScore) || 0,
-    Number(remoteCur.dungeonScore) || 0
-  );
-  const powerScore = Math.max(
-    Number(localEntry.powerScore) || 0,
-    Number(remoteCur.powerScore) || 0
-  );
-  const completedAll =
-    Boolean(localEntry.completedAll) ||
-    Boolean(remoteCur.completedAll) ||
-    (chaptersCleared >= totalChapters && stagesCleared >= totalStages);
+  const safeTotalChapters = Math.max(1, safeLbNonNegInt(totalChapters, 9));
+  const totalStages = safeTotalChapters * 6;
+  const incomingRunId = String(localEntry?.runId || '').trim();
 
-  const equipped = {
-    weapon: localEntry.equipped?.weapon || remoteCur.equipped?.weapon || null,
-    shield: localEntry.equipped?.shield || remoteCur.equipped?.shield || null,
-    charm: localEntry.equipped?.charm || remoteCur.equipped?.charm || null,
+  const sanitizeEntry = (entry) => {
+    const chaptersCleared = safeLbNonNegInt(entry?.chaptersCleared, 0);
+    const stagesCleared = safeLbNonNegInt(entry?.stagesCleared, 0);
+    const dungeonScore = safeLbNonNegInt(entry?.dungeonScore, 0);
+    const powerScore = safeLbNonNegInt(entry?.powerScore, 0);
+    const nightmareClears = safeLbNonNegInt(entry?.nightmareClears, 0);
+    const rewardMultiplier = safeLbMultiplier(entry?.rewardMultiplier, 1);
+    const completedAll =
+      Boolean(entry?.completedAll) ||
+      (chaptersCleared >= safeTotalChapters && stagesCleared >= totalStages);
+    const recentRunIds = Array.isArray(entry?.recentRunIds)
+      ? Array.from(new Set(entry.recentRunIds.map((id) => String(id || '').trim()).filter(Boolean))).slice(
+          -MAX_RECENT_RUN_IDS
+        )
+      : [];
+    const lastRunId = String(entry?.lastRunId || entry?.runId || '').trim() || null;
+    if (lastRunId && !recentRunIds.includes(lastRunId)) {
+      recentRunIds.push(lastRunId);
+    }
+    return {
+      ...entry,
+      chaptersCleared,
+      stagesCleared,
+      dungeonScore,
+      powerScore,
+      nightmareClears,
+      rewardMultiplier,
+      completedAll,
+      mode: entry?.mode === 'nightmare' || nightmareClears > 0 ? 'nightmare' : 'normal',
+      equipped: {
+        weapon: entry?.equipped?.weapon || null,
+        shield: entry?.equipped?.shield || null,
+        charm: entry?.equipped?.charm || null,
+      },
+      lastRunId,
+      recentRunIds: recentRunIds.slice(-MAX_RECENT_RUN_IDS),
+      updatedAt: safeLbNonNegInt(entry?.updatedAt, Date.now()),
+    };
   };
 
-  const nightmareClears = Math.max(
-    0,
-    Number(localEntry.nightmareClears) || 0,
-    Number(remoteCur.nightmareClears) || 0
-  );
+  const cleanLocal = sanitizeEntry(localEntry || {});
+  if (!remoteCur || typeof remoteCur !== 'object') {
+    return cleanLocal;
+  }
+
+  const cleanRemote = sanitizeEntry(remoteCur);
+
+  // Deduplicate by runId: if this runId was already recorded remotely, preserve remote state cleanly
+  if (
+    incomingRunId &&
+    (cleanRemote.lastRunId === incomingRunId || cleanRemote.recentRunIds.includes(incomingRunId))
+  ) {
+    return cleanRemote;
+  }
+
+  const chaptersCleared = Math.max(cleanLocal.chaptersCleared, cleanRemote.chaptersCleared);
+  const stagesCleared = Math.max(cleanLocal.stagesCleared, cleanRemote.stagesCleared);
+  const dungeonScore = Math.max(cleanLocal.dungeonScore, cleanRemote.dungeonScore);
+  const powerScore = Math.max(cleanLocal.powerScore, cleanRemote.powerScore);
+  const completedAll =
+    cleanLocal.completedAll ||
+    cleanRemote.completedAll ||
+    (chaptersCleared >= safeTotalChapters && stagesCleared >= totalStages);
+
+  const equipped = {
+    weapon: cleanLocal.equipped.weapon || cleanRemote.equipped.weapon || null,
+    shield: cleanLocal.equipped.shield || cleanRemote.equipped.shield || null,
+    charm: cleanLocal.equipped.charm || cleanRemote.equipped.charm || null,
+  };
+
+  const nightmareClears = Math.max(cleanLocal.nightmareClears, cleanRemote.nightmareClears);
   const mode =
-    localEntry.mode === 'nightmare' || remoteCur.mode === 'nightmare' || nightmareClears > 0
+    cleanLocal.mode === 'nightmare' || cleanRemote.mode === 'nightmare' || nightmareClears > 0
       ? 'nightmare'
       : 'normal';
-  const rewardMultiplier = Math.max(
-    1,
-    Number(localEntry.rewardMultiplier) || 1,
-    Number(remoteCur.rewardMultiplier) || 1
-  );
+  const rewardMultiplier = Math.max(cleanLocal.rewardMultiplier, cleanRemote.rewardMultiplier);
+
+  const mergedRunIds = [...cleanRemote.recentRunIds];
+  if (incomingRunId && !mergedRunIds.includes(incomingRunId)) {
+    mergedRunIds.push(incomingRunId);
+  }
 
   return {
-    ...remoteCur,
-    ...localEntry,
+    ...cleanRemote,
+    ...cleanLocal,
     chaptersCleared,
     stagesCleared,
     dungeonScore,
@@ -345,6 +400,8 @@ export function mergeLeaderboardMilestone(localEntry, remoteCur, totalChapters =
     mode,
     rewardMultiplier,
     nightmareClears,
-    updatedAt: Math.max(Number(localEntry.updatedAt) || 0, Number(remoteCur.updatedAt) || 0),
+    lastRunId: incomingRunId || cleanRemote.lastRunId || null,
+    recentRunIds: mergedRunIds.slice(-MAX_RECENT_RUN_IDS),
+    updatedAt: Math.max(cleanLocal.updatedAt, cleanRemote.updatedAt),
   };
 }

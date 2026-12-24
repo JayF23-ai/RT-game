@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=20261242" />
+  <link rel="stylesheet" href="style.css?v=20261247" />
 </head>
 <body>
   <div id="app">
@@ -485,6 +485,7 @@
             </button>
           </div>
           <div id="qd-hero-stats-bar" class="qd-stats-bar"></div>
+          <div id="qd-resume-banner" class="qd-resume-banner" hidden></div>
           <div class="qd-section-head">
             <h3 id="qd-tower-title">Dungeon Tower · Solo PvE</h3>
             <p id="qd-tower-subtitle">Climb each floor, clear 5 monster stages + the 3-phase Boss, and win Gacha Chests!</p>
@@ -664,6 +665,7 @@
             <div id="qd-flawless-badge" class="qd-flawless-badge" hidden>✨ FLAWLESS CLEAR</div>
             <p id="qd-result-subtitle" class="modal-card__subtitle"></p>
             <div id="qd-chest-box" class="qd-chest-box" hidden></div>
+            <div id="qd-miss-recap" class="qd-miss-recap" hidden></div>
             <div id="qd-boss-recap" class="qd-boss-recap" hidden></div>
             <div class="modal-card__actions">
               <button type="button" id="qd-result-primary-btn" class="btn btn--primary">Next Stage</button>
@@ -731,6 +733,6 @@
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   </div>
 
-  <script type="module" src="app.js?v=20261246"></script>
+  <script type="module" src="app.js?v=20261247"></script>
 </body>
 </html>

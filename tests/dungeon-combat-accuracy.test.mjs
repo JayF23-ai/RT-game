@@ -519,7 +519,163 @@ assert.ok(qdSrc.includes('this.els.qForm.hidden = true;'), 'Boss typing form mus
   assert.ok(appSrc.includes('openLobbyLexiconBook()'), 'app.js must define openLobbyLexiconBook()');
 }
 
-console.log('ALL DUNGEON COMBAT, FLAWLESS, RETRY, HP PACING, CLOZE, NIGHTMARE, AUTO-NEXT, LEXICON ACCORDION & LOBBY LIBRARY TESTS PASSED!', {
+// ============================================================================
+// TEST 15: Per-Mode Checkpoint (ward/questionIndex/runId/Preset 3 loadout),
+//          Leaderboard runId Deduplication, NaN/Negative Guards & Miss Recap
+// ============================================================================
+{
+  const { mergeLeaderboardMilestone } = await import('../utils/dungeon-storage.js');
+
+  // 15a. Checkpoint persists questionIndex, ward, runId, activePresetId, Preset 3 loadout aliases, and missed/fallback IDs
+  const cp = sanitizeModeResumeBucket(
+    {
+      chapterId: 'movies',
+      stageNum: 2,
+      currentFloor: 3,
+      questionIndex: 4,
+      playerHp: 42,
+      flow: 100,
+      ward: 28,
+      clearedQuestionIds: ['q1', 'q2'],
+      retryQueue: ['q3', 'q1'], // q1 already cleared -> stripped
+      retryCounts: { q3: 1 },
+      missedQuestionIds: ['q3'],
+      fallbackQuestionIds: ['q4'],
+      missCount: 1,
+      fallbackCount: 1,
+      runId: 'run_checkpoint_test_1',
+      activePresetId: 3,
+      loadout: {
+        weapon: 'idiom-wand',
+        armor: 'scholar-robe',
+        charm: 'overdrive-ring',
+      },
+    },
+    { isNightmare: true, maxFloor: 9, maxHp: 120, maxWard: 35 }
+  );
+  assert.equal(cp.currentFloor, 3);
+  assert.equal(cp.questionIndex, 4);
+  assert.equal(cp.playerHp, 42);
+  assert.equal(cp.flow, 100);
+  assert.equal(cp.ward, 28);
+  assert.equal(cp.runId, 'run_checkpoint_test_1');
+  assert.equal(cp.activePresetId, 3);
+  assert.deepEqual(cp.loadout, {
+    weapon: 'idiom-wand',
+    shield: 'scholar-robe',
+    charm: 'overdrive-ring',
+  });
+  assert.deepEqual(cp.retryQueue, ['q3']);
+  assert.deepEqual(cp.missedQuestionIds, ['q3']);
+  assert.deepEqual(cp.fallbackQuestionIds, ['q4']);
+
+  // Normal mode clamps flow and ward to 0
+  const cpNormal = sanitizeModeResumeBucket(
+    {
+      chapterId: 'workplace',
+      stageNum: 1,
+      currentFloor: 99,
+      playerHp: 999,
+      flow: 100,
+      ward: 40,
+      clearedQuestionIds: ['q1'],
+    },
+    { isNightmare: false, maxFloor: 9, maxHp: 110, maxWard: 35 }
+  );
+  assert.equal(cpNormal.currentFloor, 9);
+  assert.equal(cpNormal.playerHp, 110);
+  assert.equal(cpNormal.flow, 0);
+  assert.equal(cpNormal.ward, 0);
+
+  // 15b. Leaderboard runId deduplication & NaN/negative guards
+  const firstWrite = mergeLeaderboardMilestone(
+    {
+      nickname: 'JayF23',
+      chaptersCleared: 1,
+      stagesCleared: 6,
+      dungeonScore: 420,
+      powerScore: 310,
+      nightmareClears: 1,
+      rewardMultiplier: 1.2,
+      mode: 'nightmare',
+      runId: 'run_dedup_abc',
+      updatedAt: 1000,
+    },
+    null,
+    9
+  );
+  assert.equal(firstWrite.dungeonScore, 420);
+  assert.equal(firstWrite.nightmareClears, 1);
+  assert.equal(firstWrite.lastRunId, 'run_dedup_abc');
+
+  // Duplicate write with same runId must NOT inflate score or nightmareClears
+  const dupWrite = mergeLeaderboardMilestone(
+    {
+      nickname: 'JayF23',
+      chaptersCleared: 1,
+      stagesCleared: 6,
+      dungeonScore: 999,
+      powerScore: 310,
+      nightmareClears: 2,
+      rewardMultiplier: 1.2,
+      mode: 'nightmare',
+      runId: 'run_dedup_abc',
+      updatedAt: 2000,
+    },
+    firstWrite,
+    9
+  );
+  assert.equal(dupWrite.dungeonScore, 420, 'Duplicate runId write must be ignored');
+  assert.equal(dupWrite.nightmareClears, 1, 'Duplicate runId must not double-count nightmareClears');
+
+  // NaN / negative fields sanitized safely
+  const badWrite = mergeLeaderboardMilestone(
+    {
+      nickname: 'JayF23',
+      chaptersCleared: -5,
+      stagesCleared: Number.NaN,
+      dungeonScore: -100,
+      powerScore: Number.POSITIVE_INFINITY,
+      nightmareClears: -2,
+      rewardMultiplier: -1,
+      runId: 'run_nan_guard',
+    },
+    null,
+    9
+  );
+  assert.equal(badWrite.chaptersCleared, 0);
+  assert.equal(badWrite.stagesCleared, 0);
+  assert.equal(badWrite.dungeonScore, 0);
+  assert.equal(badWrite.powerScore, 0);
+  assert.equal(badWrite.nightmareClears, 0);
+  assert.equal(badWrite.rewardMultiplier, 1);
+
+  // 15c. isBonus is separated & capped from Flawless multiplier
+  const flawlessWithBonus = computeStageRewards({
+    mode: 'nightmare',
+    isBoss: false,
+    baseStageScore: 180,
+    bonusScore: 200, // exceeds MAX_BONUS_STAGE_PTS (40)
+    missCount: 0,
+    fallbackCount: 0,
+  });
+  const missedWithBonus = computeStageRewards({
+    mode: 'nightmare',
+    isBoss: false,
+    baseStageScore: 180,
+    bonusScore: 200,
+    missCount: 1,
+    fallbackCount: 0,
+  });
+  assert.equal(flawlessWithBonus.cappedBonusPts, 30, 'isBonus must be capped at MAX_BONUS_STAGE_PTS (30)');
+  assert.equal(missedWithBonus.cappedBonusPts, 30);
+  assert.ok(
+    flawlessWithBonus.totalEarned > missedWithBonus.totalEarned,
+    'Clean no-miss run must consistently outscore run with misses even with max bonus'
+  );
+}
+
+console.log('ALL DUNGEON COMBAT, FLAWLESS, RETRY, HP PACING, CLOZE, NIGHTMARE, AUTO-NEXT, LEXICON ACCORDION, LOBBY LIBRARY & CHECKPOINT/DEDUP TESTS PASSED!', {
   normalPerfect: normalPerfect.totalEarned,
   normalOneMiss: normalOneMiss.totalEarned,
   nmPerfectBoss: nmPerfectBoss.totalEarned,

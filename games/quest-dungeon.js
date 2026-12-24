@@ -19,7 +19,7 @@ import {
   mergeDungeonSaves,
   recoverFromLeaderboardSnapshot,
   mergeLeaderboardMilestone,
-} from '../utils/dungeon-storage.js?v=20261235';
+} from '../utils/dungeon-storage.js?v=20261247';
 import {
   readLexiconBook,
   recordLexiconEncounter,
@@ -41,6 +41,7 @@ import {
   getEnemyIntent,
   formatClozePrompt,
   computeStageRewards,
+  generateRunId,
   readModeResumeBucket,
   writeModeResumeBucket,
   clearModeResumeBucket,
@@ -60,7 +61,7 @@ import {
   writeLexiconCollapsedChapters,
   isLexiconChapterExpanded,
   resolveLexiconAccordionStates,
-} from '../utils/dungeon-builds.js?v=20261243';
+} from '../utils/dungeon-builds.js?v=20261247';
 import { getWordStem } from './word-chain.js?v=20261235';
 
 const BASE_HP = 100;
@@ -311,6 +312,10 @@ export class QuestDungeonGame {
     this.fallbackUsed = false;
     this.missCount = 0;
     this.fallbackCount = 0;
+    this.currentRunId = null;
+    this.runMissedIds = new Set();
+    this.runFallbackIds = new Set();
+    this.completedRunIds = new Set();
     this.questionMap = new Map();
     this.clearedQuestionIds = new Set();
     this.answeredCorrectIds = this.clearedQuestionIds;
@@ -363,6 +368,7 @@ export class QuestDungeonGame {
       modeNormalBtn: document.getElementById('qd-mode-normal-btn'),
       modeNightmareBtn: document.getElementById('qd-mode-nightmare-btn'),
       heroStatsBar: document.getElementById('qd-hero-stats-bar'),
+      resumeBanner: document.getElementById('qd-resume-banner'),
       towerTitle: document.getElementById('qd-tower-title'),
       towerSubtitle: document.getElementById('qd-tower-subtitle'),
       chaptersGrid: document.getElementById('qd-chapters-grid'),
@@ -423,6 +429,7 @@ export class QuestDungeonGame {
       flawlessBadge: document.getElementById('qd-flawless-badge'),
       resultSubtitle: document.getElementById('qd-result-subtitle'),
       chestBox: document.getElementById('qd-chest-box'),
+      missRecap: document.getElementById('qd-miss-recap'),
       bossRecap: document.getElementById('qd-boss-recap'),
       resultPrimaryBtn: document.getElementById('qd-result-primary-btn'),
       resultBackBtn: document.getElementById('qd-result-back-btn'),
@@ -669,6 +676,7 @@ export class QuestDungeonGame {
     if (changed) this.sfx.playClick();
     this.updateDifficultyModeUI();
     this.renderHeroStatsBar();
+    this.renderResumeBanner();
     if (this.els.gearModal && !this.els.gearModal.hidden) {
       this.renderGearModal();
     }
@@ -830,7 +838,7 @@ export class QuestDungeonGame {
     this.saveCachedLeaderboard();
   }
 
-  buildLocalLeaderboardEntry() {
+  buildLocalLeaderboardEntry({ runId = null } = {}) {
     const rawName = String(this.playerProfile?.name || '').trim();
     if (!rawName) return null;
     const key = nicknameToKey(rawName);
@@ -840,6 +848,7 @@ export class QuestDungeonGame {
     const counts = this.getProgressCounts();
     const nightmareClears = Math.max(0, Number(this.saveData?.nightmareClears) || 0);
     const hasNightmare = nightmareClears > 0;
+    const cleanRunId = String(runId || '').trim() || null;
     return {
       key,
       name: rawName,
@@ -856,6 +865,7 @@ export class QuestDungeonGame {
       mode: hasNightmare ? 'nightmare' : 'normal',
       rewardMultiplier: hasNightmare ? 1.2 : 1.0,
       nightmareClears,
+      ...(cleanRunId ? { runId: cleanRunId } : {}),
       updatedAt: this.rt ? this.rt.getServerNow() : Date.now(),
     };
   }
@@ -908,8 +918,8 @@ export class QuestDungeonGame {
   }
 
   // Writes ONLY on milestones (new stage clear, boss defeat, new high score, gear equip/unequip)
-  async syncDungeonLeaderboardMilestone({ preferLocalEquipped = false } = {}) {
-    const entry = this.buildLocalLeaderboardEntry();
+  async syncDungeonLeaderboardMilestone({ preferLocalEquipped = false, runId = null } = {}) {
+    const entry = this.buildLocalLeaderboardEntry({ runId });
     if (!entry) return;
 
     const counts = this.getProgressCounts();
@@ -932,8 +942,8 @@ export class QuestDungeonGame {
         this.saveData = writeDurableDungeonSave(this.playerProfile?.name, saveTx.value);
       }
 
-      // 2. Atomic monotonic merge to dungeonLeaderboard/{key} (never regresses higher milestones or completedAll)
-      const freshEntry = this.buildLocalLeaderboardEntry() || entry;
+      // 2. Atomic monotonic merge with runId deduplication to dungeonLeaderboard/{key}
+      const freshEntry = this.buildLocalLeaderboardEntry({ runId }) || entry;
       const lbTx = await this.rt.transactionPath(`dungeonLeaderboard/${entry.key}`, (cur) =>
         mergeLeaderboardMilestone(freshEntry, cur, counts.totalChapters)
       );
@@ -1280,9 +1290,98 @@ export class QuestDungeonGame {
     if (viewName === 'chapters') {
       this.updateDifficultyModeUI();
       this.renderHeroStatsBar();
+      this.renderResumeBanner();
       this.renderChaptersGrid();
     } else if (viewName === 'stages') {
       this.renderStagesList();
+    }
+  }
+
+  renderResumeBanner() {
+    if (!this.els.resumeBanner) return;
+    const stats = this.getTotalStats();
+    const isNightmare = this.isNightmareMode();
+    const bucket = readModeResumeBucket(this.playerProfile?.name, this.difficultyMode, {
+      maxFloor: this.getTotalFloors(),
+      maxHp: stats.maxHp,
+      maxWard: computePlayerMaxWard(this.getResolvedEquipped(), isNightmare),
+      itemsById: this.itemsMap,
+    });
+
+    const hasProgress =
+      bucket &&
+      (bucket.clearedQuestionIds.length > 0 ||
+        bucket.retryQueue.length > 0 ||
+        bucket.missCount > 0 ||
+        bucket.fallbackCount > 0);
+
+    if (!hasProgress) {
+      this.els.resumeBanner.hidden = true;
+      this.els.resumeBanner.innerHTML = '';
+      return;
+    }
+
+    const chMeta =
+      this.chaptersIndex.find((c) => c.id === bucket.chapterId) || null;
+    const floorLabel = chMeta
+      ? `Floor ${bucket.currentFloor} · ${chMeta.title}`
+      : `Floor ${bucket.currentFloor}`;
+    const stageLabel = bucket.stageNum === 6 ? 'BOSS' : `Stage ${bucket.stageNum}`;
+    const modeTag = isNightmare ? '🔥 Nightmare' : '🌿 Normal';
+    const extraMeta = isNightmare
+      ? ` · HP ${bucket.playerHp} · FLOW ${bucket.flow}%${bucket.ward > 0 ? ` · WARD ${bucket.ward}` : ''}`
+      : ` · HP ${bucket.playerHp}`;
+
+    this.els.resumeBanner.hidden = false;
+    this.els.resumeBanner.innerHTML = `
+      <div class="qd-resume-banner__info">
+        <div class="qd-resume-banner__title">⏸️ Unfinished ${modeTag} Run · ${this.escapeHtml(floorLabel)} (${stageLabel})</div>
+        <div class="qd-resume-banner__meta">Cleared: ${bucket.clearedQuestionIds.length} · Retry queue: ${bucket.retryQueue.length}${extraMeta}</div>
+      </div>
+      <div class="qd-resume-banner__actions">
+        <button type="button" id="qd-resume-run-btn" class="btn btn--primary btn--sm">▶ Resume Run</button>
+        <button type="button" id="qd-restart-floor-btn" class="btn btn--surface btn--sm">↺ Restart Floor</button>
+      </div>
+    `;
+
+    const resumeBtn = this.els.resumeBanner.querySelector('#qd-resume-run-btn');
+    const restartBtn = this.els.resumeBanner.querySelector('#qd-restart-floor-btn');
+
+    if (resumeBtn) {
+      resumeBtn.addEventListener('click', async () => {
+        this.sfx.playClick();
+        const targetMeta =
+          this.chaptersIndex.find((c) => c.id === bucket.chapterId) || this.chaptersIndex[bucket.currentFloor - 1];
+        if (!targetMeta) return;
+        try {
+          const chData = await this.loadChapterData(targetMeta);
+          this.selectedChapterMeta = targetMeta;
+          this.selectedChapterData = chData;
+          this.startStageBattle(bucket.stageNum, { forceRestart: false });
+        } catch (err) {
+          console.warn('[QuestDungeon] Failed to resume checkpoint floor:', err);
+        }
+      });
+    }
+
+    if (restartBtn) {
+      restartBtn.addEventListener('click', async () => {
+        this.sfx.playClick();
+        // Clear ONLY active mode's checkpoint without mutating dungeonLeaderboard
+        clearModeResumeBucket(this.playerProfile?.name, this.difficultyMode);
+        this.renderResumeBanner();
+        const targetMeta =
+          this.chaptersIndex.find((c) => c.id === bucket.chapterId) || this.chaptersIndex[bucket.currentFloor - 1];
+        if (!targetMeta) return;
+        try {
+          const chData = await this.loadChapterData(targetMeta);
+          this.selectedChapterMeta = targetMeta;
+          this.selectedChapterData = chData;
+          this.startStageBattle(bucket.stageNum, { forceRestart: true });
+        } catch (err) {
+          console.warn('[QuestDungeon] Failed to restart floor:', err);
+        }
+      });
     }
   }
 
@@ -1470,9 +1569,12 @@ export class QuestDungeonGame {
   // 3-TIER COMBAT ARENA (CANVAS + QUESTION LOOP)
   // ==========================================================================
 
-  startStageBattle(stageNum) {
+  startStageBattle(stageNum, { forceRestart = false } = {}) {
     const ch = this.selectedChapterData;
     if (!ch) return;
+    if (forceRestart) {
+      clearModeResumeBucket(this.playerProfile?.name, this.difficultyMode);
+    }
 
     this.currentStageNum = stageNum;
     this.isBossStage = stageNum === 6;
@@ -1584,11 +1686,15 @@ export class QuestDungeonGame {
     const validIds = this.stageQuestions.map((q) => q.id);
 
     // Hydrate mode-scoped resume bucket if it matches this exact (chapterId, stageNum)
-    const savedBucket = readModeResumeBucket(this.playerProfile?.name, this.difficultyMode, {
-      validQuestionIds: validIds,
-      maxFloor: this.getTotalFloors(),
-      maxHp: stats.maxHp,
-    });
+    const savedBucket = !forceRestart
+      ? readModeResumeBucket(this.playerProfile?.name, this.difficultyMode, {
+          validQuestionIds: validIds,
+          maxFloor: this.getTotalFloors(),
+          maxHp: stats.maxHp,
+          maxWard: this.playerWardMax,
+          itemsById: this.itemsMap,
+        })
+      : null;
     const bucketCleared = savedBucket
       ? savedBucket.clearedQuestionIds || savedBucket.answeredCorrectIds || []
       : [];
@@ -1604,10 +1710,28 @@ export class QuestDungeonGame {
       this.learnedQuestionIds = new Set(bucketCleared);
       this.retryQueue = [...savedBucket.retryQueue];
       this.retryCounts = { ...savedBucket.retryCounts };
+      this.runMissedIds = new Set(savedBucket.missedQuestionIds || []);
+      this.runFallbackIds = new Set(savedBucket.fallbackQuestionIds || []);
       this.missCount = Math.max(0, Number(savedBucket.missCount) || 0);
       this.fallbackCount = Math.max(0, Number(savedBucket.fallbackCount) || 0);
+      this.currentRunId = savedBucket.runId || generateRunId();
       this.heroHp = savedBucket.playerHp;
       this.flow = isNightmare ? savedBucket.flow : 0;
+      this.playerWard = isNightmare
+        ? Math.max(0, Math.min(this.playerWardMax, Number(savedBucket.ward) || 0))
+        : 0;
+      if (savedBucket.activePresetId) {
+        this.activePresetId = savedBucket.activePresetId;
+      }
+      if (savedBucket.loadout && typeof savedBucket.loadout === 'object') {
+        for (const slot of ['weapon', 'shield', 'charm']) {
+          const itemId = savedBucket.loadout[slot];
+          if (itemId && (this.itemsMap.has(itemId) || resolveFallbackItem(itemId, slot))) {
+            this.saveData.equipped[slot] = itemId;
+          }
+        }
+      }
+      this.questionIdx = Math.max(0, Number(savedBucket.questionIndex) || 0);
       const inRetry = new Set(this.retryQueue);
       this.pendingQueue = validIds.filter(
         (id) => !this.clearedQuestionIds.has(id) && !inRetry.has(id)
@@ -1627,8 +1751,12 @@ export class QuestDungeonGame {
       this.learnedQuestionIds = new Set();
       this.retryQueue = [];
       this.retryCounts = {};
+      this.runMissedIds = new Set();
+      this.runFallbackIds = new Set();
       this.missCount = 0;
       this.fallbackCount = 0;
+      this.currentRunId = generateRunId();
+      this.questionIdx = 0;
       this.pendingQueue = [...validIds];
     }
 
@@ -1642,7 +1770,6 @@ export class QuestDungeonGame {
       this.setDamageReadout('🌿 Classic MCQ · Answer correctly to strike!', '');
     }
 
-    this.questionIdx = 0;
     this.activeQuestionId = this.popNextQuestionId();
     this.clearChestTimers();
     this.els.resultModal.hidden = true;
@@ -1698,6 +1825,11 @@ export class QuestDungeonGame {
     const stats = this.getTotalStats();
     const validIds = this.stageQuestions.map((q) => q.id);
     const clearedList = Array.from(this.clearedQuestionIds);
+    const activeLoadout = {
+      weapon: this.saveData?.equipped?.weapon || null,
+      shield: this.saveData?.equipped?.shield || null,
+      charm: this.saveData?.equipped?.charm || null,
+    };
     writeModeResumeBucket(
       this.playerProfile?.name,
       this.difficultyMode,
@@ -1705,19 +1837,28 @@ export class QuestDungeonGame {
         chapterId: this.selectedChapterData.id,
         stageNum: this.currentStageNum,
         currentFloor: floorNum,
+        questionIndex: this.questionIdx,
         playerHp: this.heroHp,
         flow: this.isNightmareMode() ? this.flow : 0,
+        ward: this.isNightmareMode() ? this.playerWard : 0,
         clearedQuestionIds: clearedList,
         answeredCorrectIds: clearedList,
         retryQueue: this.retryQueue,
         retryCounts: this.retryCounts,
+        missedQuestionIds: Array.from(this.runMissedIds),
+        fallbackQuestionIds: Array.from(this.runFallbackIds),
         missCount: this.missCount,
         fallbackCount: this.fallbackCount,
+        runId: this.currentRunId || generateRunId(),
+        activePresetId: this.activePresetId,
+        loadout: activeLoadout,
       },
       {
         validQuestionIds: validIds,
         maxFloor: this.getTotalFloors(),
         maxHp: stats.maxHp,
+        maxWard: this.playerWardMax,
+        itemsById: this.itemsMap,
       }
     );
   }
@@ -1995,6 +2136,10 @@ export class QuestDungeonGame {
 
     this.fallbackUsed = true;
     this.fallbackCount += 1;
+    const activeQ = this.getActiveQuestion();
+    if (activeQ?.id) {
+      this.runFallbackIds.add(activeQ.id);
+    }
     this.els.qForm.hidden = true;
     if (this.els.fallbackMcqBtn) this.els.fallbackMcqBtn.hidden = true;
     this.els.qChoices.hidden = false;
@@ -2293,6 +2438,7 @@ export class QuestDungeonGame {
     } else {
       this.combo = 0;
       this.missCount += 1;
+      this.runMissedIds.add(q.id);
       let flowDrained = 0;
       let breakDecayed = 0;
       if (isNightmare) {
@@ -2591,6 +2737,10 @@ export class QuestDungeonGame {
   // ==========================================================================
 
   async handleStageVictory() {
+    const runId = this.currentRunId || generateRunId();
+    if (this.completedRunIds.has(runId)) return;
+    this.completedRunIds.add(runId);
+
     this.battleActive = false;
     this.stopBattleLoop();
     clearModeResumeBucket(this.playerProfile?.name, this.difficultyMode);
@@ -2639,9 +2789,9 @@ export class QuestDungeonGame {
     });
     this.persistSave();
 
-    // Sync to separate `dungeonLeaderboard/{playerKey}` ONLY on milestone!
+    // Sync to separate `dungeonLeaderboard/{playerKey}` ONLY on milestone (deduplicated by runId)
     if (isFirstClear || this.isBossStage || isNewRecord || this.isNightmareMode()) {
-      await this.syncDungeonLeaderboardMilestone();
+      await this.syncDungeonLeaderboardMilestone({ runId });
     }
 
     this.renderVictoryModal({ chestType, reward, totalEarned, rewardSummary });
@@ -2657,13 +2807,65 @@ export class QuestDungeonGame {
     if (this.els.flawlessBadge) this.els.flawlessBadge.hidden = true;
     this.els.resultSubtitle.textContent = t('qd.defeatSub', { enemy: this.enemyMeta.name });
     this.els.chestBox.hidden = true;
+    this.renderPostRunMissSummary();
     this.els.bossRecap.hidden = true;
     this.els.resultPrimaryBtn.textContent = t('qd.retryStage');
     this.els.resultPrimaryBtn.onclick = () => {
       this.els.resultModal.hidden = true;
-      this.startStageBattle(this.currentStageNum);
+      this.startStageBattle(this.currentStageNum, { forceRestart: true });
     };
     this.els.resultModal.hidden = false;
+  }
+
+  renderPostRunMissSummary() {
+    if (!this.els.missRecap) return;
+    const reviewIds = Array.from(new Set([...this.runMissedIds, ...this.runFallbackIds]));
+    const items = reviewIds
+      .map((id) => this.questionMap.get(id))
+      .filter(Boolean);
+
+    if (items.length === 0) {
+      this.els.missRecap.hidden = true;
+      this.els.missRecap.innerHTML = '';
+      return;
+    }
+
+    const chId = this.selectedChapterData?.id || '';
+    const chTitle = this.selectedChapterMeta?.title || this.selectedChapterData?.title || 'Library';
+
+    this.els.missRecap.hidden = false;
+    this.els.missRecap.innerHTML = `
+      <div class="qd-miss-recap__head">
+        <span class="qd-miss-recap__title">📝 Words to Review (${items.length})</span>
+        <button type="button" id="qd-miss-jump-library-btn" class="btn btn--surface btn--sm qd-miss-recap__jump">
+          📖 Review in Library
+        </button>
+      </div>
+      <ul class="qd-miss-recap__list">
+        ${items
+          .map((q) => {
+            const isMissed = this.runMissedIds.has(q.id);
+            const isFb = this.runFallbackIds.has(q.id);
+            const tag = isMissed
+              ? '<span class="qd-miss-recap__tag qd-miss-recap__tag--miss">❌ Missed</span>'
+              : isFb
+                ? '<span class="qd-miss-recap__tag qd-miss-recap__tag--fallback">⚠️ 4-Choice</span>'
+                : '';
+            return `<li class="qd-miss-recap__item"><span><strong>${this.escapeHtml(q.prompt)}</strong> → ${this.escapeHtml(q.displayAnswer)}</span>${tag}</li>`;
+          })
+          .join('')}
+      </ul>
+    `;
+
+    const jumpBtn = this.els.missRecap.querySelector('#qd-miss-jump-library-btn');
+    if (jumpBtn) {
+      jumpBtn.title = `Open ${chTitle} in Lexicon Book`;
+      jumpBtn.addEventListener('click', () => {
+        this.clearChestTimers();
+        this.els.resultModal.hidden = true;
+        this.openLexiconModal({ targetChapterId: chId });
+      });
+    }
   }
 
   rollGachaReward(chestType, { pityTriggered = false } = {}) {
@@ -2755,6 +2957,9 @@ export class QuestDungeonGame {
 
     // 3-Step Animated Gacha Chest Reveal
     this.startChestRevealSequence(chestType, reward);
+
+    // Post-run Miss / Fallback Review Summary (with direct Library chapter jump)
+    this.renderPostRunMissSummary();
 
     // Boss Vocabulary Recap Table
     if (this.isBossStage && this.encounteredQuestions.length > 0) {
@@ -3541,18 +3746,26 @@ export class QuestDungeonGame {
   // CATEGORIZED LEXICON BOOK (VOCABULARY BY TOPIC + DEDICATED IDIOMS SECTION)
   // ==========================================================================
 
-  async openLexiconModal() {
+  async openLexiconModal({ targetChapterId = null } = {}) {
     if (!this.els.lexiconModal) return;
     this.sfx.playClick();
     // Reset stale search state on open and default to Vocabulary when Idioms is empty
     this.lexiconSearch = '';
     if (this.els.lexiconSearch) this.els.lexiconSearch.value = '';
-    const book = readLexiconBook(this.playerProfile?.name);
-    const entries = Object.values(book.entries || {}).filter((e) => e && typeof e === 'object');
-    const hasVocab = entries.some((e) => e.category !== 'idiom');
-    const hasIdioms = entries.some((e) => e.category === 'idiom');
-    if ((this.lexiconTab === 'idiom' || this.lexiconTab === 'idioms') && !hasIdioms && hasVocab) {
+    const cleanTargetChapter = String(targetChapterId || '').trim();
+    if (cleanTargetChapter) {
       this.lexiconTab = 'vocab';
+      this.lexiconMastery = 'all';
+      const collapsed = readLexiconCollapsedChapters().filter((id) => id !== cleanTargetChapter);
+      writeLexiconCollapsedChapters(collapsed);
+    } else {
+      const book = readLexiconBook(this.playerProfile?.name);
+      const entries = Object.values(book.entries || {}).filter((e) => e && typeof e === 'object');
+      const hasVocab = entries.some((e) => e.category !== 'idiom');
+      const hasIdioms = entries.some((e) => e.category === 'idiom');
+      if ((this.lexiconTab === 'idiom' || this.lexiconTab === 'idioms') && !hasIdioms && hasVocab) {
+        this.lexiconTab = 'vocab';
+      }
     }
     this.els.lexiconModal.hidden = false;
     this.renderLexiconModal();
@@ -3563,6 +3776,14 @@ export class QuestDungeonGame {
     await this.backfillClearedChaptersToLexicon();
     if (!this.els.lexiconModal.hidden) {
       this.renderLexiconModal();
+      if (cleanTargetChapter && this.els.lexiconBody) {
+        const targetSec = this.els.lexiconBody.querySelector(
+          `[data-chapter-id="${cleanTargetChapter}"]`
+        );
+        if (targetSec && typeof targetSec.scrollIntoView === 'function') {
+          targetSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }
     }
   }
 
