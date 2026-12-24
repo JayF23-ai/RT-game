@@ -1597,21 +1597,10 @@ export class QuestDungeonGame {
       currentStageNum = nextStage || 6;
     }
 
-    // Build ordered path nodes (Nightmare adds optional REST campfire + ELITE Stage 4 badge)
+    // Build ordered path nodes aligned to assets/dungeon-world-map.png landmarks
+    // (Nightmare adds ELITE Stage 4 on the northern trail + REST directly on the glowing campfire ring)
     const nodes = [];
     for (let s = 1; s <= 5; s++) {
-      if (isNightmare && s === 4) {
-        const restUnlocked = clearedSet.has(3) || clearedSet.has(4) || currentStageNum >= 4;
-        nodes.push({
-          id: 'rest',
-          type: 'rest',
-          label: 'REST',
-          icon: '🔥',
-          unlocked: restUnlocked,
-          cleared: false,
-          isCurrent: false,
-        });
-      }
       const stData = chData.stages.find((item) => item.stage === s);
       const isCleared = clearedSet.has(s);
       const isUnlocked = s === 1 || clearedSet.has(s - 1) || isCleared;
@@ -1629,9 +1618,22 @@ export class QuestDungeonGame {
         isCurrent: s === currentStageNum && isUnlocked,
         stageData: stData,
       });
+
+      if (isNightmare && s === 4) {
+        const restUnlocked = clearedSet.has(3) || clearedSet.has(4) || currentStageNum >= 4;
+        nodes.push({
+          id: 'rest',
+          type: 'rest',
+          label: 'REST',
+          icon: '🔥',
+          unlocked: restUnlocked,
+          cleared: false,
+          isCurrent: false,
+        });
+      }
     }
 
-    // Stage 6: Boss Fortress
+    // Stage 6: Boss Fortress (purple-flame castle on the right)
     const bossCleared = clearedSet.has(6);
     const bossUnlocked = allNormalsCleared || bossCleared;
     nodes.push({
@@ -1668,43 +1670,67 @@ export class QuestDungeonGame {
           : { type: 'stage', stageNum: defNode.stageNum };
     }
 
-    // Compute scenic S-curve coordinates across the map track
-    const trackWidth = Math.max(720, nodes.length * 118);
-    const trackHeight = 214;
-    if (this.els.mapTrack) {
-      this.els.mapTrack.style.minWidth = `${trackWidth}px`;
-    }
+    // Clamped percentage coordinates aligned to assets/dungeon-world-map.png:
+    // Courtyard (12%->41%) -> Northern Trail (55%) -> Glowing Campfire (68%) -> Bridge (78%) -> Fortress Gate (89%)
+    const clampPct = (val, min, max) => Math.max(min, Math.min(max, val));
+    const normalAnchors = [
+      { xPct: 12, yPct: 48 }, // Stage 1: Stone Gate Courtyard
+      { xPct: 27, yPct: 50 }, // Stage 2: Courtyard Center
+      { xPct: 42, yPct: 55 }, // Stage 3: Courtyard Edge
+      { xPct: 56, yPct: 37 }, // Stage 4: Upper Forest Trail
+      { xPct: 70, yPct: 59 }, // Stage 5: Campfire Clearing / Bridge
+      { xPct: 89, yPct: 45 }, // Stage 6: Boss Castle
+    ];
+    const nightmareAnchors = [
+      { xPct: 11, yPct: 48 }, // Stage 1: Stone Gate Courtyard
+      { xPct: 25, yPct: 50 }, // Stage 2: Courtyard Center
+      { xPct: 39, yPct: 55 }, // Stage 3: Courtyard Edge
+      { xPct: 54, yPct: 35 }, // Stage 4 (ELITE): Northern Trail
+      { xPct: 67, yPct: 61 }, // REST: Glowing Campfire Ring
+      { xPct: 77, yPct: 49 }, // Stage 5: Lava Bridge Approach
+      { xPct: 89, yPct: 44 }, // Stage 6: Boss Castle
+    ];
+    const anchorSet = isNightmare ? nightmareAnchors : normalAnchors;
 
-    const startX = 64;
-    const endX = trackWidth - 68;
-    const stepX = nodes.length > 1 ? (endX - startX) / (nodes.length - 1) : 0;
-    const yWave = [118, 76, 134, 82, 132, 86, 108];
+    const positioned = nodes.map((node, idx) => {
+      const anchor = anchorSet[idx] || {
+        xPct: 10 + (idx / Math.max(1, nodes.length - 1)) * 80,
+        yPct: 50,
+      };
+      return {
+        ...node,
+        xPct: clampPct(anchor.xPct, 8, 92),
+        yPct: clampPct(anchor.yPct, 18, 82),
+      };
+    });
 
-    const positioned = nodes.map((node, idx) => ({
-      ...node,
-      x: Math.round(startX + stepX * idx),
-      y: node.isBoss ? 104 : yWave[idx % yWave.length],
-    }));
-
-    // Draw glowing dashed SVG connector path
-    this.els.mapPathSvg.setAttribute('viewBox', `0 0 ${trackWidth} ${trackHeight}`);
+    // Draw glowing dashed SVG connector path in normalized 1000x562 (16:9) percentage space
+    const svgW = 1000;
+    const svgH = 562;
+    this.els.mapPathSvg.setAttribute('viewBox', `0 0 ${svgW} ${svgH}`);
     let svgLines = '';
     for (let i = 0; i < positioned.length - 1; i++) {
       const a = positioned[i];
       const b = positioned[i + 1];
-      const midX = Math.round((a.x + b.x) / 2);
-      const pathD = `M ${a.x} ${a.y} Q ${midX} ${a.y} ${b.x} ${b.y}`;
+      const ax = Math.round((a.xPct / 100) * svgW);
+      const ay = Math.round((a.yPct / 100) * svgH);
+      const bx = Math.round((b.xPct / 100) * svgW);
+      const by = Math.round((b.yPct / 100) * svgH);
+      const midX = Math.round((ax + bx) / 2);
+      const midY = Math.round((ay + by) / 2);
+      const pathD = `M ${ax} ${ay} Q ${midX} ${ay} ${bx} ${by}`;
       const lit = a.cleared || (a.type === 'rest' && a.unlocked && b.unlocked);
       const strokeColor = lit
         ? '#fbbf24'
         : isNightmare && b.isBoss
-          ? '#a855f7'
-          : 'rgba(203, 213, 225, 0.42)';
-      svgLines += `<path d="${pathD}" fill="none" stroke="${strokeColor}" stroke-width="${lit ? 4 : 3}" stroke-dasharray="8 7" stroke-linecap="round" opacity="${lit ? 0.95 : 0.72}" />`;
+          ? '#c084fc'
+          : 'rgba(241, 245, 249, 0.72)';
+      svgLines += `<path d="${pathD}" fill="none" stroke="rgba(15, 23, 42, 0.65)" stroke-width="${lit ? 8 : 6}" stroke-dasharray="12 10" stroke-linecap="round" />`;
+      svgLines += `<path d="${pathD}" fill="none" stroke="${strokeColor}" stroke-width="${lit ? 4.5 : 3.5}" stroke-dasharray="12 10" stroke-linecap="round" opacity="${lit ? 0.98 : 0.85}" />`;
     }
     this.els.mapPathSvg.innerHTML = svgLines;
 
-    // Render interactive nodes
+    // Render interactive percentage-positioned nodes
     this.els.mapNodes.innerHTML = '';
     const eq = this.getResolvedEquipped();
 
@@ -1718,8 +1744,8 @@ export class QuestDungeonGame {
       btn.type = 'button';
       btn.role = 'listitem';
       btn.dataset.nodeId = node.id;
-      btn.style.left = `${node.x}px`;
-      btn.style.top = `${node.y}px`;
+      btn.style.left = `${node.xPct}%`;
+      btn.style.top = `${node.yPct}%`;
       btn.disabled = !node.unlocked;
 
       const cls = ['qd-map-node'];

@@ -8,7 +8,7 @@ import {
 import { LeaderboardStore } from './leaderboard.js?v=20261234';
 import { WordChainGame } from './games/word-chain.js?v=20261235';
 import { WordScrambleGame } from './games/word-scramble.js?v=20261234';
-import { QuestDungeonGame } from './games/quest-dungeon.js?v=20261248';
+import { QuestDungeonGame } from './games/quest-dungeon.js?v=20261249';
 import { RealtimeService } from './firebase-client.js?v=20261234';
 import { t } from './utils/i18n.js?v=20261235';
 

@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=20261248" />
+  <link rel="stylesheet" href="style.css?v=20261249" />
 </head>
 <body>
   <div id="app">
@@ -490,66 +490,8 @@
           <div id="qd-hero-stats-bar" class="qd-stats-bar qd-stats-bar--compact"></div>
           <div id="qd-resume-banner" class="qd-resume-banner" hidden></div>
 
-          <!-- Scenic 2D Fantasy Stage-Node Map Path -->
+          <!-- Layered 2D Fantasy Stage-Node World Map (assets/dungeon-world-map.png base layer) -->
           <div id="qd-world-map" class="qd-world-map" aria-label="Dungeon World Map">
-            <!-- Cozy Fantasy Courtyard, Foliage, Torches & Fortress Backdrop (Pure CSS/SVG, 0 404s) -->
-            <div class="qd-map-scenery" aria-hidden="true">
-              <svg class="qd-map-bg-svg" viewBox="0 0 960 320" preserveAspectRatio="xMidYMid slice">
-                <defs>
-                  <linearGradient id="qdSkyGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stop-color="#1e293b" />
-                    <stop offset="55%" stop-color="#334155" />
-                    <stop offset="100%" stop-color="#1f2d28" />
-                  </linearGradient>
-                  <radialGradient id="qdTorchGlow" cx="50%" cy="50%" r="50%">
-                    <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.55" />
-                    <stop offset="100%" stop-color="#fbbf24" stop-opacity="0" />
-                  </radialGradient>
-                  <radialGradient id="qdBossAura" cx="50%" cy="50%" r="50%">
-                    <stop offset="0%" stop-color="#a855f7" stop-opacity="0.45" />
-                    <stop offset="100%" stop-color="#a855f7" stop-opacity="0" />
-                  </radialGradient>
-                </defs>
-                <!-- Courtyard & Meadow Ground -->
-                <rect width="960" height="320" fill="url(#qdSkyGrad)" />
-                <ellipse cx="480" cy="285" rx="520" ry="130" fill="#253b31" opacity="0.92" />
-                <path d="M0 220 Q220 175 460 205 T960 190 L960 320 L0 320 Z" fill="#1e312a" />
-                <!-- Cobblestone Courtyard Plaza (Left) -->
-                <ellipse cx="140" cy="215" rx="115" ry="44" fill="#475569" opacity="0.42" />
-                <ellipse cx="140" cy="215" rx="92" ry="32" fill="#64748b" opacity="0.3" />
-                <!-- Distant Pine Foliage Silhouettes -->
-                <g fill="#132a22" opacity="0.88">
-                  <polygon points="48,132 22,198 74,198" />
-                  <polygon points="88,118 58,195 118,195" />
-                  <polygon points="245,104 214,180 276,180" />
-                  <polygon points="285,116 258,186 312,186" />
-                  <polygon points="520,96 488,176 552,176" />
-                  <polygon points="562,110 534,182 590,182" />
-                  <polygon points="735,108 706,184 764,184" />
-                </g>
-                <!-- Glowing Torches -->
-                <circle cx="195" cy="148" r="42" fill="url(#qdTorchGlow)" />
-                <rect x="192" y="148" width="6" height="28" rx="2" fill="#78350f" />
-                <ellipse cx="195" cy="144" rx="5" ry="8" fill="#fbbf24" />
-                <circle cx="620" cy="142" r="40" fill="url(#qdTorchGlow)" />
-                <rect x="617" y="142" width="6" height="28" rx="2" fill="#78350f" />
-                <ellipse cx="620" cy="138" rx="5" ry="8" fill="#fbbf24" />
-                <!-- Boss Fortress Tower Silhouette (Right) -->
-                <circle cx="868" cy="145" r="76" fill="url(#qdBossAura)" />
-                <g fill="#1e1b4b" stroke="#6366f1" stroke-opacity="0.35" stroke-width="1.5">
-                  <rect x="818" y="96" width="102" height="128" rx="4" />
-                  <rect x="808" y="78" width="24" height="32" />
-                  <rect x="856" y="64" width="26" height="40" />
-                  <rect x="906" y="78" width="24" height="32" />
-                  <path d="M852 224 L852 178 Q869 162 886 178 L886 224 Z" fill="#312e81" />
-                </g>
-                <!-- Glowing Fortress Windows -->
-                <rect x="832" y="118" width="10" height="16" rx="3" fill="#c084fc" opacity="0.85" />
-                <rect x="894" y="118" width="10" height="16" rx="3" fill="#c084fc" opacity="0.85" />
-                <rect x="864" y="84" width="10" height="14" rx="3" fill="#fbbf24" opacity="0.9" />
-              </svg>
-            </div>
-
             <div class="qd-map-header">
               <div class="qd-map-header__left">
                 <h3 id="qd-tower-title" class="qd-map-title">Floor 1 · Workplace</h3>
@@ -558,10 +500,20 @@
               <span id="qd-map-progress-pill" class="qd-map-progress-pill">0 / 6 Cleared</span>
             </div>
 
-            <!-- Scrollable Stage-Node Path Track -->
+            <!-- Scrollable Aspect-Locked Stage-Node Map Track -->
             <div id="qd-map-scroll" class="qd-map-scroll">
               <div id="qd-map-track" class="qd-map-track">
-                <svg id="qd-map-path-svg" class="qd-map-path-svg" aria-hidden="true"></svg>
+                <img
+                  id="qd-map-bg-img"
+                  class="qd-map-bg-img"
+                  src="./assets/dungeon-world-map.png"
+                  alt=""
+                  aria-hidden="true"
+                  decoding="async"
+                  onerror="this.hidden=true"
+                />
+                <div class="qd-map-vignette" aria-hidden="true"></div>
+                <svg id="qd-map-path-svg" class="qd-map-path-svg" viewBox="0 0 1000 562" preserveAspectRatio="none" aria-hidden="true"></svg>
                 <div id="qd-map-nodes" class="qd-map-nodes" role="list" aria-label="Chapter Stages"></div>
               </div>
             </div>
@@ -814,6 +766,6 @@
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   </div>
 
-  <script type="module" src="app.js?v=20261248"></script>
+  <script type="module" src="app.js?v=20261249"></script>
 </body>
 </html>

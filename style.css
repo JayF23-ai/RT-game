@@ -4498,12 +4498,15 @@ input[type="text"]:focus {
   padding: 6px 10px;
 }
 
-/* Scenic 2D Fantasy World Map Container */
+/* Layered 2D Fantasy World Map Container (assets/dungeon-world-map.png + safe gradient/tile fallback) */
 .qd-world-map {
   position: relative;
   border-radius: 18px;
   border: 2px solid #b45309;
-  background: #0f172a;
+  background:
+    radial-gradient(circle at 88% 45%, rgba(168, 85, 247, 0.22), transparent 36%),
+    radial-gradient(circle at 68% 60%, rgba(251, 191, 36, 0.2), transparent 28%),
+    linear-gradient(135deg, #1e293b 0%, #1f332a 55%, #1e1b4b 100%);
   overflow: hidden;
   box-shadow: 0 12px 28px rgba(15, 23, 42, 0.28), inset 0 1px 0 rgba(251, 191, 36, 0.25);
 }
@@ -4513,33 +4516,21 @@ input[type="text"]:focus {
   box-shadow: 0 12px 28px rgba(46, 16, 101, 0.34), inset 0 1px 0 rgba(192, 132, 252, 0.25);
 }
 
-.qd-map-scenery {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: 0;
-}
-
-.qd-map-bg-svg {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-
 .qd-map-header {
   position: relative;
-  z-index: 2;
+  z-index: 3;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 12px 16px 6px;
-  background: linear-gradient(180deg, rgba(15, 23, 42, 0.84) 0%, rgba(15, 23, 42, 0) 100%);
+  padding: 10px 14px 8px;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.92) 0%, rgba(15, 23, 42, 0.78) 100%);
+  border-bottom: 1px solid rgba(251, 191, 36, 0.22);
 }
 
 .qd-map-title {
   margin: 0;
-  font-size: 1rem;
+  font-size: 0.96rem;
   font-weight: 800;
   color: #fef3c7;
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.65);
@@ -4547,14 +4538,14 @@ input[type="text"]:focus {
 
 .qd-map-subtitle {
   margin: 2px 0 0;
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   color: #cbd5e1;
 }
 
 .qd-map-progress-pill {
   padding: 4px 10px;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.78);
+  background: rgba(15, 23, 42, 0.85);
   border: 1px solid rgba(251, 191, 36, 0.48);
   color: #fde68a;
   font-size: 0.74rem;
@@ -4563,19 +4554,56 @@ input[type="text"]:focus {
   flex-shrink: 0;
 }
 
-/* Scrollable Map Path Track */
+/* Scrollable Aspect-Locked Map Track (16:9 aligned with dungeon-world-map.png) */
 .qd-map-scroll {
   position: relative;
   z-index: 2;
   overflow-x: auto;
+  overflow-y: hidden;
   -webkit-overflow-scrolling: touch;
-  padding: 14px 18px 22px;
+  padding: 0;
 }
 
 .qd-map-track {
   position: relative;
-  min-width: 720px;
-  height: 214px;
+  width: 100%;
+  min-width: 700px;
+  aspect-ratio: 16 / 9;
+  max-height: 410px;
+  background:
+    repeating-linear-gradient(
+      45deg,
+      rgba(255, 255, 255, 0.018) 0px,
+      rgba(255, 255, 255, 0.018) 12px,
+      transparent 12px,
+      transparent 24px
+    ),
+    linear-gradient(135deg, #1e293b 0%, #23382e 52%, #1e1b4b 100%);
+}
+
+.qd-map-bg-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+  z-index: 0;
+}
+
+.qd-map-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  background: radial-gradient(
+    ellipse at 50% 50%,
+    rgba(15, 23, 42, 0.04) 48%,
+    rgba(15, 23, 42, 0.42) 100%
+  );
 }
 
 .qd-map-path-svg {
@@ -4584,12 +4612,12 @@ input[type="text"]:focus {
   width: 100%;
   height: 100%;
   pointer-events: none;
-  z-index: 1;
+  z-index: 2;
 }
 
 .qd-map-nodes {
   position: relative;
-  z-index: 2;
+  z-index: 3;
   width: 100%;
   height: 100%;
 }
