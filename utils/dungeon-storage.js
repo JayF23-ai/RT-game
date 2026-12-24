@@ -15,6 +15,8 @@ export function createEmptyDungeonSave() {
   return {
     schemaVersion: DUNGEON_SAVE_SCHEMA_VERSION,
     clearedStages: {},
+    modeClearedStages: { normal: {}, nightmare: {} },
+    flawlessStages: { normal: {}, nightmare: {} },
     wrongQuestions: {},
     hintedQuestions: {},
     bestScore: 0,
@@ -34,6 +36,20 @@ function normalizeStageArray(val) {
     .map((n) => Number(n))
     .filter((n) => Number.isInteger(n) && n >= 1 && n <= 6);
   return Array.from(new Set(arr)).sort((a, b) => a - b);
+}
+
+function normalizeModeStageMap(rawModeMap) {
+  const out = { normal: {}, nightmare: {} };
+  if (!rawModeMap || typeof rawModeMap !== 'object') return out;
+  for (const modeKey of ['normal', 'nightmare']) {
+    const bucket = rawModeMap[modeKey];
+    if (!bucket || typeof bucket !== 'object') continue;
+    for (const [chId, stages] of Object.entries(bucket)) {
+      const clean = normalizeStageArray(stages);
+      if (clean.length > 0) out[modeKey][chId] = clean;
+    }
+  }
+  return out;
 }
 
 function normalizeStringArray(val) {
@@ -67,6 +83,18 @@ export function migrateAndNormalizeSave(raw) {
       }
     }
   }
+
+  // 1b. Per-mode isolated cleared stages & Flawless ribbons (seed normal from legacy clearedStages if absent)
+  base.modeClearedStages = normalizeModeStageMap(raw.modeClearedStages);
+  if (
+    Object.keys(base.modeClearedStages.normal).length === 0 &&
+    Object.keys(base.clearedStages).length > 0
+  ) {
+    for (const [chId, stages] of Object.entries(base.clearedStages)) {
+      base.modeClearedStages.normal[chId] = [...stages];
+    }
+  }
+  base.flawlessStages = normalizeModeStageMap(raw.flawlessStages);
 
   // 2. Missed & hinted question tracking
   if (raw.wrongQuestions && typeof raw.wrongQuestions === 'object') {
@@ -192,6 +220,33 @@ export function mergeDungeonSaves(localRaw, remoteRaw, { preferLocalEquipped = f
       ...(remote.clearedStages[chId] || []),
     ]);
     if (combined.length > 0) merged.clearedStages[chId] = combined;
+  }
+
+  // Union per-mode clearedStages and flawlessStages without cross-mode contamination
+  for (const modeKey of ['normal', 'nightmare']) {
+    const modeChapters = new Set([
+      ...Object.keys(local.modeClearedStages?.[modeKey] || {}),
+      ...Object.keys(remote.modeClearedStages?.[modeKey] || {}),
+    ]);
+    for (const chId of modeChapters) {
+      const combined = normalizeStageArray([
+        ...(local.modeClearedStages?.[modeKey]?.[chId] || []),
+        ...(remote.modeClearedStages?.[modeKey]?.[chId] || []),
+      ]);
+      if (combined.length > 0) merged.modeClearedStages[modeKey][chId] = combined;
+    }
+
+    const flawlessChapters = new Set([
+      ...Object.keys(local.flawlessStages?.[modeKey] || {}),
+      ...Object.keys(remote.flawlessStages?.[modeKey] || {}),
+    ]);
+    for (const chId of flawlessChapters) {
+      const combined = normalizeStageArray([
+        ...(local.flawlessStages?.[modeKey]?.[chId] || []),
+        ...(remote.flawlessStages?.[modeKey]?.[chId] || []),
+      ]);
+      if (combined.length > 0) merged.flawlessStages[modeKey][chId] = combined;
+    }
   }
 
   // Union wrongQuestions & hintedQuestions

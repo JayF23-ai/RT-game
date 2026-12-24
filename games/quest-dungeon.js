@@ -19,7 +19,7 @@ import {
   mergeDungeonSaves,
   recoverFromLeaderboardSnapshot,
   mergeLeaderboardMilestone,
-} from '../utils/dungeon-storage.js?v=20261247';
+} from '../utils/dungeon-storage.js?v=20261248';
 import {
   readLexiconBook,
   recordLexiconEncounter,
@@ -316,6 +316,9 @@ export class QuestDungeonGame {
     this.runMissedIds = new Set();
     this.runFallbackIds = new Set();
     this.completedRunIds = new Set();
+    this.activeMapChapterId = null;
+    this.selectedMapNode = null;
+    this.restCampfireBuff = false;
     this.questionMap = new Map();
     this.clearedQuestionIds = new Set();
     this.answeredCorrectIds = this.clearedQuestionIds;
@@ -364,11 +367,18 @@ export class QuestDungeonGame {
       stagesView: document.getElementById('qd-view-stages'),
       battleView: document.getElementById('qd-view-battle'),
 
+      chapterTabs: document.getElementById('qd-chapter-tabs'),
       modeToggle: document.getElementById('qd-mode-toggle'),
       modeNormalBtn: document.getElementById('qd-mode-normal-btn'),
       modeNightmareBtn: document.getElementById('qd-mode-nightmare-btn'),
       heroStatsBar: document.getElementById('qd-hero-stats-bar'),
       resumeBanner: document.getElementById('qd-resume-banner'),
+      worldMap: document.getElementById('qd-world-map'),
+      mapProgressPill: document.getElementById('qd-map-progress-pill'),
+      mapTrack: document.getElementById('qd-map-track'),
+      mapPathSvg: document.getElementById('qd-map-path-svg'),
+      mapNodes: document.getElementById('qd-map-nodes'),
+      stageBriefing: document.getElementById('qd-stage-briefing'),
       towerTitle: document.getElementById('qd-tower-title'),
       towerSubtitle: document.getElementById('qd-tower-subtitle'),
       chaptersGrid: document.getElementById('qd-chapters-grid'),
@@ -673,10 +683,14 @@ export class QuestDungeonGame {
 
     // Cleanly reset run-scoped Nightmare state on mode switch without mutating dungeonLeaderboard
     this.resetRunScopedNightmareState();
+    this.selectedMapNode = null;
     if (changed) this.sfx.playClick();
     this.updateDifficultyModeUI();
     this.renderHeroStatsBar();
     this.renderResumeBanner();
+    if (this.subView === 'chapters') {
+      this.renderChaptersGrid();
+    }
     if (this.els.gearModal && !this.els.gearModal.hidden) {
       this.renderGearModal();
     }
@@ -686,17 +700,54 @@ export class QuestDungeonGame {
     const isNightmare = this.isNightmareMode();
     if (this.els.modeNormalBtn) {
       this.els.modeNormalBtn.classList.toggle('qd-mode-btn--active', !isNightmare);
+      this.els.modeNormalBtn.classList.toggle('qd-mode-pill--active', !isNightmare);
       this.els.modeNormalBtn.setAttribute('aria-pressed', String(!isNightmare));
     }
     if (this.els.modeNightmareBtn) {
       this.els.modeNightmareBtn.classList.toggle('qd-mode-btn--active', isNightmare);
+      this.els.modeNightmareBtn.classList.toggle('qd-mode-pill--active', isNightmare);
       this.els.modeNightmareBtn.setAttribute('aria-pressed', String(isNightmare));
+    }
+    if (this.els.worldMap) {
+      this.els.worldMap.classList.toggle('qd-world-map--nightmare', isNightmare);
     }
     if (this.els.towerSubtitle) {
       this.els.towerSubtitle.textContent = isNightmare
-        ? 'Nightmare RPG: Classes, Affixes, Strike/Charge Intents, Boss Typing & Bonus Discovery!'
-        : 'Normal Classic: Pure multiple-choice vocabulary dungeon · Classic progression & Gacha Chests!';
+        ? 'Nightmare RPG · Classes, Affixes, Elite & Rest Nodes, Boss Typing & Bonus Discovery'
+        : 'Normal Classic · Pure MCQ progression, Flawless ribbons & Gacha Chests';
     }
+  }
+
+  getActiveModeClearedStages(chapterId) {
+    const modeKey = this.difficultyMode === 'normal' ? 'normal' : 'nightmare';
+    const modeMap = this.saveData?.modeClearedStages?.[modeKey];
+    if (modeMap && Array.isArray(modeMap[chapterId])) {
+      return modeMap[chapterId];
+    }
+    // Backward compatibility: seed normal from legacy clearedStages only when modeClearedStages.normal is empty
+    if (
+      modeKey === 'normal' &&
+      (!modeMap || Object.keys(modeMap).length === 0) &&
+      Array.isArray(this.saveData?.clearedStages?.[chapterId])
+    ) {
+      return this.saveData.clearedStages[chapterId];
+    }
+    return [];
+  }
+
+  getActiveModeFlawlessStages(chapterId) {
+    const modeKey = this.difficultyMode === 'normal' ? 'normal' : 'nightmare';
+    const arr = this.saveData?.flawlessStages?.[modeKey]?.[chapterId];
+    return Array.isArray(arr) ? arr : [];
+  }
+
+  isChapterUnlockedInActiveMode(idx, chapterMeta) {
+    if (idx <= 0) return true;
+    const ownCleared = this.getActiveModeClearedStages(chapterMeta?.id);
+    if (ownCleared.length > 0) return true;
+    const prevChapter = this.chaptersIndex[idx - 1];
+    if (!prevChapter) return true;
+    return this.getActiveModeClearedStages(prevChapter.id).includes(6);
   }
 
   getTotalStats() {
@@ -1148,7 +1199,7 @@ export class QuestDungeonGame {
 
     this.els.battleExitBtn.addEventListener('click', () => {
       this.stopBattleLoop();
-      this.showSubView('stages');
+      this.showSubView('chapters');
     });
 
     this.els.qForm.addEventListener('submit', (e) => {
@@ -1184,8 +1235,7 @@ export class QuestDungeonGame {
       this.clearChestTimers();
       this.els.resultModal.hidden = true;
       this.stopBattleLoop();
-      this.renderStagesList();
-      this.showSubView('stages');
+      this.showSubView('chapters');
     });
 
     if (this.els.lexiconBtn) {
@@ -1405,83 +1455,510 @@ export class QuestDungeonGame {
   }
 
   renderChaptersGrid() {
-    const totalFloors = this.chaptersIndex.length;
-    if (this.els.towerTitle) {
-      this.els.towerTitle.textContent =
-        totalFloors > 0
-          ? t('qd.towerTitle', { total: totalFloors })
-          : 'Dungeon Tower · Solo PvE';
-    }
-
-    this.els.chaptersGrid.innerHTML = '';
-
-    // Identify the first uncleared floor to highlight as "Climb Next"
-    let firstUnclearedIdx = -1;
-    this.chaptersIndex.forEach((ch, idx) => {
-      const cleared = Array.isArray(this.saveData.clearedStages[ch.id])
-        ? this.saveData.clearedStages[ch.id]
-        : [];
-      if (firstUnclearedIdx === -1 && !cleared.includes(6)) {
-        firstUnclearedIdx = idx;
-      }
+    if (!Array.isArray(this.chaptersIndex) || this.chaptersIndex.length === 0) return;
+    const isNightmare = this.isNightmareMode();
+    const stats = this.getTotalStats();
+    const activeCheckpoint = readModeResumeBucket(this.playerProfile?.name, this.difficultyMode, {
+      maxFloor: this.getTotalFloors(),
+      maxHp: stats.maxHp,
+      maxWard: computePlayerMaxWard(this.getResolvedEquipped(), isNightmare),
+      itemsById: this.itemsMap,
     });
 
-    this.chaptersIndex.forEach((ch, idx) => {
-      const floorNum = idx + 1;
-      const cleared = Array.isArray(this.saveData.clearedStages[ch.id])
-        ? this.saveData.clearedStages[ch.id]
-        : [];
-      const uniqueCleared = new Set(cleared.map((n) => Number(n)).filter((n) => n >= 1 && n <= 6));
-      const clearedCount = uniqueCleared.size;
-      const bossDone = uniqueCleared.has(6);
-      const isNext = idx === firstUnclearedIdx;
-      const pct = Math.round((clearedCount / 6) * 100);
+    // Pick active chapter: preserve current selection if unlocked, else checkpoint chapter, else first uncleared unlocked chapter
+    let activeIdx = this.chaptersIndex.findIndex(
+      (c, i) => c.id === this.activeMapChapterId && this.isChapterUnlockedInActiveMode(i, c)
+    );
+    if (activeIdx === -1 && activeCheckpoint?.chapterId) {
+      activeIdx = this.chaptersIndex.findIndex(
+        (c, i) => c.id === activeCheckpoint.chapterId && this.isChapterUnlockedInActiveMode(i, c)
+      );
+    }
+    if (activeIdx === -1) {
+      activeIdx = this.chaptersIndex.findIndex(
+        (c, i) =>
+          this.isChapterUnlockedInActiveMode(i, c) &&
+          !this.getActiveModeClearedStages(c.id).includes(6)
+      );
+    }
+    if (activeIdx === -1) activeIdx = 0;
 
-      let statusLabel = t('qd.floorOpen');
-      let statusCls = 'qd-floor-status--open';
-      if (bossDone) {
-        statusLabel = t('qd.floorCleared');
-        statusCls = 'qd-floor-status--cleared';
-      } else if (clearedCount > 0) {
-        statusLabel = t('qd.floorInProgress', { done: clearedCount });
-        statusCls = 'qd-floor-status--progress';
-      } else if (isNext) {
-        statusLabel = t('qd.floorCurrent');
-        statusCls = 'qd-floor-status--next';
+    const activeChMeta = this.chaptersIndex[activeIdx];
+    this.activeMapChapterId = activeChMeta.id;
+    this.selectedChapterMeta = activeChMeta;
+
+    // 1. Render Top Bar RPG Chapter Banner Tabs
+    if (this.els.chapterTabs) {
+      this.els.chapterTabs.innerHTML = '';
+      this.chaptersIndex.forEach((ch, idx) => {
+        const floorNum = idx + 1;
+        const cleared = this.getActiveModeClearedStages(ch.id);
+        const bossDone = cleared.includes(6);
+        const unlocked = this.isChapterUnlockedInActiveMode(idx, ch);
+        const isActive = ch.id === this.activeMapChapterId;
+
+        const shortName = String(ch.title || `Floor ${floorNum}`)
+          .replace(/^Chapter\s+\d+:\s*/i, '')
+          .split('&')[0]
+          .trim();
+
+        const tab = document.createElement('button');
+        tab.type = 'button';
+        tab.role = 'tab';
+        tab.setAttribute('aria-selected', String(isActive));
+        tab.dataset.chapterId = ch.id;
+        tab.className = `qd-ch-banner${bossDone ? ' qd-ch-banner--cleared' : ''}${
+          isActive ? ' qd-ch-banner--active' : ''
+        }${!unlocked ? ' qd-ch-banner--locked' : ''}`;
+        tab.disabled = !unlocked;
+        tab.title = unlocked
+          ? `Floor ${floorNum} · ${ch.title}`
+          : `Clear Floor ${floorNum - 1} Boss in ${isNightmare ? 'Nightmare' : 'Normal'} to unlock`;
+
+        const prefix = !unlocked
+          ? '<span aria-hidden="true">🔒</span>'
+          : bossDone
+            ? '<span class="qd-ch-banner__check" aria-hidden="true">✓</span>'
+            : `<span aria-hidden="true">${ch.icon || '🏰'}</span>`;
+
+        tab.innerHTML = `${prefix}<span>F${floorNum} · ${this.escapeHtml(shortName)}</span>`;
+
+        if (unlocked) {
+          tab.addEventListener('click', () => {
+            this.sfx.playClick();
+            this.activeMapChapterId = ch.id;
+            this.selectedMapNode = null;
+            this.renderChaptersGrid();
+          });
+        }
+        this.els.chapterTabs.appendChild(tab);
+      });
+    }
+
+    // 2. Load active chapter JSON lazily & render Scenic Stage-Node World Map + Briefing Drawer
+    const floorNum = activeIdx + 1;
+    if (this.els.towerTitle) {
+      this.els.towerTitle.textContent = `F${floorNum} · ${activeChMeta.icon || '🏰'} ${activeChMeta.title}`;
+    }
+    if (this.els.mapNodes && !this.chapterCache.has(activeChMeta.id)) {
+      this.els.mapNodes.innerHTML = `<div class="qd-loading" style="color:#fef3c7;padding-top:78px;">${t('qd.loadingChapter')}</div>`;
+    }
+
+    this.loadChapterData(activeChMeta)
+      .then((chData) => {
+        if (this.activeMapChapterId !== activeChMeta.id) return;
+        this.selectedChapterMeta = activeChMeta;
+        this.selectedChapterData = chData;
+        this.renderWorldMapForChapter(activeChMeta, chData, floorNum);
+      })
+      .catch((err) => {
+        if (this.els.mapNodes) {
+          this.els.mapNodes.innerHTML = `<div class="qd-loading" style="color:#fecaca;">${t('qd.loadChapterErr', { msg: this.escapeHtml(err.message) })}</div>`;
+        }
+      });
+  }
+
+  renderWorldMapForChapter(chMeta, chData, floorNum) {
+    if (!this.els.mapNodes || !this.els.mapPathSvg) return;
+    const isNightmare = this.isNightmareMode();
+    const cleared = this.getActiveModeClearedStages(chData.id);
+    const clearedSet = new Set(cleared);
+    const flawlessSet = new Set(this.getActiveModeFlawlessStages(chData.id));
+    const allNormalsCleared = [1, 2, 3, 4, 5].every((n) => clearedSet.has(n));
+
+    if (this.els.mapProgressPill) {
+      this.els.mapProgressPill.textContent = `${clearedSet.size} / 6 Cleared`;
+    }
+    if (this.els.worldMap) {
+      this.els.worldMap.classList.toggle('qd-world-map--nightmare', isNightmare);
+    }
+
+    const stats = this.getTotalStats();
+    const checkpoint = readModeResumeBucket(this.playerProfile?.name, this.difficultyMode, {
+      maxFloor: this.getTotalFloors(),
+      maxHp: stats.maxHp,
+      maxWard: computePlayerMaxWard(this.getResolvedEquipped(), isNightmare),
+      itemsById: this.itemsMap,
+    });
+    const hasMatchingCheckpoint =
+      checkpoint &&
+      checkpoint.chapterId === chData.id &&
+      (checkpoint.clearedQuestionIds.length > 0 ||
+        checkpoint.retryQueue.length > 0 ||
+        checkpoint.missCount > 0 ||
+        checkpoint.fallbackCount > 0);
+
+    // Determine the "current" stage node (checkpoint stage, or first uncleared unlocked stage, or Boss)
+    let currentStageNum = 1;
+    if (hasMatchingCheckpoint) {
+      currentStageNum = checkpoint.stageNum;
+    } else {
+      const nextStage = [1, 2, 3, 4, 5, 6].find((n) => !clearedSet.has(n));
+      currentStageNum = nextStage || 6;
+    }
+
+    // Build ordered path nodes (Nightmare adds optional REST campfire + ELITE Stage 4 badge)
+    const nodes = [];
+    for (let s = 1; s <= 5; s++) {
+      if (isNightmare && s === 4) {
+        const restUnlocked = clearedSet.has(3) || clearedSet.has(4) || currentStageNum >= 4;
+        nodes.push({
+          id: 'rest',
+          type: 'rest',
+          label: 'REST',
+          icon: '🔥',
+          unlocked: restUnlocked,
+          cleared: false,
+          isCurrent: false,
+        });
+      }
+      const stData = chData.stages.find((item) => item.stage === s);
+      const isCleared = clearedSet.has(s);
+      const isUnlocked = s === 1 || clearedSet.has(s - 1) || isCleared;
+      const isElite = isNightmare && s === 4;
+      nodes.push({
+        id: `stage-${s}`,
+        type: 'stage',
+        stageNum: s,
+        label: isElite ? `S${s} · ELITE` : `Stage ${s}`,
+        icon: isElite ? '⚔️' : stData?.monster?.icon || '👾',
+        unlocked: isUnlocked,
+        cleared: isCleared,
+        flawless: isCleared && flawlessSet.has(s),
+        isElite,
+        isCurrent: s === currentStageNum && isUnlocked,
+        stageData: stData,
+      });
+    }
+
+    // Stage 6: Boss Fortress
+    const bossCleared = clearedSet.has(6);
+    const bossUnlocked = allNormalsCleared || bossCleared;
+    nodes.push({
+      id: 'stage-6',
+      type: 'stage',
+      stageNum: 6,
+      label: 'BOSS',
+      icon: '🏰',
+      unlocked: bossUnlocked,
+      cleared: bossCleared,
+      flawless: bossCleared && flawlessSet.has(6),
+      isBoss: true,
+      isCurrent: currentStageNum === 6 && bossUnlocked,
+      stageData: chData.boss,
+    });
+
+    // Ensure a valid selectedMapNode for the Bottom Briefing Drawer
+    const currentSelValid =
+      this.selectedMapNode &&
+      nodes.some(
+        (n) =>
+          n.unlocked &&
+          n.type === this.selectedMapNode.type &&
+          (n.type === 'rest' || n.stageNum === this.selectedMapNode.stageNum)
+      );
+    if (!currentSelValid) {
+      const defNode =
+        nodes.find((n) => n.isCurrent) ||
+        nodes.find((n) => n.type === 'stage' && n.unlocked) ||
+        nodes[0];
+      this.selectedMapNode =
+        defNode.type === 'rest'
+          ? { type: 'rest' }
+          : { type: 'stage', stageNum: defNode.stageNum };
+    }
+
+    // Compute scenic S-curve coordinates across the map track
+    const trackWidth = Math.max(720, nodes.length * 118);
+    const trackHeight = 214;
+    if (this.els.mapTrack) {
+      this.els.mapTrack.style.minWidth = `${trackWidth}px`;
+    }
+
+    const startX = 64;
+    const endX = trackWidth - 68;
+    const stepX = nodes.length > 1 ? (endX - startX) / (nodes.length - 1) : 0;
+    const yWave = [118, 76, 134, 82, 132, 86, 108];
+
+    const positioned = nodes.map((node, idx) => ({
+      ...node,
+      x: Math.round(startX + stepX * idx),
+      y: node.isBoss ? 104 : yWave[idx % yWave.length],
+    }));
+
+    // Draw glowing dashed SVG connector path
+    this.els.mapPathSvg.setAttribute('viewBox', `0 0 ${trackWidth} ${trackHeight}`);
+    let svgLines = '';
+    for (let i = 0; i < positioned.length - 1; i++) {
+      const a = positioned[i];
+      const b = positioned[i + 1];
+      const midX = Math.round((a.x + b.x) / 2);
+      const pathD = `M ${a.x} ${a.y} Q ${midX} ${a.y} ${b.x} ${b.y}`;
+      const lit = a.cleared || (a.type === 'rest' && a.unlocked && b.unlocked);
+      const strokeColor = lit
+        ? '#fbbf24'
+        : isNightmare && b.isBoss
+          ? '#a855f7'
+          : 'rgba(203, 213, 225, 0.42)';
+      svgLines += `<path d="${pathD}" fill="none" stroke="${strokeColor}" stroke-width="${lit ? 4 : 3}" stroke-dasharray="8 7" stroke-linecap="round" opacity="${lit ? 0.95 : 0.72}" />`;
+    }
+    this.els.mapPathSvg.innerHTML = svgLines;
+
+    // Render interactive nodes
+    this.els.mapNodes.innerHTML = '';
+    const eq = this.getResolvedEquipped();
+
+    for (const node of positioned) {
+      const isSelected =
+        this.selectedMapNode &&
+        this.selectedMapNode.type === node.type &&
+        (node.type === 'rest' || this.selectedMapNode.stageNum === node.stageNum);
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.role = 'listitem';
+      btn.dataset.nodeId = node.id;
+      btn.style.left = `${node.x}px`;
+      btn.style.top = `${node.y}px`;
+      btn.disabled = !node.unlocked;
+
+      const cls = ['qd-map-node'];
+      if (node.cleared) cls.push('qd-map-node--cleared');
+      if (node.isCurrent) cls.push('qd-map-node--current');
+      if (!node.unlocked) cls.push('qd-map-node--locked');
+      if (node.isElite) cls.push('qd-map-node--elite');
+      if (node.type === 'rest') cls.push('qd-map-node--rest');
+      if (node.isBoss) cls.push('qd-map-node--boss');
+      if (isSelected) cls.push('qd-map-node--selected');
+      btn.className = cls.join(' ');
+
+      let discInner = !node.unlocked ? '🔒' : node.icon;
+      if (node.isCurrent) {
+        discInner = `<span class="qd-node-hero-tag">${this.escapeHtml(this.playerProfile?.name || 'Hero')}</span><canvas class="qd-node-hero-canvas" width="64" height="64"></canvas>`;
       }
 
-      const card = document.createElement('button');
-      card.type = 'button';
-      card.className = `qd-tower-floor${bossDone ? ' qd-tower-floor--cleared' : ''}${
-        isNext ? ' qd-tower-floor--next' : ''
-      }`;
-      card.style.setProperty('--chapter-accent', ch.accent || '#2F855A');
-      card.dataset.floor = String(floorNum);
-      card.innerHTML = `
-        <div class="qd-tower-floor__rail">
-          <span class="qd-tower-floor__num">${t('qd.floorBadge', { n: floorNum })}</span>
-          <span class="qd-tower-floor__icon">${ch.icon}</span>
-        </div>
-        <div class="qd-tower-floor__body">
-          <div class="qd-tower-floor__top">
-            <div class="qd-tower-floor__title">${this.escapeHtml(ch.title)}</div>
-            <span class="qd-floor-status ${statusCls}">${statusLabel}</span>
+      const starsHtml = node.cleared
+        ? '<span class="qd-node-stars" aria-label="3 stars">★★★</span>'
+        : '';
+
+      let tagHtml = '';
+      if (node.flawless) {
+        tagHtml = '<span class="qd-node-tag qd-node-tag--flawless">✨ FLAWLESS</span>';
+      } else if (node.cleared) {
+        tagHtml = '<span class="qd-node-tag qd-node-tag--cleared">CLEARED</span>';
+      } else if (node.isBoss) {
+        tagHtml = '<span class="qd-node-tag qd-node-tag--boss">🔥 BOSS</span>';
+      } else if (node.isElite) {
+        tagHtml = '<span class="qd-node-tag qd-node-tag--elite">⚔️ ELITE</span>';
+      } else if (node.type === 'rest') {
+        tagHtml = '<span class="qd-node-tag qd-node-tag--rest">CAMPFIRE</span>';
+      }
+
+      btn.innerHTML = `
+        ${starsHtml}
+        <div class="qd-node-disc">${discInner}</div>
+        <span class="qd-node-label">${this.escapeHtml(node.label)}</span>
+        ${tagHtml}
+      `;
+
+      // Render player's equipped 2.5D character directly inside the current glowing node ring
+      if (node.isCurrent) {
+        const heroCanvas = btn.querySelector('.qd-node-hero-canvas');
+        if (heroCanvas) {
+          const ctx = heroCanvas.getContext('2d');
+          if (ctx) {
+            ctx.clearRect(0, 0, 64, 64);
+            drawEquippedCharacter(ctx, {
+              x: 32,
+              y: 42,
+              scale: 0.96,
+              facing: 'down',
+              color: this.playerProfile?.color || '#2F855A',
+              outfit: this.playerProfile?.outfit || 'hoodie',
+              equipped: eq,
+              anim: 'idle',
+              time: 0.25,
+            });
+          }
+        }
+      }
+
+      if (node.unlocked) {
+        btn.addEventListener('click', () => {
+          this.sfx.playClick();
+          this.selectedMapNode =
+            node.type === 'rest'
+              ? { type: 'rest' }
+              : { type: 'stage', stageNum: node.stageNum };
+          this.renderWorldMapForChapter(chMeta, chData, floorNum);
+        });
+      }
+
+      this.els.mapNodes.appendChild(btn);
+    }
+
+    // 3. Render Bottom Dark-Slate RPG Stage Briefing Drawer
+    this.renderStageBriefingDrawer(chMeta, chData, floorNum, checkpoint);
+  }
+
+  renderStageBriefingDrawer(chMeta, chData, floorNum, checkpoint = null) {
+    if (!this.els.stageBriefing || !this.selectedMapNode) return;
+    const isNightmare = this.isNightmareMode();
+    const shortChapter = String(chMeta.title || `Floor ${floorNum}`)
+      .replace(/^Chapter\s+\d+:\s*/i, '')
+      .trim();
+
+    if (this.selectedMapNode.type === 'rest') {
+      this.els.stageBriefing.innerHTML = `
+        <div class="qd-briefing-main">
+          <div class="qd-briefing-top">
+            <h4 class="qd-briefing-title">🔥 Campfire Rest</h4>
+            <span class="qd-briefing-chip qd-briefing-chip--gold">F${floorNum} · ${this.escapeHtml(shortChapter)}</span>
+            <span class="qd-briefing-chip qd-briefing-chip--affix">🔥 Nightmare Only</span>
           </div>
-          <div class="qd-tower-floor__sub">${this.escapeHtml(ch.subtitle)}</div>
-          <div class="qd-tower-floor__footer">
-            <span class="qd-tower-floor__boss">👑 ${ch.bossIcon} ${this.escapeHtml(ch.bossName)}</span>
-            <div class="qd-tower-floor__prog-wrap">
-              <div class="qd-tower-floor__prog-bar">
-                <div class="qd-tower-floor__prog-fill" style="width: ${pct}%;"></div>
-              </div>
-              <span class="qd-chapter-progress">${clearedCount}/6</span>
-            </div>
+          <div class="qd-briefing-enemy">
+            <span>Rest before the Elite &amp; Boss fights to start your next Nightmare stage with <strong>Full HP + 25% FLOW</strong>!</span>
+          </div>
+        </div>
+        <div class="qd-briefing-cta-wrap">
+          <button type="button" id="qd-briefing-start-btn" class="qd-briefing-cta">
+            <span>${this.restCampfireBuff ? '✅ CAMPFIRE BLESSING READY' : '🔥 REST AT CAMPFIRE'}</span>
+            <span class="qd-briefing-cta__sub">+25% Starting FLOW · Full HP</span>
+          </button>
+        </div>
+        <div class="qd-briefing-shortcuts">
+          <button type="button" id="qd-briefing-lib-btn" class="qd-briefing-lib-btn" title="Open chapter in Lexicon Book">
+            <span style="font-size:1.15rem;">📖</span>
+            <span>Library</span>
+          </button>
+          <div class="qd-briefing-reward">
+            <span style="font-size:1.15rem;">🔥</span>
+            <span>Campfire Buff</span>
           </div>
         </div>
       `;
-      card.addEventListener('click', () => this.openChapter(ch, floorNum));
-      this.els.chaptersGrid.appendChild(card);
-    });
+
+      const startBtn = this.els.stageBriefing.querySelector('#qd-briefing-start-btn');
+      if (startBtn) {
+        startBtn.addEventListener('click', () => {
+          this.sfx.playHeal();
+          this.restCampfireBuff = true;
+          this.renderStageBriefingDrawer(chMeta, chData, floorNum, checkpoint);
+        });
+      }
+      const libBtn = this.els.stageBriefing.querySelector('#qd-briefing-lib-btn');
+      if (libBtn) {
+        libBtn.addEventListener('click', () => this.openLexiconModal({ targetChapterId: chData.id }));
+      }
+      return;
+    }
+
+    const stageNum = this.selectedMapNode.stageNum;
+    const isBoss = stageNum === 6;
+    const isElite = isNightmare && stageNum === 4;
+    const stData = isBoss ? null : chData.stages.find((s) => s.stage === stageNum);
+    const clearedSet = new Set(this.getActiveModeClearedStages(chData.id));
+    const isCleared = clearedSet.has(stageNum);
+
+    const baseQCount = isBoss ? 14 : (stData?.questions?.length || 6);
+    const displayQCount = !isBoss && isNightmare ? baseQCount + 1 : baseQCount;
+    const enemyIcon = isBoss ? chData.boss.icon : stData?.monster?.icon || '👾';
+    const enemyName = isBoss ? chData.boss.name : stData?.monster?.name || 'Monster';
+    const enemyHp = isBoss ? chData.boss.hp : stData?.monster?.hp || 200;
+    const stageTitle = isBoss
+      ? `👑 BOSS: ${chData.boss.name}`
+      : isElite
+        ? `⚔️ ELITE · ${stData?.title || `Stage ${stageNum}`}`
+        : stData?.title || `Stage ${stageNum}`;
+
+    const affix = isNightmare ? getStageAffix(floorNum, stageNum, isBoss) : null;
+    const affixHtml =
+      isNightmare && affix && affix.id !== 'normal'
+        ? `<span class="qd-briefing-chip qd-briefing-chip--affix">${affix.icon} ${this.escapeHtml(affix.label.toUpperCase())}</span>`
+        : '';
+
+    const matchesCheckpoint =
+      checkpoint &&
+      checkpoint.chapterId === chData.id &&
+      checkpoint.stageNum === stageNum &&
+      (checkpoint.clearedQuestionIds.length > 0 ||
+        checkpoint.retryQueue.length > 0 ||
+        checkpoint.missCount > 0 ||
+        checkpoint.fallbackCount > 0);
+
+    let ctaMain = isBoss ? '👑 FIGHT BOSS' : isCleared ? '⚔️ REPLAY STAGE' : '⚔️ START STAGE';
+    let ctaSub = '';
+    if (matchesCheckpoint) {
+      ctaMain = '▶ RESUME RUN';
+      const retryPart =
+        checkpoint.retryQueue.length > 0 ? ` · ${checkpoint.retryQueue.length} RETRY` : '';
+      ctaSub = isNightmare
+        ? `${checkpoint.playerHp} HP · ${checkpoint.flow} FLOW${retryPart}`
+        : `${checkpoint.playerHp} HP · ${checkpoint.clearedQuestionIds.length}/${displayQCount} CLEARED${retryPart}`;
+    }
+
+    const rewardIcon = isBoss ? '🎁' : '🧰';
+    const rewardLabel = isBoss ? 'Gold Chest' : isElite ? 'Elite Chest' : 'Silver Chest';
+
+    this.els.stageBriefing.innerHTML = `
+      <div class="qd-briefing-main">
+        <div class="qd-briefing-top">
+          <h4 class="qd-briefing-title">${this.escapeHtml(stageTitle)}</h4>
+          <span class="qd-briefing-chip qd-briefing-chip--gold">F${floorNum} · ${this.escapeHtml(shortChapter)}</span>
+          <span class="qd-briefing-chip">📝 ${displayQCount} Questions</span>
+          <span class="qd-briefing-chip">${isNightmare ? '🔥 Nightmare' : '🌿 Normal'}</span>
+          ${affixHtml}
+        </div>
+        <div class="qd-briefing-enemy">
+          <span>${enemyIcon} <strong>${this.escapeHtml(enemyName)}</strong> (${enemyHp} base HP)</span>
+          ${isBoss && isNightmare ? '<span>· ⌨️ Boss Recall Typing &amp; 3 Phases</span>' : ''}
+        </div>
+      </div>
+      <div class="qd-briefing-cta-wrap">
+        <button type="button" id="qd-briefing-start-btn" class="qd-briefing-cta">
+          <span>${ctaMain}</span>
+          ${ctaSub ? `<span class="qd-briefing-cta__sub">${ctaSub}</span>` : ''}
+        </button>
+        ${
+          matchesCheckpoint
+            ? '<button type="button" id="qd-briefing-restart-btn" class="qd-briefing-restart-link">↺ Restart Floor from 0</button>'
+            : ''
+        }
+      </div>
+      <div class="qd-briefing-shortcuts">
+        <button type="button" id="qd-briefing-lib-btn" class="qd-briefing-lib-btn" title="Open ${this.escapeHtml(shortChapter)} in Lexicon Book">
+          <span style="font-size:1.15rem;">📖</span>
+          <span>Library</span>
+        </button>
+        <div class="qd-briefing-reward" title="Victory Gacha Reward">
+          <span style="font-size:1.15rem;">${rewardIcon}</span>
+          <span>${rewardLabel}</span>
+        </div>
+      </div>
+    `;
+
+    const startBtn = this.els.stageBriefing.querySelector('#qd-briefing-start-btn');
+    if (startBtn) {
+      startBtn.addEventListener('click', () => {
+        this.sfx.playClick();
+        this.startStageBattle(stageNum, { forceRestart: false });
+      });
+    }
+    const restartBtn = this.els.stageBriefing.querySelector('#qd-briefing-restart-btn');
+    if (restartBtn) {
+      restartBtn.addEventListener('click', () => {
+        this.sfx.playClick();
+        clearModeResumeBucket(this.playerProfile?.name, this.difficultyMode);
+        this.renderResumeBanner();
+        this.startStageBattle(stageNum, { forceRestart: true });
+      });
+    }
+    const libBtn = this.els.stageBriefing.querySelector('#qd-briefing-lib-btn');
+    if (libBtn) {
+      libBtn.addEventListener('click', () => {
+        this.openLexiconModal({ targetChapterId: chData.id });
+      });
+    }
   }
 
   async openChapter(chapterMeta, floorNum = null) {
@@ -1610,6 +2087,11 @@ export class QuestDungeonGame {
       isNightmare && sanitizedResume && sanitizedResume.currentFloor === floorNum
         ? sanitizedResume.flow
         : 0;
+    if (isNightmare && this.restCampfireBuff) {
+      this.flow = Math.min(100, this.flow + 25);
+      this.heroHp = stats.maxHp;
+      this.restCampfireBuff = false;
+    }
     this.bonusScore = 0;
     this.turnCount = 0;
     this.currentAffix = isNightmare
@@ -2746,14 +3228,28 @@ export class QuestDungeonGame {
     clearModeResumeBucket(this.playerProfile?.name, this.difficultyMode);
 
     const chId = this.selectedChapterData.id;
+    const modeKey = this.difficultyMode === 'normal' ? 'normal' : 'nightmare';
     if (!Array.isArray(this.saveData.clearedStages[chId])) {
       this.saveData.clearedStages[chId] = [];
+    }
+    if (!this.saveData.modeClearedStages || typeof this.saveData.modeClearedStages !== 'object') {
+      this.saveData.modeClearedStages = { normal: {}, nightmare: {} };
+    }
+    if (!this.saveData.modeClearedStages[modeKey]) {
+      this.saveData.modeClearedStages[modeKey] = {};
+    }
+    if (!Array.isArray(this.saveData.modeClearedStages[modeKey][chId])) {
+      this.saveData.modeClearedStages[modeKey][chId] = [];
     }
 
     const isFirstClear = !this.saveData.clearedStages[chId].includes(this.currentStageNum);
     if (isFirstClear) {
       this.saveData.clearedStages[chId].push(this.currentStageNum);
       this.saveData.clearedStages[chId].sort((a, b) => a - b);
+    }
+    if (!this.saveData.modeClearedStages[modeKey][chId].includes(this.currentStageNum)) {
+      this.saveData.modeClearedStages[modeKey][chId].push(this.currentStageNum);
+      this.saveData.modeClearedStages[modeKey][chId].sort((a, b) => a - b);
     }
 
     const rewardSummary = computeStageRewards({
@@ -2766,6 +3262,22 @@ export class QuestDungeonGame {
       currentPity: this.saveData.gachaPity || 0,
       currentShards: this.saveData.gachaShards || 0,
     });
+
+    if (rewardSummary.isFlawless) {
+      if (!this.saveData.flawlessStages || typeof this.saveData.flawlessStages !== 'object') {
+        this.saveData.flawlessStages = { normal: {}, nightmare: {} };
+      }
+      if (!this.saveData.flawlessStages[modeKey]) {
+        this.saveData.flawlessStages[modeKey] = {};
+      }
+      if (!Array.isArray(this.saveData.flawlessStages[modeKey][chId])) {
+        this.saveData.flawlessStages[modeKey][chId] = [];
+      }
+      if (!this.saveData.flawlessStages[modeKey][chId].includes(this.currentStageNum)) {
+        this.saveData.flawlessStages[modeKey][chId].push(this.currentStageNum);
+        this.saveData.flawlessStages[modeKey][chId].sort((a, b) => a - b);
+      }
+    }
 
     const totalEarned = rewardSummary.totalEarned;
     const isNewRecord = totalEarned > this.saveData.bestScore;

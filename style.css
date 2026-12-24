@@ -4368,6 +4368,610 @@ input[type="text"]:focus {
   font-variant-numeric: tabular-nums;
 }
 
+/* ==========================================================================
+   2D FANTASY RPG WORLD MAP & STAGE SELECT SCREEN
+   ========================================================================== */
+.qd-world-hub {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Top Bar: Scrollable RPG Chapter Banner Tabs + Normal/Nightmare Pill Toggle */
+.qd-map-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.qd-chapter-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 2px 2px 6px;
+  flex: 1 1 280px;
+  min-width: 0;
+  scrollbar-width: thin;
+}
+
+.qd-ch-banner {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border-radius: 11px;
+  border: 1.5px solid #334155;
+  background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+  color: #e2e8f0;
+  font-family: inherit;
+  font-size: 0.79rem;
+  font-weight: 800;
+  white-space: nowrap;
+  flex: 0 0 auto;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.qd-ch-banner:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: #94a3b8;
+}
+
+.qd-ch-banner--cleared {
+  border-color: #22c55e;
+  background: linear-gradient(180deg, #143326 0%, #0b1f17 100%);
+  color: #dcfce7;
+}
+
+.qd-ch-banner__check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: #22c55e;
+  color: #052e16;
+  font-size: 0.68rem;
+  font-weight: 900;
+}
+
+.qd-ch-banner--active {
+  border-color: #f59e0b;
+  background: linear-gradient(180deg, #451a03 0%, #1c1917 100%);
+  color: #fef3c7;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.35), 0 4px 14px rgba(245, 158, 11, 0.32);
+}
+
+.qd-ch-banner--locked {
+  opacity: 0.56;
+  border-style: dashed;
+  border-color: #475569;
+  background: #0f172a;
+  color: #94a3b8;
+  cursor: not-allowed;
+}
+
+/* Crisp Normal / Nightmare Pill Toggle */
+.qd-mode-pill-toggle {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: 999px;
+  background: #0f172a;
+  border: 1.5px solid #334155;
+  flex-shrink: 0;
+}
+
+.qd-mode-pill {
+  padding: 6px 13px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: #94a3b8;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.qd-mode-pill--active[data-mode="normal"] {
+  background: linear-gradient(135deg, #16a34a 0%, #15803d 100%);
+  color: #ffffff;
+  box-shadow: 0 2px 10px rgba(22, 163, 74, 0.38);
+}
+
+.qd-mode-pill--active[data-mode="nightmare"] {
+  background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%);
+  color: #fef2f2;
+  box-shadow: 0 2px 10px rgba(220, 38, 38, 0.44);
+}
+
+.qd-stats-bar--compact {
+  padding: 6px 10px;
+}
+
+/* Scenic 2D Fantasy World Map Container */
+.qd-world-map {
+  position: relative;
+  border-radius: 18px;
+  border: 2px solid #b45309;
+  background: #0f172a;
+  overflow: hidden;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.28), inset 0 1px 0 rgba(251, 191, 36, 0.25);
+}
+
+.qd-world-map--nightmare {
+  border-color: #7e22ce;
+  box-shadow: 0 12px 28px rgba(46, 16, 101, 0.34), inset 0 1px 0 rgba(192, 132, 252, 0.25);
+}
+
+.qd-map-scenery {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.qd-map-bg-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.qd-map-header {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px 6px;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.84) 0%, rgba(15, 23, 42, 0) 100%);
+}
+
+.qd-map-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+  color: #fef3c7;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.65);
+}
+
+.qd-map-subtitle {
+  margin: 2px 0 0;
+  font-size: 0.74rem;
+  color: #cbd5e1;
+}
+
+.qd-map-progress-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(251, 191, 36, 0.48);
+  color: #fde68a;
+  font-size: 0.74rem;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Scrollable Map Path Track */
+.qd-map-scroll {
+  position: relative;
+  z-index: 2;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 14px 18px 22px;
+}
+
+.qd-map-track {
+  position: relative;
+  min-width: 720px;
+  height: 214px;
+}
+
+.qd-map-path-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.qd-map-nodes {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+}
+
+/* Individual Stage Node */
+.qd-map-node {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  font-family: inherit;
+  transition: transform 0.16s ease;
+}
+
+.qd-map-node:hover:not(:disabled) {
+  transform: translate(-50%, -54%) scale(1.05);
+}
+
+.qd-map-node:disabled {
+  cursor: not-allowed;
+}
+
+.qd-node-disc {
+  position: relative;
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 3px solid #64748b;
+  background: radial-gradient(circle at 32% 28%, #334155 0%, #0f172a 100%);
+  color: #f8fafc;
+  font-size: 1.45rem;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+}
+
+.qd-map-node--selected .qd-node-disc {
+  box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.45), 0 8px 20px rgba(0, 0, 0, 0.55);
+}
+
+/* Cleared Node */
+.qd-map-node--cleared .qd-node-disc {
+  border-color: #fbbf24;
+  background: radial-gradient(circle at 30% 25%, #fef08a 0%, #d97706 72%, #92400e 100%);
+  color: #451a03;
+}
+
+/* Current Active Node with Hero Avatar Canvas */
+.qd-map-node--current .qd-node-disc {
+  width: 72px;
+  height: 72px;
+  border-color: #fde047;
+  background: radial-gradient(circle at 50% 35%, #fef9c3 0%, #f59e0b 68%, #78350f 100%);
+  box-shadow: 0 0 0 5px rgba(250, 204, 21, 0.35), 0 0 24px rgba(250, 204, 21, 0.65);
+  animation: qdNodePulse 2s ease-in-out infinite;
+}
+
+@keyframes qdNodePulse {
+  0%, 100% { box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.32), 0 0 20px rgba(250, 204, 21, 0.55); }
+  50% { box-shadow: 0 0 0 8px rgba(250, 204, 21, 0.48), 0 0 30px rgba(250, 204, 21, 0.85); }
+}
+
+.qd-node-hero-canvas {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  display: block;
+}
+
+.qd-node-hero-tag {
+  position: absolute;
+  top: -14px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #0f172a;
+  border: 1px solid #fbbf24;
+  color: #fef08a;
+  font-size: 0.64rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* Locked Node */
+.qd-map-node--locked .qd-node-disc {
+  opacity: 0.52;
+  border-style: dashed;
+  border-color: #475569;
+  background: #0f172a;
+  color: #64748b;
+}
+
+/* Nightmare Elite Node */
+.qd-map-node--elite .qd-node-disc {
+  border-color: #f97316;
+  background: radial-gradient(circle at 30% 25%, #fed7aa 0%, #c2410c 72%, #431407 100%);
+  box-shadow: 0 0 18px rgba(249, 115, 22, 0.52);
+}
+
+/* Nightmare Rest Campfire Node */
+.qd-map-node--rest .qd-node-disc {
+  width: 56px;
+  height: 56px;
+  border-color: #34d399;
+  background: radial-gradient(circle at 35% 30%, #bbf7d0 0%, #059669 70%, #064e3b 100%);
+  box-shadow: 0 0 16px rgba(16, 185, 129, 0.46);
+}
+
+/* Boss Fortress Node */
+.qd-map-node--boss .qd-node-disc {
+  width: 74px;
+  height: 74px;
+  border-color: #c084fc;
+  background: radial-gradient(circle at 35% 25%, #e9d5ff 0%, #7e22ce 65%, #2e1065 100%);
+  box-shadow: 0 0 0 4px rgba(168, 85, 247, 0.32), 0 0 24px rgba(168, 85, 247, 0.68);
+}
+
+.qd-node-stars {
+  font-size: 0.68rem;
+  letter-spacing: 1px;
+  color: #fde047;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+  line-height: 1;
+}
+
+.qd-node-label {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.86);
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  color: #f8fafc;
+  font-size: 0.68rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.qd-node-tag {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.6rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.qd-node-tag--cleared {
+  background: #16a34a;
+  color: #f0fdf4;
+}
+
+.qd-node-tag--flawless {
+  background: linear-gradient(90deg, #f59e0b 0%, #fde047 50%, #f59e0b 100%);
+  color: #451a03;
+  box-shadow: 0 2px 8px rgba(245, 158, 11, 0.5);
+}
+
+.qd-node-tag--elite {
+  background: #ea580c;
+  color: #fff7ed;
+}
+
+.qd-node-tag--rest {
+  background: #059669;
+  color: #ecfdf5;
+}
+
+.qd-node-tag--boss {
+  background: #7e22ce;
+  color: #faf5ff;
+  border: 1px solid #d8b4fe;
+}
+
+/* Bottom Dark-Slate RPG Stage Briefing Drawer */
+.qd-stage-briefing {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) auto auto;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+  border: 2px solid #d97706;
+  color: #f8fafc;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.34), inset 0 1px 0 rgba(251, 191, 36, 0.25);
+}
+
+.qd-briefing-main {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.qd-briefing-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.qd-briefing-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+  color: #fef3c7;
+}
+
+.qd-briefing-chip {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  background: rgba(51, 65, 85, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  color: #e2e8f0;
+  white-space: nowrap;
+}
+
+.qd-briefing-chip--gold {
+  background: rgba(180, 83, 9, 0.32);
+  border-color: #f59e0b;
+  color: #fde68a;
+}
+
+.qd-briefing-chip--affix {
+  background: rgba(126, 34, 206, 0.35);
+  border-color: #c084fc;
+  color: #f3e8ff;
+}
+
+.qd-briefing-enemy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+  color: #cbd5e1;
+  flex-wrap: wrap;
+}
+
+.qd-briefing-cta-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+}
+
+.qd-briefing-cta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 172px;
+  min-height: 48px;
+  padding: 8px 18px;
+  border-radius: 12px;
+  border: 2px solid #fde047;
+  background: linear-gradient(180deg, #f59e0b 0%, #b45309 100%);
+  color: #1c1917;
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(245, 158, 11, 0.42);
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.qd-briefing-cta:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+}
+
+.qd-briefing-cta:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+  filter: grayscale(0.4);
+}
+
+.qd-briefing-cta__sub {
+  font-size: 0.66rem;
+  font-weight: 800;
+  color: #451a03;
+  margin-top: 2px;
+}
+
+.qd-briefing-restart-link {
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+  font-family: inherit;
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: underline;
+  padding: 2px 4px;
+}
+
+.qd-briefing-restart-link:hover {
+  color: #fde68a;
+}
+
+.qd-briefing-shortcuts {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.qd-briefing-lib-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 72px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1.5px solid #a855f7;
+  background: linear-gradient(180deg, #581c87 0%, #3b0764 100%);
+  color: #f3e8ff;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.qd-briefing-lib-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(168, 85, 247, 0.45);
+}
+
+.qd-briefing-reward {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 82px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(251, 191, 36, 0.45);
+  background: rgba(15, 23, 42, 0.78);
+  color: #fde68a;
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-align: center;
+}
+
+@media (max-width: 760px) {
+  .qd-header {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .qd-header__actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .qd-stage-briefing {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .qd-briefing-cta {
+    width: 100%;
+  }
+  .qd-briefing-shortcuts {
+    justify-content: space-between;
+  }
+  .qd-briefing-lib-btn,
+  .qd-briefing-reward {
+    flex: 1 1 0;
+  }
+}
+
 
 
 
